@@ -154,6 +154,7 @@ model User {
   memberships   Membership[]
   sessions      Session[]
   kyc           KycVerification?
+  identities    IdentityVerification[]
   notifications Notification[]
   assignments   CaseAssignment[]
   createdAt     DateTime          @default(now())
@@ -204,6 +205,38 @@ model KycVerification {
   verifiedAt  DateTime?
   expiresAt   DateTime?
   createdAt   DateTime  @default(now())
+}
+
+// v1 (A05): Bank iD result for a natural person; replaces KycVerification for new code.
+// One login attempt per row. The current status is the settled row that is not superseded,
+// else IN_PROGRESS if a login is pending, else NOT_VERIFIED (no row).
+enum IdentityStatus {
+  NOT_VERIFIED
+  IN_PROGRESS
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+model IdentityVerification {
+  id           String         @id @default(cuid())
+  userId       String
+  user         User           @relation(fields: [userId], references: [id])
+  status       IdentityStatus @default(IN_PROGRESS)
+  provider     String
+  environment  AppEnvironment
+  stateHash    String         @unique
+  nonceHash    String
+  subjectRef   String?
+  claims       Json?
+  verifiedAt   DateTime?
+  completedAt  DateTime? // set once, by the callback that settles the row: single use
+  suspendedAt  DateTime?
+  supersededAt DateTime?
+  reason       String?
+  createdAt    DateTime       @default(now())
+
+  @@index([userId])
 }
 
 model Session {

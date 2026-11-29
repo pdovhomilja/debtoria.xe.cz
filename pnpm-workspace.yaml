@@ -8,3 +8,8 @@ allowBuilds:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+# Transitive fixes the parent packages have not picked up yet (prisma 6.19.3
+# pins @prisma/config → effect 3.21 / deepmerge-ts 7). Drop when prisma moves.
+overrides:
+  effect: ^3.22.5
+  deepmerge-ts: ^8.0.2

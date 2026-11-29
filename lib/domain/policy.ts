@@ -9,10 +9,13 @@ export type Actor = {
   assignedCaseIds: string[];
   identity: IdentityStatus; // current Bank iD status of the person
   representedOrgIds: string[]; // firms support has VERIFIED this person may act for (A06)
+  supportCaseIds?: string[]; // cases a live support account holds an unexpired SupportAccess for (A08)
 };
 
 export type Action =
   | "case.read"
+  | "document.read"
+  | "document.upload"
   | "deal.approve"
   | "order.place"
   | "offer.publishSell"
@@ -24,12 +27,17 @@ export type Action =
 // representation of that firm ("for whom") may take them (spec §7, T02, T06).
 const BINDING: ReadonlySet<Action> = new Set(["deal.approve", "order.place", "offer.publishSell", "offer.placeBinding"]);
 
+// What a WORKER may do, on assigned cases only.
+const WORKER_ACTIONS: ReadonlySet<Action> = new Set(["case.read", "document.read", "document.upload"]);
+
 export type Resource =
   | { kind: "case"; caseId: string; ownerOrgId: string }
-  | { kind: "org"; orgId: string };
+  | { kind: "org"; orgId: string }
+  | { kind: "document"; documentVersionId: string; caseId: string; ownerOrgId: string };
 
 // NOT_FOUND for another firm's case, so a probe cannot tell whether the case exists.
-export type Decision = { ok: true } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" };
+// breakGlass: allowed only through a SupportAccess row; the caller audits the read.
+export type Decision = { ok: true; breakGlass?: true } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" };
 
 const ALLOW: Decision = { ok: true };
 const FORBIDDEN: Decision = { ok: false, code: "FORBIDDEN" };
@@ -38,17 +46,22 @@ const IDENTITY_REQUIRED: Decision = { ok: false, code: "IDENTITY_REQUIRED" };
 const REPRESENTATION_REQUIRED: Decision = { ok: false, code: "REPRESENTATION_REQUIRED" };
 
 export function can(actor: Actor, action: Action, resource: Resource): Decision {
-  const orgId = resource.kind === "case" ? resource.ownerOrgId : resource.orgId;
+  const orgId = resource.kind === "org" ? resource.orgId : resource.ownerOrgId;
   const role = actor.memberships.find((m) => m.orgId === orgId)?.role;
-  if (!role) return resource.kind === "case" ? NOT_FOUND : FORBIDDEN;
+  if (!role) {
+    if (action === "document.read" && resource.kind === "document" && actor.supportCaseIds?.includes(resource.caseId)) {
+      return { ok: true, breakGlass: true };
+    }
+    return resource.kind === "org" ? FORBIDDEN : NOT_FOUND;
+  }
   if (role === "OWNER") {
     if (!BINDING.has(action)) return ALLOW;
     if (actor.identity !== "VERIFIED") return IDENTITY_REQUIRED;
     return actor.representedOrgIds.includes(orgId) ? ALLOW : REPRESENTATION_REQUIRED;
   }
 
-  // WORKER: reads assigned cases only; never approves, sells or orders.
-  if (action === "case.read" && resource.kind === "case") {
+  // WORKER: reads assigned cases and their documents, uploads to them; never approves, sells or orders.
+  if (WORKER_ACTIONS.has(action) && resource.kind !== "org") {
     return actor.assignedCaseIds.includes(resource.caseId) ? ALLOW : FORBIDDEN;
   }
   return FORBIDDEN;

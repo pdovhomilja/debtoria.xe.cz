@@ -19,7 +19,7 @@ export async function panelSection(
 ): Promise<{ enabled: boolean; cases: PanelCase[] }> {
   if (!(await moduleEnabled(module, environment))) return { enabled: false, cases: [] };
   const cases = await db.case.findMany({
-    where: { creditorOrgId: orgId, deletedAt: null },
+    where: { ownerOrgId: orgId, deletedAt: null },
     select: { id: true, reference: true, amount: true, currency: true, createdAt: true, debtor: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
   });

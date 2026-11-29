@@ -25,7 +25,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     identityStatus(userId),
     db.representation.findMany({ where: { userId, status: "VERIFIED" }, select: { id: true, orgId: true } }),
     target.kind === "case"
-      ? db.case.findFirst({ where: { id: target.caseId, deletedAt: null }, select: { creditorOrgId: true } })
+      ? db.case.findFirst({ where: { id: target.caseId, deletedAt: null }, select: { ownerOrgId: true } })
       : null,
   ]);
 
@@ -39,7 +39,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
   };
   const resource =
     target.kind === "case"
-      ? { kind: "case" as const, caseId: target.caseId, ownerOrgId: kase!.creditorOrgId }
+      ? { kind: "case" as const, caseId: target.caseId, ownerOrgId: kase!.ownerOrgId }
       : target;
   const orgId = resource.kind === "case" ? resource.ownerOrgId : resource.orgId;
   const acting: Acting = {

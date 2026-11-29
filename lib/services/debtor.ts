@@ -64,7 +64,7 @@ export async function debtorView(
   const kase = await db.case.findUnique({
     where: { id: caseId },
     include: {
-      creditorOrg: true,
+      ownerOrg: true,
       payments: true,
       award: { include: { agency: { include: { organization: true } } } },
     },
@@ -85,7 +85,7 @@ export async function debtorView(
 
   const publicClaim = buildPublicClaim({
     reference: kase.reference,
-    creditorName: kase.creditorOrg.legalName,
+    creditorName: kase.ownerOrg.legalName,
     amount: kase.amount.toString(),
     currency: kase.currency,
     dueDate: kase.dueDate,
@@ -203,7 +203,7 @@ async function applyDebtorPayment(caseId: string, amount: string, currency: stri
     metadata: { caseId, amount, externalRef },
   });
 
-  await notifyOrgUsers(kase.creditorOrgId, "payment.received", {
+  await notifyOrgUsers(kase.ownerOrgId, "payment.received", {
     caseId,
     reference: kase.reference,
     amount,
@@ -304,7 +304,7 @@ export async function debtorRaiseDispute(token: string, body: string): Promise<D
       reference: kase.reference,
     });
   }
-  await notifyOrgUsers(kase.creditorOrgId, "dispute.raised", {
+  await notifyOrgUsers(kase.ownerOrgId, "dispute.raised", {
     caseId,
     reference: kase.reference,
   });
@@ -331,7 +331,7 @@ export async function debtorRequestSettlement(
     where: { id: caseId },
     include: {
       payments: true,
-      creditorOrg: true,
+      ownerOrg: true,
       debtor: true,
       award: { include: { agency: { include: { organization: true } } } },
     },
@@ -377,7 +377,7 @@ export async function debtorRequestSettlement(
     inputs: {
       language: docLanguage,
       caseReference: kase.reference,
-      creditorName: kase.creditorOrg.legalName,
+      creditorName: kase.ownerOrg.legalName,
       debtorName: kase.debtor.name,
       amount: kase.amount.toString(),
       currency: kase.currency,
@@ -437,7 +437,7 @@ export async function onSettlementSigned(caseId: string, documentId: string): Pr
       reference: kase.reference,
     });
   }
-  await notifyOrgUsers(kase.creditorOrgId, "settlement.signed", {
+  await notifyOrgUsers(kase.ownerOrgId, "settlement.signed", {
     caseId,
     reference: kase.reference,
   });

@@ -26,7 +26,7 @@ export async function validateCase(
   ok: boolean,
   note?: string,
 ): Promise<void> {
-  const kase = await db.case.findUniqueOrThrow({ where: { id: caseId }, include: { creditorOrg: true } });
+  const kase = await db.case.findUniqueOrThrow({ where: { id: caseId }, include: { ownerOrg: true } });
   if (kase.status !== "PENDING_VALIDATION") {
     throw new Error(`Case ${caseId} is not PENDING_VALIDATION (is ${kase.status})`);
   }
@@ -87,7 +87,7 @@ export async function validateCase(
       metadata: { ok: false, note },
     });
 
-    await notifyOrgUsers(kase.creditorOrgId, "case.rejected", {
+    await notifyOrgUsers(kase.ownerOrgId, "case.rejected", {
       caseId,
       reference: kase.reference,
       note,
@@ -268,7 +268,7 @@ export async function closeListing(listingId: string): Promise<void> {
 
   if (nextCaseStatus === "EXPIRED_NO_BIDS") {
     const kase = await db.case.findUniqueOrThrow({ where: { id: listing.caseId } });
-    await notifyOrgUsers(kase.creditorOrgId, "listing.expired", {
+    await notifyOrgUsers(kase.ownerOrgId, "listing.expired", {
       caseId: kase.id,
       reference: kase.reference,
     });
@@ -284,7 +284,7 @@ export async function awardCase(i: {
 }): Promise<{ signingRequestId: string }> {
   let kase = await db.case.findUniqueOrThrow({
     where: { id: i.caseId },
-    include: { listing: true, creditorOrg: true },
+    include: { listing: true, ownerOrg: true },
   });
   if (!kase.listing) throw new Error(`Case ${i.caseId} has no listing`);
 
@@ -292,7 +292,7 @@ export async function awardCase(i: {
     await closeListing(kase.listing.id);
     kase = await db.case.findUniqueOrThrow({
       where: { id: i.caseId },
-      include: { listing: true, creditorOrg: true },
+      include: { listing: true, ownerOrg: true },
     });
   }
   if (kase.status !== "BIDDING_CLOSED") {
@@ -330,7 +330,7 @@ export async function awardCase(i: {
     countryCode: kase.jurisdiction,
     inputs: {
       caseReference: kase.reference,
-      creditorName: kase.creditorOrg.legalName,
+      creditorName: kase.ownerOrg.legalName,
       agencyName: bid.agency.organization.legalName,
       amount: kase.amount.toString(),
       currency: kase.currency,
@@ -401,7 +401,7 @@ export async function awardCase(i: {
       reference: kase.reference,
     });
   }
-  await notifyOrgUsers(kase.creditorOrgId, "case.awarded", {
+  await notifyOrgUsers(kase.ownerOrgId, "case.awarded", {
     caseId: i.caseId,
     reference: kase.reference,
   });

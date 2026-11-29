@@ -8,7 +8,7 @@ import { rateAgency } from "@/lib/services/ratings";
 
 async function assertOwnsCase(caseId: string, orgId: string): Promise<void> {
   const kase = await db.case.findUniqueOrThrow({ where: { id: caseId } });
-  if (kase.creditorOrgId !== orgId) throw new Error("Case does not belong to this organization");
+  if (kase.ownerOrgId !== orgId) throw new Error("Case does not belong to this organization");
 }
 
 export async function replyDisputeAction(formData: FormData): Promise<void> {

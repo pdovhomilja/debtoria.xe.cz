@@ -43,7 +43,7 @@ async function main() {
   const kase = await db.case.create({
     data: {
       reference: `CZ-2026-E2E${stamp}`,
-      creditorOrgId: creditorOrg.id,
+      ownerOrgId: creditorOrg.id,
       debtorId: debtor.id,
       jurisdiction: "CZ",
       language: "CS",

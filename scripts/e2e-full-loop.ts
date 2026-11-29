@@ -49,13 +49,13 @@ async function main() {
   if (!signup.ok) throw new Error("creditor signup failed");
   const creditorUserId = signup.userId;
   const creditorMembership = await db.membership.findFirstOrThrow({ where: { userId: creditorUserId } });
-  const creditorOrgId = creditorMembership.organizationId;
+  const ownerOrgId = creditorMembership.organizationId;
 
-  const kyc = await submitKyc(creditorOrgId);
+  const kyc = await submitKyc(ownerOrgId);
   checkpoint("creditor KYC", kyc.status === "VERIFIED", { status: kyc.status });
 
   const draft = await createDraftCase({
-    orgId: creditorOrgId,
+    orgId: ownerOrgId,
     debtor: {
       type: "INDIVIDUAL",
       name: "Petr Testovací",
@@ -184,7 +184,7 @@ async function main() {
 
   // ---------- rate agency, close case ----------
 
-  const rating = await rateAgency({ caseId, orgId: creditorOrgId, stars: 5 });
+  const rating = await rateAgency({ caseId, orgId: ownerOrgId, stars: 5 });
   checkpoint("agency rated 5 stars", rating.stars === 5, { ratingId: rating.id });
 
   await closeCase(caseId, admin.id);

@@ -211,7 +211,7 @@ async function main() {
   const demoCase = await db.case.create({
     data: {
       reference: DEMO_REFERENCE,
-      creditorOrgId: creditor.orgId,
+      ownerOrgId: creditor.orgId,
       debtorId: debtor.id,
       jurisdiction: "CZ",
       language: "CS",

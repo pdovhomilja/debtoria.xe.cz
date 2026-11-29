@@ -18,7 +18,7 @@ export default async function AdminValidationPage({
 
   const cases = await db.case.findMany({
     where: { status: "PENDING_VALIDATION" },
-    include: { creditorOrg: true, evidence: true, events: true },
+    include: { ownerOrg: true, evidence: true, events: true },
     orderBy: { updatedAt: "asc" },
   });
 
@@ -64,7 +64,7 @@ export default async function AdminValidationPage({
                           {c.reference}
                         </Link>
                       </td>
-                      <td>{c.creditorOrg.legalName}</td>
+                      <td>{c.ownerOrg.legalName}</td>
                       <td className="font-mono">{fmtMoney(c.amount.toString(), c.currency, locale)}</td>
                       <td className="font-mono">{c.evidence.length}</td>
                       <td>

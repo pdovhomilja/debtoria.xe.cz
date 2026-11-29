@@ -162,7 +162,7 @@ export async function createDraftCase(i: DraftCaseInput): Promise<Case> {
   const kase = await db.case.create({
     data: {
       reference,
-      creditorOrgId: parsed.orgId,
+      ownerOrgId: parsed.orgId,
       debtorId: debtor.id,
       jurisdiction: parsed.debtor.countryCode,
       language,
@@ -267,7 +267,7 @@ export async function attachEvidence(
 export async function submitCase(caseId: string): Promise<{ signingRequestId: string }> {
   const kase = await db.case.findUniqueOrThrow({
     where: { id: caseId },
-    include: { debtor: true, creditorOrg: true, evidence: true },
+    include: { debtor: true, ownerOrg: true, evidence: true },
   });
 
   if (kase.status !== "DRAFT") throw new Error("Case is not in DRAFT status");
@@ -275,7 +275,7 @@ export async function submitCase(caseId: string): Promise<{ signingRequestId: st
     throw new Error("Jurisdiction not supported");
   }
   if (kase.evidence.length === 0) throw new Error("At least one evidence file is required");
-  if (kase.creditorOrg.kycTier === "NONE") throw new Error("KYC verification required before submission");
+  if (kase.ownerOrg.kycTier === "NONE") throw new Error("KYC verification required before submission");
 
   const screening = await providers(kase.jurisdiction).screening.screen(kase.debtor.name);
   if (screening.hit) {
@@ -288,7 +288,7 @@ export async function submitCase(caseId: string): Promise<{ signingRequestId: st
   }
 
   const membership = await db.membership.findFirst({
-    where: { organizationId: kase.creditorOrgId },
+    where: { organizationId: kase.ownerOrgId },
     orderBy: { id: "asc" },
   });
   if (!membership) throw new Error("Organization has no members");
@@ -303,7 +303,7 @@ export async function submitCase(caseId: string): Promise<{ signingRequestId: st
     language: docLanguage,
     countryCode: kase.jurisdiction,
     inputs: {
-      controllerName: kase.creditorOrg.legalName,
+      controllerName: kase.ownerOrg.legalName,
       processorName: "Vymáhací agentury",
       debtorName: kase.debtor.name,
       caseReference: kase.reference,
@@ -313,9 +313,9 @@ export async function submitCase(caseId: string): Promise<{ signingRequestId: st
   const mandateInputs: MandateInputs = {
     language: docLanguage,
     creditor: {
-      name: kase.creditorOrg.legalName,
-      registryId: kase.creditorOrg.registryId ?? "N/A",
-      country: kase.creditorOrg.countryCode,
+      name: kase.ownerOrg.legalName,
+      registryId: kase.ownerOrg.registryId ?? "N/A",
+      country: kase.ownerOrg.countryCode,
     },
     debtor: {
       name: kase.debtor.name,
@@ -336,7 +336,7 @@ export async function submitCase(caseId: string): Promise<{ signingRequestId: st
   });
 
   const signatureRequest = await startSigning(mandateDoc.id, [
-    { role: "creditor", userId: actingUser.id, name: kase.creditorOrg.legalName, email: actingUser.email },
+    { role: "creditor", userId: actingUser.id, name: kase.ownerOrg.legalName, email: actingUser.email },
   ]);
 
   assertTransition("DRAFT", "PENDING_SIGNATURE");
@@ -414,7 +414,7 @@ export async function getCaseForCreditor(caseId: string, orgId: string): Promise
       commission: true,
     },
   });
-  if (!kase || kase.creditorOrgId !== orgId || kase.deletedAt) {
+  if (!kase || kase.ownerOrgId !== orgId || kase.deletedAt) {
     throw new Error("Case not found");
   }
   return kase as CaseDetail;

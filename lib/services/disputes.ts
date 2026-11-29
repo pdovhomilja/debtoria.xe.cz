@@ -74,7 +74,7 @@ export async function addDisputeMessage(
     await notifyAdmins("dispute.message_added", payload);
   }
   if (i.authorRole !== "creditor") {
-    await notifyOrgUsers(kase.creditorOrgId, "dispute.message_added", payload);
+    await notifyOrgUsers(kase.ownerOrgId, "dispute.message_added", payload);
   }
   if (i.authorRole !== "agency" && kase.award) {
     await notifyOrgUsers(kase.award.agency.organizationId, "dispute.message_added", payload);
@@ -143,7 +143,7 @@ export async function resolveDispute(disputeId: string, adminId: string, ruling:
   });
 
   const payload = { caseId: kase.id, reference: kase.reference, ruling };
-  await notifyOrgUsers(kase.creditorOrgId, "dispute.resolved", payload);
+  await notifyOrgUsers(kase.ownerOrgId, "dispute.resolved", payload);
   if (kase.award) {
     await notifyOrgUsers(kase.award.agency.organizationId, "dispute.resolved", payload);
   }

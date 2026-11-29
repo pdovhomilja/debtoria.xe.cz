@@ -10,7 +10,8 @@
       "login": "Přihlásit se",
       "signup": "Registrovat se",
       "feed": "Nabídky",
-      "admin": "Administrace"
+      "admin": "Administrace",
+      "panel": "Panel"
     },
     "actions": {
       "save": "Uložit",
@@ -799,6 +800,37 @@
     "final_notice": {
       "subject": "Poslední výzva k úhradě — {caseReference}",
       "body": "Vážená paní, vážený pane,\n\ntoto je poslední výzva k úhradě neuhrazené částky {amount} vůči věřiteli {creditorName} v rámci případu {caseReference}. Pokud nebude platba provedena ve stanovené lhůtě, budeme nuceni přistoupit k dalším krokům vymáhání, včetně soudního řízení.\n\nDoporučujeme dlužnou částku uhradit neprodleně, případně nás bez odkladu kontaktovat.\n\nS pozdravem"
+    }
+  },
+  "panel": {
+    "title": "Panel",
+    "comingSoon": "Připravujeme",
+    "comingSoonBody": "Tato sekce zatím není k dispozici.",
+    "open": "Otevřít",
+    "sections": {
+      "manage": {
+        "title": "SPRAVOVAT",
+        "body": "Vaše pohledávky, faktury a dokumenty na jednom místě.",
+        "workEmpty": "Zatím tu není co řešit. Nástroje pro správu pohledávek připravujeme."
+      },
+      "collect": {
+        "title": "VYMÁHAT",
+        "body": "Předejte případ vymáhací agentuře.",
+        "workEmpty": "Zatím tu není co řešit. Nástroje pro vymáhání připravujeme."
+      },
+      "sell": {
+        "title": "PRODAT",
+        "body": "Nabídněte pohledávku k prodeji, nebo ji kupte.",
+        "workEmpty": "Zatím tu není co řešit. Nástroje pro prodej a nákup pohledávek připravujeme."
+      }
+    },
+    "sellView": {
+      "offer": "Nabízím",
+      "buy": "Kupuji"
+    },
+    "cases": {
+      "title": "Moje případy",
+      "empty": "Zatím žádné případy."
     }
   }
 }

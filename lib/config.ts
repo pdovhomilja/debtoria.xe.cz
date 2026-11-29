@@ -9,6 +9,8 @@ const schemas = {
     allowOnClientInstruction: z.boolean(),
     manualAgencyCheck: z.boolean(),
   }),
+  // Panel sections SPRAVOVAT / VYMÁHAT / PRODAT; off = "Připravujeme" and FEATURE_DISABLED.
+  modules: z.object({ manage: z.boolean(), collect: z.boolean(), sell: z.boolean() }),
 };
 
 export type ConfigKey = keyof typeof schemas;
@@ -37,4 +39,28 @@ export async function getConfig<K extends ConfigKey>(
   if (!row) throw new ConfigMissing(key, environment);
   if (environment === "production" && row.status !== "APPROVED") throw new ConfigNotApproved(key);
   return schemas[key].parse(row.value) as ConfigValue<K>;
+}
+
+export type PanelModule = keyof ConfigValue<"modules">;
+
+// A module counts as on only when its config row can be read; missing or unapproved = off.
+export async function moduleEnabled(module: PanelModule, environment: AppEnvironment): Promise<boolean> {
+  try {
+    return (await getConfig("modules", environment))[module];
+  } catch (e) {
+    if (e instanceof ConfigMissing || e instanceof ConfigNotApproved) return false;
+    throw e;
+  }
+}
+
+export type ModuleResult<T> = { ok: true; value: T } | { ok: false; code: "FEATURE_DISABLED" };
+
+// Every server action of a panel module runs through this gate.
+export async function withModule<T>(
+  module: PanelModule,
+  environment: AppEnvironment,
+  action: () => Promise<T>,
+): Promise<ModuleResult<T>> {
+  if (!(await moduleEnabled(module, environment))) return { ok: false, code: "FEATURE_DISABLED" };
+  return { ok: true, value: await action() };
 }

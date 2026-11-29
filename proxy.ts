@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { locales, defaultLocale, isLocale, matchLocale } from "@/lib/i18n/locales";
 
-const PROTECTED_PREFIXES = ["/app", "/agency", "/admin"];
+const PROTECTED_PREFIXES = ["/app", "/panel", "/agency", "/admin"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

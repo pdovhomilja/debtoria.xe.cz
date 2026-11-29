@@ -655,3 +655,26 @@ model AuditLog {
 
   @@index([entityType, entityId])
 }
+
+// ---------- Config (v1 spec §9: D1–D7 decisions live here, not in code) ----------
+
+enum AppEnvironment {
+  sandbox
+  production
+}
+
+enum ConfigStatus {
+  TEST
+  APPROVED
+}
+
+model Config {
+  id          String         @id @default(cuid())
+  key         String
+  environment AppEnvironment
+  status      ConfigStatus   @default(TEST)
+  value       Json
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([key, environment])
+}

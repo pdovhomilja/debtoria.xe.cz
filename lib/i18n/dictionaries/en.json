@@ -10,7 +10,8 @@
       "login": "Log in",
       "signup": "Sign up",
       "feed": "Bid feed",
-      "admin": "Admin"
+      "admin": "Admin",
+      "panel": "Panel"
     },
     "actions": {
       "save": "Save",
@@ -798,6 +799,37 @@
     "final_notice": {
       "subject": "Final notice — {caseReference}",
       "body": "Dear Sir or Madam,\n\nThis is a final notice regarding the outstanding amount of {amount} owed to {creditorName} under case {caseReference}. Should payment not be received within the stated period, we may be obliged to pursue further collection measures, including legal action.\n\nWe encourage you to settle the amount promptly or to contact us without delay.\n\nKind regards"
+    }
+  },
+  "panel": {
+    "title": "Panel",
+    "comingSoon": "Coming soon",
+    "comingSoonBody": "This section is not available yet.",
+    "open": "Open",
+    "sections": {
+      "manage": {
+        "title": "MANAGE",
+        "body": "Your claims, invoices and documents in one place.",
+        "workEmpty": "Nothing to work on here yet. Tools for managing claims are on their way."
+      },
+      "collect": {
+        "title": "COLLECT",
+        "body": "Hand a case to a collection agency.",
+        "workEmpty": "Nothing to work on here yet. Tools for collection are on their way."
+      },
+      "sell": {
+        "title": "SELL",
+        "body": "Offer a claim for sale or buy one.",
+        "workEmpty": "Nothing to work on here yet. Tools for selling and buying claims are on their way."
+      }
+    },
+    "sellView": {
+      "offer": "I'm offering",
+      "buy": "I'm buying"
+    },
+    "cases": {
+      "title": "My cases",
+      "empty": "No cases yet."
     }
   }
 }

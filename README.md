@@ -100,7 +100,8 @@ asserting the settlement figures — useful as a fast regression check after any
 | `pnpm dev` | Start the Next.js dev server |
 | `pnpm build` | Production build |
 | `pnpm test` | Run the Vitest unit/domain test suite |
-| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm test:int` | `prisma migrate deploy` on `DATABASE_URL`, then Vitest over `tests/int` (integration tests, real Postgres) |
+| `pnpm typecheck` | `next typegen && tsc --noEmit` (route types, so it works without a prior build) |
 | `pnpm lint` | ESLint (`eslint.config.mjs`) |
 | `pnpm db:migrate` | `prisma migrate dev` |
 | `pnpm db:seed` | Run `prisma/seed.ts` (idempotent — safe to re-run) |

@@ -63,6 +63,17 @@ neither body carries case data. Two checks hold this in place: ESLint forbids im
 in `app/[locale]/(panel)/**`, `app/api/doc/**`, `app/api/panel/**` and `app/q/**`, and
 `tests/domain/actions-guarded.test.ts` fails on any exported panel action without a `guard(` call.
 
+A person verifies their identity at `/panel/overeni` (Bank iD over OpenID Connect,
+`IdentityVerification`, `lib/services/identity.ts`). Selling (publish SELL), binding offers, orders
+and deal approvals need `VERIFIED`; the policy refuses them with `IDENTITY_REQUIRED` and the refusal
+is audited. The callback (`/api/identity/callback`) is accepted only for a pending login of the same
+user (state), the same nonce, a correctly signed token with the expected `iss`/`aud`, the same
+`APP_ENV` and only once; every other answer is refused with an audit reason and changes no status.
+In sandbox the login runs at a simulated Bank iD (`/panel/overeni/sandbox`, scenarios approve,
+reject, outage, answer for another login, old answer). Production has no identity provider until
+the Bank iD adapter and its keys exist (E01), so verification there is off. Legacy
+`KycVerification` flags are not carried over: everyone verifies again.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

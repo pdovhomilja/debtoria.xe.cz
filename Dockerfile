@@ -1,5 +1,5 @@
 # Production image: next build (standalone) + prisma migrate deploy on boot.
-FROM node:22-slim AS build
+FROM node:26.13.1-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 RUN corepack enable
@@ -28,7 +28,7 @@ RUN pnpm exec esbuild prisma/seed.ts --bundle --platform=node --format=cjs \
     --external:@prisma/client --external:.prisma \
     --outfile=/app/seed.cjs
 
-FROM node:22-slim AS runner
+FROM node:26.13.1-slim AS runner
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1

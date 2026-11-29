@@ -5,7 +5,7 @@
 # over the compose network (the .env values point at localhost host ports).
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17.12
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -17,7 +17,10 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   minio:
-    image: minio/minio
+    # minio/minio is gone from Docker Hub; Chainguard's build is a drop-in.
+    # Runs as root because existing minio_data volumes were written as root.
+    image: cgr.dev/chainguard/minio:latest
+    user: "0:0"
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -30,7 +33,7 @@ services:
       - minio_data:/data
 
   nextjs:
-    image: node:22
+    image: node:26.13.1
     restart: unless-stopped
     working_dir: /app
     command: sh -c "corepack enable && pnpm install && pnpm exec prisma migrate deploy && pnpm dev -- -H 0.0.0.0"

@@ -53,6 +53,16 @@ section on or off; an off section shows "Připravujeme" and its actions (`withMo
 `FEATURE_DISABLED`. A missing or unapproved row counts as off. The migration seeds sandbox with
 all three on and production with PRODAT off (spec O16).
 
+Members of an org are `OWNER` or `WORKER` (`Membership.role`; the migration turned `owner` into
+`OWNER` and every other string into `WORKER`). A worker reads and works only on the cases assigned
+to them (`CaseAssignment`) and never sells, orders or approves. Every panel read and action goes
+through `guard(userId, action, target)` in `lib/services/guard.ts`, which reloads memberships and
+assignments from the database on each call and asks the pure policy `can()` in
+`lib/domain/policy.ts`. Another firm's case answers `NOT_FOUND`, a refused worker `FORBIDDEN`;
+neither body carries case data. Two checks hold this in place: ESLint forbids importing `@/lib/db`
+in `app/[locale]/(panel)/**`, `app/api/doc/**`, `app/api/panel/**` and `app/q/**`, and
+`tests/domain/actions-guarded.test.ts` fails on any exported panel action without a `guard(` call.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

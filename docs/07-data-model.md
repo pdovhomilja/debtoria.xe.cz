@@ -440,8 +440,14 @@ model AuditLog {   // append-only, immutable
   action     String
   entityType String
   entityId   String?
-  metadata   Json?
+  metadata   Json?     // IDs and hashes only, never document content or debtor PII
   ip         String?
+  actingForOrgId         String?
+  identityVerificationId String?
+  representationId       String?
+  dealVersionId          String?
+  reason                 String?
+  environment            AppEnvironment?   // null on legacy audit() rows
   createdAt  DateTime @default(now())
   @@index([entityType, entityId])
 }
@@ -454,6 +460,12 @@ model AuditLog {   // append-only, immutable
 - **Reproducibility:** `GeneratedDocument.inputs` snapshots the exact merge data so any document
   can be regenerated/verified years later.
 - **Append‑only:** `CaseEvent` and `AuditLog` are never updated/deleted — legal‑grade history.
+  For `AuditLog` a DB trigger enforces it: any `UPDATE` or `DELETE` raises (`TRUNCATE` still works,
+  the integration tests rely on it).
+- **Audit in the same transaction:** new service actions write their audit row with
+  `withAudit(fn)` / `auditTx(tx, entry)` (`lib/audit.ts`), so a failed audit insert rolls the action
+  back. The old `audit()` writes outside the transaction and swallows errors; it is deprecated and
+  stays only for legacy callers.
 - **Money:** always `Decimal`, never float; store currency alongside; never mix currencies in math.
 - **State machine:** enforce legal transitions in code (service layer), not just the DB enum.
 - **i18n content** (`TranslationString`, `DocumentTemplate`) is versioned per language + country.

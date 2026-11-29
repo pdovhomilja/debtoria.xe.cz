@@ -642,16 +642,23 @@ model Notification {
 }
 
 model AuditLog {
-  // append-only, immutable
-  id         String   @id @default(cuid())
-  actorId    String?
-  actorRole  String?
-  action     String
-  entityType String
-  entityId   String?
-  metadata   Json?
-  ip         String?
-  createdAt  DateTime @default(now())
+  // append-only, immutable (DB trigger refuses UPDATE and DELETE)
+  id                     String          @id @default(cuid())
+  actorId                String?
+  actorRole              String?
+  action                 String
+  entityType             String
+  entityId               String?
+  metadata               Json?
+  ip                     String?
+  // v1 (A02): set by auditTx; null on rows written by the legacy audit()
+  actingForOrgId         String?
+  identityVerificationId String?
+  representationId       String?
+  dealVersionId          String?
+  reason                 String?
+  environment            AppEnvironment?
+  createdAt              DateTime        @default(now())
 
   @@index([entityType, entityId])
 }

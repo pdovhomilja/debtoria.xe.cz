@@ -5,6 +5,16 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Spec §15 (A04): new routes reach the database only through lib/services, which guard every call.
+  {
+    files: ["app/\\[locale\\]/\\(panel\\)/**", "app/api/doc/**", "app/api/panel/**", "app/q/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "@/lib/db", message: "Go through lib/services (guarded), not the database." }] },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

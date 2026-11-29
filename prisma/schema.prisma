@@ -197,6 +197,8 @@ model User {
   notifications Notification[]
   assignments   CaseAssignment[]
   supportAccess SupportAccess[]
+  confirmedOrders Order[]
+  feeCorrections  FeeCorrection[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   deletedAt     DateTime?
@@ -216,6 +218,9 @@ model Organization {
   caseRights   CaseRight[]
   agency       Agency? // set if this org is an agency
   invoices     Invoice[]
+  orders          Order[]
+  feeCharges      FeeCharge[]
+  packageBalances PackageBalance[]
   kycTier      KycTier      @default(NONE)
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
@@ -591,6 +596,7 @@ model DocumentVersion {
   supersededAt   DateTime?
   createdAt      DateTime           @default(now())
   link           DocumentLink?
+  purchasePriceRecords PurchasePriceRecord[]
 
   @@unique([caseId, docType, version])
 }
@@ -921,4 +927,170 @@ model Config {
   updatedAt   DateTime       @updatedAt
 
   @@unique([key, environment])
+}
+
+// ---------- Money (v1 spec §5, A10): four ledgers + orders ----------
+// Ledger 1 FeeCharge, ledger 2 FeePayment, ledger 3 PurchasePriceRecord, ledger 4 DebtorPayment (= Payment).
+// Never mixed in one table. Ledger rows are append-only (DB triggers in the A10 migration).
+// dealId / dispatchId have no FK yet: Deal (A15) and Dispatch (B09) do not exist.
+
+enum DealType {
+  COLLECT
+  SELL
+}
+
+enum OrderKind {
+  ONE_OFF_DOCUMENT
+  PACKAGE
+  LISTING_AD
+}
+
+enum FeeChargeKind {
+  TRANSACTION
+  ONE_OFF_DOCUMENT
+  PACKAGE
+  LISTING_AD
+  SUBSCRIPTION
+}
+
+model Plan {
+  id               String         @id @default(cuid())
+  code             String
+  name             String
+  monthlyCaseLimit Int? // null = no limit
+  priceMonthly     Decimal?       @db.Decimal(14, 2) // null = individual price, no self-checkout
+  priceYearly      Decimal?       @db.Decimal(14, 2)
+  currency         String         @default("CZK")
+  vatPct           Decimal        @db.Decimal(5, 2)
+  trialDays        Int
+  includedDocTypes String[]
+  environment      AppEnvironment
+  status           ConfigStatus   @default(TEST)
+  stripePriceIds   Json?
+
+  @@unique([code, environment])
+}
+
+model FeeSchedule {
+  id          String         @id @default(cuid())
+  dealType    DealType
+  version     Int
+  environment AppEnvironment
+  status      ConfigStatus   @default(TEST)
+  payers      Json // [{ side: OWNER|COUNTERPARTY, amount: "1000.00", currency: "CZK" }]
+  vatPct      Decimal        @db.Decimal(5, 2)
+  dueDays     Int
+  createdAt   DateTime       @default(now())
+  feeCharges  FeeCharge[]
+
+  @@unique([dealType, version, environment])
+}
+
+model Order {
+  id             String          @id @default(cuid())
+  orgId          String
+  org            Organization    @relation(fields: [orgId], references: [id])
+  kind           OrderKind
+  ref            String // docType / packageCode / offerId
+  priceSnapshot  Json
+  confirmedById  String
+  confirmedBy    User            @relation(fields: [confirmedById], references: [id])
+  confirmedAt    DateTime
+  idempotencyKey String          @unique
+  feeCharge      FeeCharge?
+  packageBalance PackageBalance?
+
+  @@index([orgId])
+}
+
+model FeeCharge {
+  id                   String          @id @default(cuid())
+  kind                 FeeChargeKind
+  dealId               String?
+  orderId              String?         @unique
+  order                Order?          @relation(fields: [orderId], references: [id])
+  payerOrgId           String
+  payerOrg             Organization    @relation(fields: [payerOrgId], references: [id])
+  amount               Decimal         @db.Decimal(14, 2)
+  currency             String
+  vatPct               Decimal         @db.Decimal(5, 2)
+  feeScheduleVersionId String?
+  feeSchedule          FeeSchedule?    @relation(fields: [feeScheduleVersionId], references: [id])
+  invoiceRef           String?
+  createdAt            DateTime        @default(now())
+  payments             FeePayment[]
+  corrections          FeeCorrection[]
+
+  @@unique([dealId, payerOrgId])
+  @@index([payerOrgId])
+}
+
+model FeePayment {
+  id              String    @id @default(cuid())
+  feeChargeId     String
+  feeCharge       FeeCharge @relation(fields: [feeChargeId], references: [id])
+  amount          Decimal   @db.Decimal(14, 2)
+  providerEventId String    @unique
+  at              DateTime  @default(now())
+
+  @@index([feeChargeId])
+}
+
+// Recorded only, never processed: the platform never touches the purchase price.
+model PurchasePriceRecord {
+  id                   String           @id @default(cuid())
+  dealId               String           @unique
+  amount               Decimal          @db.Decimal(14, 2)
+  currency             String
+  sellerConfirmedAt    DateTime?
+  buyerConfirmedAt     DateTime?
+  evidenceDocVersionId String?
+  evidenceDocVersion   DocumentVersion? @relation(fields: [evidenceDocVersionId], references: [id])
+}
+
+model FeeCorrection {
+  id             String    @id @default(cuid())
+  feeChargeId    String
+  feeCharge      FeeCharge @relation(fields: [feeChargeId], references: [id])
+  amount         Decimal   @db.Decimal(14, 2) // negative or positive
+  reason         String
+  byUserId       String
+  byUser         User      @relation(fields: [byUserId], references: [id])
+  idempotencyKey String    @unique
+  at             DateTime  @default(now())
+
+  @@index([feeChargeId])
+}
+
+model PackageBalance {
+  id          String         @id @default(cuid())
+  orgId       String
+  org         Organization   @relation(fields: [orgId], references: [id])
+  packageCode String
+  unitsTotal  Int
+  validUntil  DateTime
+  orderId     String         @unique
+  order       Order          @relation(fields: [orderId], references: [id])
+  usages      PackageUsage[]
+
+  @@index([orgId])
+}
+
+model PackageUsage {
+  id               String         @id @default(cuid())
+  packageBalanceId String
+  packageBalance   PackageBalance @relation(fields: [packageBalanceId], references: [id])
+  dispatchId       String         @unique
+  at               DateTime       @default(now())
+
+  @@index([packageBalanceId])
+}
+
+// Webhook idempotency: one row per provider event, a replay hits the primary key.
+model ProviderEvent {
+  provider   String
+  eventId    String
+  receivedAt DateTime @default(now())
+
+  @@id([provider, eventId])
 }

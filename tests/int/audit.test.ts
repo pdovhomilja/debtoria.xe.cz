@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { withAudit } from "@/lib/audit";
+import { createFixtures } from "./fixtures";
 
 describe("T36 audit of the whole walkthrough", () => {
   it("refuses UPDATE and DELETE of an AuditLog row", async () => {
@@ -60,5 +61,33 @@ describe("T36 audit of the whole walkthrough", () => {
     }
 
     expect(await db.organization.count({ where: { legalName: "Audit FAIL s.r.o." } })).toBe(0);
+  });
+
+  it("keeps debtor name and e-mail out of the audit row (sentinel check)", async () => {
+    const { A, D } = await createFixtures(db);
+    const debtor = await db.debtor.findUniqueOrThrow({ where: { id: D.id } });
+
+    await withAudit(async (tx) => {
+      await tx.debtor.update({ where: { id: D.id }, data: { phone: "+420 777 000 111" } });
+      return {
+        result: null,
+        audit: {
+          actorId: A.user.id,
+          action: "debtor.contact_changed",
+          entityType: "Debtor",
+          entityId: D.id,
+          actingForOrgId: A.org.id,
+          metadata: { debtorId: D.id, fields: ["phone"] },
+          environment: "sandbox",
+        },
+      };
+    });
+
+    const rows = await db.auditLog.findMany({ where: { entityId: D.id } });
+    expect(rows).toHaveLength(1);
+    const dump = JSON.stringify(rows);
+    for (const sentinel of [debtor.name, debtor.email!, "+420 777 000 111"]) {
+      expect(dump).not.toContain(sentinel);
+    }
   });
 });

@@ -1,0 +1,47 @@
+import { randomBytes } from "node:crypto";
+import QRCode from "qrcode";
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { sha256hex } from "@/lib/ids";
+import { guard } from "@/lib/services/guard";
+
+// A new random token (256 bits) for a document version; only its sha256 is stored, so the token
+// exists only in the QR of the document rendered with it.
+export async function issueDocumentLink(tx: Prisma.TransactionClient, documentVersionId: string): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  await tx.documentLink.create({ data: { documentVersionId, tokenHash: sha256hex(token) } });
+  return token;
+}
+
+// The QR holds the URL with the token and nothing else.
+export function documentQrSvg(token: string): Promise<string> {
+  return QRCode.toString(`${env.APP_URL}/q/${token}`, { type: "svg", margin: 1 });
+}
+
+export type LinkResolution =
+  | { kind: "login" }
+  | { kind: "card"; caseId: string }
+  | { kind: "work"; caseId: string }
+  | { kind: "denied" }
+  | { kind: "superseded" };
+
+// Where /q/<token> sends this reader. It only reads: it never approves, pays or grants anything.
+// Anonymous readers learn nothing, not even whether the token exists.
+export async function resolveDocumentLink(userId: string | null, token: string): Promise<LinkResolution> {
+  if (!userId) return { kind: "login" };
+  const link = await db.documentLink.findUnique({
+    where: { tokenHash: sha256hex(token) },
+    select: { revokedAt: true, documentVersion: { select: { caseId: true, supersededAt: true } } },
+  });
+  if (!link) return { kind: "denied" };
+  if (link.revokedAt || link.documentVersion.supersededAt) return { kind: "superseded" };
+
+  const { caseId } = link.documentVersion;
+  if ((await guard(userId, "case.read", { kind: "case", caseId })).ok) return { kind: "card", caseId };
+  const right = await db.caseRight.findFirst({
+    where: { caseId, case: { deletedAt: null }, kind: { not: "OWNER" }, revokedAt: null, org: { memberships: { some: { userId } } } },
+    select: { id: true },
+  });
+  return right ? { kind: "work", caseId } : { kind: "denied" };
+}

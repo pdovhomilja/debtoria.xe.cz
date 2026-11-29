@@ -41,8 +41,9 @@ const docIdLabel: Record<TemplateLanguage, string> = {
 };
 
 // Shared HTML shell for all generated legal documents. Embeds a prominent
-// draft banner and a minimal print-oriented (A4-ish) stylesheet.
-export function renderLayout(title: string, bodyHtml: string, lang: TemplateLanguage): string {
+// draft banner and a minimal print-oriented (A4-ish) stylesheet. qrSvg: the document version's QR
+// (documentQrSvg), inline in the footer.
+export function renderLayout(title: string, bodyHtml: string, lang: TemplateLanguage, qrSvg?: string): string {
   const banner = bannerText[lang];
 
   return `<!doctype html>
@@ -99,6 +100,7 @@ export function renderLayout(title: string, bodyHtml: string, lang: TemplateLang
     display: flex;
     justify-content: space-between;
   }
+  footer.doc-footer .doc-qr svg { width: 2.5cm; height: 2.5cm; }
 </style>
 </head>
 <body>
@@ -110,7 +112,7 @@ ${bodyHtml}
 <footer class="doc-footer">
   <span>${generatedAtLabel[lang]}: <span class="generated-at">{{GENERATED_AT}}</span></span>
   <span>${docIdLabel[lang]}: <span class="doc-id">{{DOCUMENT_ID}}</span></span>
-</footer>
+${qrSvg ? `  <span class="doc-qr">${qrSvg}</span>\n` : ""}</footer>
 </body>
 </html>`;
 }

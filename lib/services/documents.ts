@@ -5,6 +5,7 @@ import { auditTx, withAudit } from "@/lib/audit";
 import { sha256hex } from "@/lib/ids";
 import { guard, type GuardFailure } from "@/lib/services/guard";
 import { activeSupportAccess } from "@/lib/services/support-access";
+import { issueDocumentLink } from "@/lib/services/document-links";
 import { providers } from "@/lib/providers";
 import { storage } from "@/lib/providers/storage";
 import { renderLayout, formatMoney, formatDate, type TemplateLanguage } from "@/lib/templates/layout";
@@ -185,13 +186,13 @@ const UPLOAD_TYPES: Record<string, string> = { "application/pdf": "pdf", "image/
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 // An upload on the case card's Dokumenty tab: a new OWNER_ONLY version of its type, stored under an
-// opaque key. The original file name is not kept anywhere.
+// opaque key, with its QR link (A09). The original file name is not kept anywhere.
 export async function uploadDocumentVersion(
   userId: string | null,
   caseId: string,
   input: { docType: string; file: { name: string; type: string; bytes: Buffer } },
   environment: AppEnvironment,
-): Promise<{ ok: true; id: string } | GuardFailure | { ok: false; code: "BAD_FILE" }> {
+): Promise<{ ok: true; id: string; linkToken: string } | GuardFailure | { ok: false; code: "BAD_FILE" }> {
   const allowed = await guard(userId, "document.upload", { kind: "case", caseId });
   if (!allowed.ok) return allowed;
   const ext = UPLOAD_TYPES[input.file.type];
@@ -220,8 +221,9 @@ export async function uploadDocumentVersion(
       },
       select: { id: true },
     });
+    const linkToken = await issueDocumentLink(tx, row.id);
     return {
-      result: { ok: true as const, id: row.id },
+      result: { ok: true as const, id: row.id, linkToken },
       audit: { actorId: actor.userId, action: "document.uploaded", entityType: "DocumentVersion", entityId: row.id, environment, ...acting, metadata: { caseId } },
     };
   });

@@ -121,6 +121,21 @@ have no screen yet and are denied; anyone else → "Přístup odepřen"; a revok
 link or superseded version → "Dokument nahrazen". Uploaded files are stored as sent (no QR is
 stamped into them); generated documents embed the QR from B06 on.
 
+Money lives in four separate ledgers that are never mixed: `FeeCharge` (fee charges, one per deal
+and payer or per order; `FeeCorrection` rows book changes against them), `FeePayment`,
+`PurchasePriceRecord` (recorded only, never processed) and the debtor payments (`Payment`). Ledger
+rows are append-only: a DB trigger refuses UPDATE and DELETE on `FeeCharge`, `FeePayment` and
+`FeeCorrection`; on `PurchasePriceRecord` it refuses DELETE and any change except setting each
+side's confirmation (and the evidence) once. `Order`, `PackageBalance`, `PackageUsage` and
+`ProviderEvent` (webhook dedupe) exist for later tickets; no business flow writes to the ledgers yet.
+The price list is DB data, seeded as `TEST` in both environments by `prisma/price-list.ts` (part of
+`pnpm db:seed`, never overwrites an existing row, so an `APPROVED` status survives a reseed): plans
+FREE (1 case/month), START 5 / 1 490 Kč, BUSINESS 10 / 2 490, PRO 20 / 3 990, SCALE 30 / 5 490,
+ENTERPRISE (individual price), annual = 10 × monthly, 14-day trial on paid self-checkout plans, VAT
+21 %; fee schedules COLLECT and SELL v1 = 1 000 Kč paid by the owner, v2 = 600 Kč owner + 400 Kč
+counterparty. `/admin/ucetnictvi` (admin and support) shows counts and sums per ledger, kind and
+currency, read-only.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

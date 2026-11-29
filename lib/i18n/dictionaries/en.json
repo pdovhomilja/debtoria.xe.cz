@@ -431,7 +431,8 @@
       "audit": "Audit log",
       "config": "Configuration",
       "gdpr": "GDPR",
-      "representation": "Company representation"
+      "representation": "Company representation",
+      "ledgers": "Ledgers"
     },
     "dashboard": {
       "title": "Queues",
@@ -666,6 +667,20 @@
       "reject": "Reject",
       "revoke": "Revoke representation",
       "suspend": "Suspend identity"
+    },
+    "ledgers": {
+      "title": "Ledgers",
+      "intro": "Control overview of the four separate ledgers: fee charges, fee payments, purchase prices and debtor payments. Read-only; ledger rows are never changed or deleted.",
+      "feeCharges": "1 · Fee charges",
+      "feeCorrections": "Fee charge corrections",
+      "feePayments": "2 · Fee payments",
+      "purchasePrices": "3 · Purchase prices (recorded only)",
+      "debtorPayments": "4 · Debtor payments",
+      "kind": "Kind",
+      "currency": "Currency",
+      "count": "Count",
+      "sum": "Sum",
+      "empty": "No entries."
     }
   },
   "debtor": {

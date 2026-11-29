@@ -7,6 +7,7 @@ import { storage } from "../lib/providers/storage";
 import { sha256hex } from "../lib/ids";
 import { hashPassword } from "../lib/auth/password";
 import { scoreBid } from "../lib/domain/scoring";
+import { seedPriceList } from "./price-list";
 import type { AccountType, UserRole } from "@prisma/client";
 
 // Demo passwords come from .env (gitignored) so no credentials live in the repo.
@@ -155,6 +156,9 @@ async function main() {
     ],
   });
   console.log("Seeded pricing rules: CZ x3, SK x3");
+
+  await seedPriceList(db);
+  console.log("Seeded price list (TEST): 6 plans + COLLECT/SELL fee schedules v1, v2 per environment");
 
   // ---------- demo case: OPEN_FOR_BIDS with listing + 1 bid ----------
   //

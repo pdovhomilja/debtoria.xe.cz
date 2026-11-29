@@ -122,3 +122,8 @@ export async function representationQueue() {
     },
   });
 }
+
+export async function representationEvidence(id: string): Promise<{ objectKey: string } | null> {
+  const row = await db.representation.findUnique({ where: { id }, select: { evidenceObjectKey: true } });
+  return row?.evidenceObjectKey ? { objectKey: row.evidenceObjectKey } : null;
+}

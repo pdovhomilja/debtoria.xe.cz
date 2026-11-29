@@ -1,0 +1,125 @@
+import { createHash } from "node:crypto";
+import type { AppEnvironment, IdentityStatus } from "@prisma/client";
+import { db } from "@/lib/db";
+import { auditTx, withAudit } from "@/lib/audit";
+import { fakeBankId } from "@/lib/providers/fakes/identity";
+import type { IdentityCallback, IdentityProvider } from "@/lib/providers/types";
+
+// Person verification (spec §6): NOT_VERIFIED → IN_PROGRESS → VERIFIED | REJECTED; VERIFIED → SUSPENDED.
+// Only a valid answer for the right user, the right login and the right environment sets VERIFIED (T04).
+
+// Chosen by environment, never by country. Production has no provider until the Bank iD adapter
+// and its keys exist (E01), so verification there is off rather than faked.
+function identityProvider(environment: AppEnvironment): IdentityProvider | null {
+  return environment === "sandbox" ? fakeBankId : null;
+}
+
+const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+
+export type IdentityView = { status: IdentityStatus; id?: string; environment?: AppEnvironment; verifiedAt?: Date | null };
+
+// Current status: the settled row that is not superseded; else IN_PROGRESS while a login is pending.
+export async function identityStatus(userId: string): Promise<IdentityView> {
+  const settled = await db.identityVerification.findFirst({
+    where: { userId, supersededAt: null, completedAt: { not: null } },
+    orderBy: { completedAt: "desc" },
+    select: { id: true, status: true, environment: true, verifiedAt: true },
+  });
+  if (settled) return settled;
+  const pending = await db.identityVerification.findFirst({
+    where: { userId, supersededAt: null, status: "IN_PROGRESS" },
+    select: { id: true },
+  });
+  return pending ? { status: "IN_PROGRESS", id: pending.id } : { status: "NOT_VERIFIED" };
+}
+
+export async function startVerification(
+  userId: string,
+  environment: AppEnvironment,
+  uiLocale: string,
+): Promise<{ ok: true; url: string } | { ok: false; code: "PROVIDER_UNAVAILABLE" }> {
+  const provider = identityProvider(environment);
+  if (!provider) return { ok: false, code: "PROVIDER_UNAVAILABLE" };
+  const { url, state, nonce } = provider.start({ uiLocale });
+  await withAudit(async (tx) => {
+    const row = await tx.identityVerification.create({
+      data: { userId, provider: provider.name, environment, stateHash: hash(state), nonceHash: hash(nonce) },
+      select: { id: true },
+    });
+    return {
+      result: row,
+      audit: { actorId: userId, action: "identity.started", entityType: "IdentityVerification", entityId: row.id, identityVerificationId: row.id, environment },
+    };
+  });
+  return { ok: true, url };
+}
+
+export type CompleteRefusal =
+  | "UNKNOWN_STATE"
+  | "STATE_USER_MISMATCH"
+  | "ALREADY_USED"
+  | "ENVIRONMENT_MISMATCH"
+  | "PROVIDER_UNAVAILABLE"
+  | "NONCE_MISMATCH"
+  | "MALFORMED"
+  | "BAD_SIGNATURE"
+  | "BAD_ISSUER"
+  | "BAD_AUDIENCE"
+  | "EXPIRED";
+
+export type CompleteResult =
+  | { ok: true; status: "VERIFIED" | "REJECTED" }
+  | { ok: false; code: CompleteRefusal | "OUTAGE" };
+
+// The callback of a login started by startVerification. Every refusal writes an audit row with its
+// reason and changes no verification row. An outage leaves the login IN_PROGRESS, so it can be retried.
+export async function completeVerification(
+  userId: string,
+  callback: IdentityCallback,
+  environment: AppEnvironment,
+): Promise<CompleteResult> {
+  const row = await db.identityVerification.findUnique({ where: { stateHash: hash(callback.state ?? "") } });
+  const entity = { entityType: "IdentityVerification", entityId: row?.id, environment, actorId: userId };
+
+  const refuse = (code: CompleteRefusal | "OUTAGE", action = "identity.refused") =>
+    withAudit(async () => ({ result: { ok: false as const, code }, audit: { ...entity, action, reason: code } }));
+
+  if (!row) return refuse("UNKNOWN_STATE");
+  if (row.userId !== userId) return refuse("STATE_USER_MISMATCH");
+  if (row.completedAt || row.supersededAt || row.status !== "IN_PROGRESS") return refuse("ALREADY_USED");
+  if (row.environment !== environment) return refuse("ENVIRONMENT_MISMATCH");
+  const provider = identityProvider(environment);
+  if (!provider || provider.name !== row.provider) return refuse("PROVIDER_UNAVAILABLE");
+
+  const answer = await provider.complete(callback);
+  if (answer.kind === "OUTAGE") return refuse("OUTAGE", "identity.outage");
+  if (answer.kind === "INVALID") return refuse(answer.reason);
+  if (answer.kind === "TOKEN" && hash(answer.nonce) !== row.nonceHash) return refuse("NONCE_MISMATCH");
+
+  const status = answer.kind === "TOKEN" ? "VERIFIED" : "REJECTED";
+  const settled = await db.$transaction(async (tx) => {
+    const now = new Date();
+    // Single use: only the first callback to reach the pending row settles it.
+    const won = await tx.identityVerification.updateMany({
+      where: { id: row.id, completedAt: null, supersededAt: null },
+      data:
+        answer.kind === "TOKEN"
+          ? { status, completedAt: now, verifiedAt: now, subjectRef: answer.subject }
+          : { status, completedAt: now, reason: answer.reason },
+    });
+    if (won.count === 0) return false;
+    // The latest answer becomes the current one; earlier logins of this user can no longer settle.
+    await tx.identityVerification.updateMany({
+      where: { userId, id: { not: row.id }, supersededAt: null },
+      data: { supersededAt: now },
+    });
+    await auditTx(tx, {
+      ...entity,
+      action: status === "VERIFIED" ? "identity.verified" : "identity.rejected",
+      identityVerificationId: row.id,
+      reason: answer.kind === "REJECTED" ? answer.reason : undefined,
+    });
+    return true;
+  });
+  return settled ? { ok: true, status } : refuse("ALREADY_USED");
+}

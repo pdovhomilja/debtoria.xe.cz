@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { KycStatus, MemberRole, PrismaClient, UserRole } from "@prisma/client";
 
 // Named test actors (tickets "How to work these"). Each person has their own org,
@@ -77,6 +78,20 @@ export async function createFixtures(db: PrismaClient): Promise<Fixtures> {
         locale: "CS",
         memberships: { create: { organizationId: org.id, role: spec.membership } },
         kyc: { create: { status: spec.kyc } },
+        // Bank iD result (A05): verified and suspended people have a settled sandbox row; unverified none.
+        ...((spec.kyc === "VERIFIED" || spec.kyc === "SUSPENDED") && {
+          identities: {
+            create: {
+              status: spec.kyc,
+              provider: "fixture",
+              environment: "sandbox",
+              stateHash: randomUUID(),
+              nonceHash: randomUUID(),
+              completedAt: new Date(),
+              ...(spec.kyc === "VERIFIED" ? { verifiedAt: new Date() } : { suspendedAt: new Date() }),
+            },
+          },
+        }),
       },
       select: { id: true, email: true },
     });

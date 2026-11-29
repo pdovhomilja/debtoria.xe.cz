@@ -430,7 +430,8 @@
       "analytics": "Analytika",
       "audit": "Audit log",
       "config": "Konfigurace",
-      "gdpr": "GDPR"
+      "gdpr": "GDPR",
+      "representation": "Zastoupení firem"
     },
     "dashboard": {
       "title": "Fronty",
@@ -640,6 +641,26 @@
       "purgeButton": "Spustit skartaci",
       "purgeConfirm": "Spustit skartaci po lhůtě nyní?",
       "purgeResult": "Skartováno {count} případ(ů)."
+    },
+    "representation": {
+      "title": "Zastoupení firem",
+      "intro": "Ruční kontrola oprávnění jednat za firmu: výpis z obchodního rejstříku nebo plná moc. Ověřená totožnost říká kdo, zastoupení za koho. Každé rozhodnutí potřebuje důvod a zapíše se do auditu.",
+      "section": {
+        "PENDING": "Čeká na kontrolu",
+        "VERIFIED": "Ověřená zastoupení"
+      },
+      "empty": "Nic tu není.",
+      "org": "Firma",
+      "person": "Osoba",
+      "identity": "Totožnost",
+      "submitted": "Podáno",
+      "evidence": "Doklad",
+      "open": "Otevřít doklad",
+      "reason": "Důvod (povinný)",
+      "verify": "Ověřit",
+      "reject": "Zamítnout",
+      "revoke": "Odvolat zastoupení",
+      "suspend": "Pozastavit totožnost"
     }
   },
   "debtor": {
@@ -862,6 +883,26 @@
         "outage": "Výpadek služby",
         "foreign_user": "Odpověď pro jiné přihlášení",
         "replay": "Stará (opakovaná) odpověď"
+      },
+      "representation": {
+        "title": "Oprávnění jednat za firmu",
+        "intro": "Abyste mohli za firmu {org} prodávat, závazně nabízet, objednávat a schvalovat dohody, nahrajte výpis z obchodního rejstříku nebo plnou moc. Doklad uvidí jen podpora, která ho ručně zkontroluje.",
+        "status": {
+          "NONE": "Nepodáno",
+          "PENDING": "Čeká na kontrolu podporou",
+          "VERIFIED": "Ověřeno",
+          "REJECTED": "Zamítnuto",
+          "REVOKED": "Odvoláno"
+        },
+        "reason": "Důvod: {reason}",
+        "evidence": "Doklad (PDF, PNG nebo JPG, nejvýše 10 MB)",
+        "submit": "Odeslat ke kontrole",
+        "result": {
+          "SUBMITTED": "Doklad je odeslaný. Podpora ho zkontroluje.",
+          "BAD_FILE": "Nahrajte PDF, PNG nebo JPG do 10 MB.",
+          "ALREADY_VERIFIED": "Vaše zastoupení je už ověřené.",
+          "FORBIDDEN": "Doklad za tuto firmu může podat jen její vlastník."
+        }
       }
     }
   }

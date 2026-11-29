@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { auditTx, withAudit } from "@/lib/audit";
 import { fakeBankId } from "@/lib/providers/fakes/identity";
 import type { IdentityCallback, IdentityProvider } from "@/lib/providers/types";
+import { isSupport } from "@/lib/services/support";
 
 // Person verification (spec §6): NOT_VERIFIED → IN_PROGRESS → VERIFIED | REJECTED; VERIFIED → SUSPENDED.
 // Only a valid answer for the right user, the right login and the right environment sets VERIFIED (T04).
@@ -124,4 +125,37 @@ export async function completeVerification(
     return true;
   });
   return settled ? { ok: true, status } : refuse("ALREADY_USED");
+}
+
+// §6: VERIFIED → SUSPENDED by support, with a reason. The person's next guarded call is refused
+// (guard() reads the status on every request, T06); only a fresh verification makes them VERIFIED again.
+export async function suspendIdentity(
+  supportUserId: string,
+  userId: string,
+  reason: string,
+  environment: AppEnvironment,
+): Promise<{ ok: true } | { ok: false; code: "FORBIDDEN" | "REASON_REQUIRED" | "NOT_VERIFIED" }> {
+  if (!(await isSupport(supportUserId))) return { ok: false, code: "FORBIDDEN" };
+  const why = reason.trim();
+  if (!why) return { ok: false, code: "REASON_REQUIRED" };
+  const current = await identityStatus(userId);
+  if (current.status !== "VERIFIED" || !current.id) return { ok: false, code: "NOT_VERIFIED" };
+  return db.$transaction(async (tx) => {
+    const moved = await tx.identityVerification.updateMany({
+      where: { id: current.id, status: "VERIFIED", supersededAt: null },
+      data: { status: "SUSPENDED", suspendedAt: new Date(), reason: why },
+    });
+    if (moved.count === 0) return { ok: false as const, code: "NOT_VERIFIED" as const };
+    await auditTx(tx, {
+      actorId: supportUserId,
+      actorRole: "SUPPORT",
+      action: "identity.suspended",
+      entityType: "IdentityVerification",
+      entityId: current.id,
+      identityVerificationId: current.id,
+      reason: why,
+      environment,
+    });
+    return { ok: true as const };
+  });
 }

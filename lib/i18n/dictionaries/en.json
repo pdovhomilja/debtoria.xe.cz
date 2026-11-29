@@ -430,7 +430,8 @@
       "analytics": "Analytics",
       "audit": "Audit log",
       "config": "Configuration",
-      "gdpr": "GDPR"
+      "gdpr": "GDPR",
+      "representation": "Company representation"
     },
     "dashboard": {
       "title": "Queues",
@@ -639,6 +640,26 @@
       "purgeButton": "Run retention purge",
       "purgeConfirm": "Run the retention purge now?",
       "purgeResult": "Purged {count} case(s)."
+    },
+    "representation": {
+      "title": "Company representation",
+      "intro": "Manual check of the authority to act for a company: a commercial register extract or a power of attorney. A verified identity says who, the representation says for whom. Every decision needs a reason and is audited.",
+      "section": {
+        "PENDING": "Waiting for a check",
+        "VERIFIED": "Verified representations"
+      },
+      "empty": "Nothing here.",
+      "org": "Company",
+      "person": "Person",
+      "identity": "Identity",
+      "submitted": "Submitted",
+      "evidence": "Evidence",
+      "open": "Open evidence",
+      "reason": "Reason (required)",
+      "verify": "Verify",
+      "reject": "Reject",
+      "revoke": "Revoke representation",
+      "suspend": "Suspend identity"
     }
   },
   "debtor": {
@@ -861,6 +882,26 @@
         "outage": "Service outage",
         "foreign_user": "Answer for another login",
         "replay": "Old (replayed) answer"
+      },
+      "representation": {
+        "title": "Authority to act for the company",
+        "intro": "To sell, make binding offers, place orders and approve deals for {org}, upload a commercial register extract or a power of attorney. Only support, who check it by hand, can see it.",
+        "status": {
+          "NONE": "Not submitted",
+          "PENDING": "Waiting for support's check",
+          "VERIFIED": "Verified",
+          "REJECTED": "Rejected",
+          "REVOKED": "Revoked"
+        },
+        "reason": "Reason: {reason}",
+        "evidence": "Evidence (PDF, PNG or JPG, at most 10 MB)",
+        "submit": "Send for checking",
+        "result": {
+          "SUBMITTED": "Evidence sent. Support will check it.",
+          "BAD_FILE": "Upload a PDF, PNG or JPG of up to 10 MB.",
+          "ALREADY_VERIFIED": "Your representation is already verified.",
+          "FORBIDDEN": "Only an owner of this company can submit evidence for it."
+        }
       }
     }
   }

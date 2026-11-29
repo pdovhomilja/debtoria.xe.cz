@@ -10,6 +10,7 @@ const NAV = [
   ["", "dashboard"],
   ["/validation", "validation"],
   ["/vetting", "vetting"],
+  ["/zastoupeni", "representation"],
   ["/listings", "listings"],
   ["/payments", "payments"],
   ["/disputes", "disputes"],

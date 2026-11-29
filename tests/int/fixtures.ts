@@ -92,6 +92,11 @@ export async function createFixtures(db: PrismaClient): Promise<Fixtures> {
             },
           },
         }),
+        // Representation (A06): verified owners may act for their own firm; support checked it.
+        ...(spec.kyc === "VERIFIED" &&
+          spec.membership === "OWNER" && {
+            representations: { create: { orgId: org.id, status: "VERIFIED", checkedAt: new Date() } },
+          }),
       },
       select: { id: true, email: true },
     });

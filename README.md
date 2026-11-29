@@ -76,6 +76,17 @@ reject, outage, answer for another login, old answer). Production has no identit
 the Bank iD adapter and its keys exist (E01), so verification there is off. Legacy
 `KycVerification` flags are not carried over: everyone verifies again.
 
+Identity says who; a `Representation` says for whom (`lib/services/representation.ts`). An owner
+uploads a commercial register extract or a power of attorney at `/panel/overeni` (PDF/PNG/JPG up to
+10 MB, stored under an opaque key, visible only to support). Support checks it by hand at
+`/admin/zastoupeni`: verify or reject (`PENDING → VERIFIED | REJECTED`), later revoke
+(`VERIFIED → REVOKED`) or suspend the person's identity (`VERIFIED → SUSPENDED`), always with a
+reason and an audit row. The binding actions above also need a `VERIFIED` representation of the firm
+acted for, else `REPRESENTATION_REQUIRED` (audited). Their audit rows carry `identityVerificationId`
+and `representationId`. `guard()` reads both on every call, so a revocation or suspension refuses
+the very next request of an open session. Demo accounts have no representation: submit and verify
+one before trying a binding action.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

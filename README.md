@@ -87,6 +87,18 @@ and `representationId`. `guard()` reads both on every call, so a revocation or s
 the very next request of an open session. Demo accounts have no representation: submit and verify
 one before trying a binding action.
 
+Every case opens on one case card, `/panel/pripady/[id]`, with the tabs Přehled · Položky ·
+Dokumenty · Platby · Historie (read by `loadCaseCard`, projected by the pure `caseCard()` in
+`lib/domain/case-card.ts`, behind the same `case.read` guard; another firm's case is a 404). The
+owning org is `Case.ownerOrgId` (the column is still `creditorOrgId`). A case also carries `origin`
+(MANUAL, PURCHASED, LEGACY), `manageStage` (SPRAVOVAT, machine in `lib/domain/manage-stage.ts`:
+`DRAFT → ACTIVE → REMINDED → PRESUIT_DRAFTED → PRESUIT_SENT → LAWSUIT_DRAFTED → WITH_ATTORNEY`, one
+step at a time, exits `PAID`, `WRITTEN_OFF`, `SOLD`), `collectionStatus`, `disputeState`,
+`activeDealId` and `debtorKind`, plus `CaseRight` rows (who may act as OWNER, AGENCY_MANDATE,
+ARCHIVE_READONLY, ATTORNEY). Cases from before v1, and cases the old wizard still creates, are
+legacy: `origin` and `manageStage` are `LEGACY`, the card shows their old `status` as the collection
+status and their single amount as one item, and the owning org holds an OWNER right.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

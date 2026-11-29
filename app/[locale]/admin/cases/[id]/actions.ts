@@ -5,6 +5,8 @@ import { requireRole } from "@/lib/authz";
 import { validateCase, closeListing, awardCase } from "@/lib/services/marketplace";
 import { reconcilePayment, settleCase, closeCase } from "@/lib/services/payments";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { openSupportAccess } from "@/lib/services/support-access";
 
 export async function validateCaseAction(formData: FormData): Promise<void> {
   const { user } = await requireRole("ADMIN", "SUPPORT");
@@ -62,5 +64,14 @@ export async function closeCaseAction(formData: FormData): Promise<void> {
   const locale = String(formData.get("locale") ?? "en");
 
   await closeCase(caseId, user.id);
+  revalidatePath(`/${locale}/admin/cases/${caseId}`);
+}
+
+// Break-glass (A08): support opens the case's files for a limited time, with a reason; audited.
+export async function openSupportAccessAction(formData: FormData): Promise<void> {
+  const { user } = await requireRole("ADMIN", "SUPPORT");
+  const caseId = String(formData.get("caseId") ?? "");
+  const locale = String(formData.get("locale") ?? "en");
+  await openSupportAccess(user.id, caseId, String(formData.get("reason") ?? ""), env.APP_ENV);
   revalidatePath(`/${locale}/admin/cases/${caseId}`);
 }

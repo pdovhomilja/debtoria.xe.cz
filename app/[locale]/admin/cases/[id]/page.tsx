@@ -4,6 +4,7 @@ import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/authz";
+import { activeSupportAccess } from "@/lib/services/support-access";
 import { db } from "@/lib/db";
 import { Badge, Card, Table, statusTone } from "@/components/ui";
 import {
@@ -13,6 +14,7 @@ import {
   reconcilePaymentAction,
   settleCaseAction,
   closeCaseAction,
+  openSupportAccessAction,
 } from "./actions";
 
 export default async function AdminCaseDetailPage({
@@ -20,8 +22,9 @@ export default async function AdminCaseDetailPage({
 }: PageProps<"/[locale]/admin/cases/[id]">) {
   const { locale, id } = await params;
   if (!isLocale(locale)) notFound();
-  await requireRole("ADMIN", "SUPPORT");
+  const { user } = await requireRole("ADMIN", "SUPPORT");
   const dict = await getDictionary(locale);
+  const access = await activeSupportAccess(user.id, id);
 
   const kase = await db.case.findUnique({
     where: { id },
@@ -104,6 +107,33 @@ export default async function AdminCaseDetailPage({
           </p>
         </Card>
       ) : null}
+
+      <Card className={access ? "border-signal-yellow" : ""}>
+        {access ? (
+          <p className="text-sm" role="status">
+            {t(dict, "admin.caseDetail.breakGlass.active", {
+              until: new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: "Europe/Prague" }).format(access.expiresAt),
+              reason: access.reason,
+            }, locale)}
+          </p>
+        ) : (
+          <form action={openSupportAccessAction} className="flex flex-col gap-3">
+            <input type="hidden" name="caseId" value={kase.id} />
+            <input type="hidden" name="locale" value={locale} />
+            <p className="text-sm text-ink/70">{t(dict, "admin.caseDetail.breakGlass.intro", {}, locale)}</p>
+            <label className="flex flex-col gap-2 text-sm">
+              {t(dict, "admin.caseDetail.breakGlass.reason", {}, locale)}
+              <input name="reason" required className="border border-ink bg-paper px-3 py-2 text-sm" />
+            </label>
+            <button
+              type="submit"
+              className="inline-flex w-fit items-center gap-3 rounded-[32px] border border-ink px-5 py-2 text-[13px] transition-colors hover:bg-ink hover:text-paper"
+            >
+              {t(dict, "admin.caseDetail.breakGlass.open", {}, locale)}
+            </button>
+          </form>
+        )}
+      </Card>
 
       <section>
         <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">

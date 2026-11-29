@@ -5,7 +5,7 @@ import type { Action } from "@/lib/domain/policy";
 
 type Stub = Promise<GuardFailure | { ok: false; code: "NOT_IMPLEMENTED" }>;
 
-async function guarded(userId: string | null, action: Action, target: GuardTarget, environment: AppEnvironment): Stub {
+async function guarded(userId: string | null, action: Action, target: Exclude<GuardTarget, { kind: "document" }>, environment: AppEnvironment): Stub {
   const allowed = await guardAudited(userId, action, target, environment);
   if (!allowed.ok) return allowed;
   // Until A11/A15 write the real row: record the allowed decision with who acted and for whom.

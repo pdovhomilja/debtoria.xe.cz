@@ -549,7 +549,13 @@
       "platformFee": "Provize platformy",
       "payout": "Výplata věřiteli",
       "invoiceLink": "Zobrazit fakturu",
-      "closeCase": "Uzavřít případ"
+      "closeCase": "Uzavřít případ",
+      "breakGlass": {
+        "intro": "Soubory případu (důkazy a dokumenty) otevřete jen s důvodem. Přístup platí 60 minut a každé otevření souboru se zapisuje do auditu.",
+        "reason": "Důvod (např. číslo tiketu)",
+        "open": "Otevřít soubory případu",
+        "active": "Soubory případu máte otevřené do {until}. Důvod: {reason}"
+      }
     },
     "payments": {
       "title": "Platby",
@@ -971,6 +977,18 @@
           "SETTLEMENT": "Dohoda o narovnání",
           "INSTALLMENT_PLAN": "Splátkový kalendář",
           "PAYMENT_RECEIPT": "Potvrzení o platbě"
+        },
+        "version": "Verze dokumentu",
+        "upload": {
+          "title": "Nahrát dokument",
+          "note": "Soubor uvidí jen vaše firma. Stahuje se pod neutrálním názvem, každé stažení se zapisuje.",
+          "file": "Soubor (PDF, PNG nebo JPEG, max. 10 MB)",
+          "submit": "Nahrát",
+          "result": {
+            "UPLOADED": "Dokument je nahraný.",
+            "BAD_FILE": "Soubor nejde nahrát: povolené jsou PDF, PNG a JPEG do 10 MB.",
+            "FORBIDDEN": "K nahrání dokumentu k tomuto případu nemáte oprávnění."
+          }
         }
       },
       "payments": {

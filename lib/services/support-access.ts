@@ -24,7 +24,7 @@ export function activeSupportAccess(supportUserId: string, caseId: string) {
   return db.supportAccess.findFirst({
     where: { ...live(supportUserId), caseId },
     orderBy: { expiresAt: "desc" },
-    select: { id: true, reason: true },
+    select: { id: true, reason: true, expiresAt: true },
   });
 }
 

@@ -1,0 +1,30 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { requireCreditorOrg } from "@/lib/authz";
+import { env } from "@/lib/env";
+import { guard } from "@/lib/services/guard";
+import { uploadDocumentVersion } from "@/lib/services/documents";
+
+// Upload on the case card's Dokumenty tab: a new OWNER_ONLY DocumentVersion (A08).
+export async function uploadDocumentAction(formData: FormData): Promise<void> {
+  const { user } = await requireCreditorOrg();
+  const locale = String(formData.get("locale") ?? "cs");
+  const caseId = String(formData.get("caseId") ?? "");
+  const back = (code: string) => redirect(`/${locale}/panel/pripady/${caseId}/dokumenty?upload=${code}`);
+
+  // Checked before the file is read; the service checks again before it stores anything.
+  const allowed = await guard(user.id, "document.upload", { kind: "case", caseId });
+  if (!allowed.ok) back(allowed.code);
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) back("BAD_FILE");
+  const upload = file as File;
+  const result = await uploadDocumentVersion(
+    user.id,
+    caseId,
+    { docType: String(formData.get("docType") ?? ""), file: { name: upload.name, type: upload.type, bytes: Buffer.from(await upload.arrayBuffer()) } },
+    env.APP_ENV,
+  );
+  back(result.ok ? "UPLOADED" : result.code);
+}

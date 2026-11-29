@@ -48,7 +48,7 @@ async function upsertUserOrg(i: {
     const org = await tx.organization.create({
       data: { type: i.accountType, legalName: i.legalName, countryCode: i.countryCode },
     });
-    await tx.membership.create({ data: { userId: user.id, organizationId: org.id, role: "owner" } });
+    await tx.membership.create({ data: { userId: user.id, organizationId: org.id, role: "OWNER" } });
     return { userId: user.id, orgId: org.id };
   });
 }

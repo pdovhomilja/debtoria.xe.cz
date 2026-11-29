@@ -21,6 +21,13 @@ enum UserRole {
   SUPPORT
 }
 
+// A member's role in their org (A04). OWNER = the firm's acting side; WORKER = staff who
+// work only on the cases assigned to them and never sell, order or approve.
+enum MemberRole {
+  OWNER
+  WORKER
+}
+
 enum CaseStatus {
   DRAFT
   PENDING_SIGNATURE
@@ -148,6 +155,7 @@ model User {
   sessions      Session[]
   kyc           KycVerification?
   notifications Notification[]
+  assignments   CaseAssignment[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   deletedAt     DateTime?
@@ -174,7 +182,7 @@ model Membership {
   id             String       @id @default(cuid())
   userId         String
   organizationId String
-  role           String // owner|finance|member|viewer
+  role           MemberRole
   user           User         @relation(fields: [userId], references: [id])
   organization   Organization @relation(fields: [organizationId], references: [id])
 
@@ -289,6 +297,7 @@ model Case {
   commission     CommissionLedger?
   ratings        Rating[]
   accessTokens   DebtorAccessToken[]
+  assignments    CaseAssignment[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   deletedAt      DateTime?
@@ -339,6 +348,19 @@ model CaseEvent {
   createdAt DateTime    @default(now())
 
   @@index([caseId])
+}
+
+// A worker may read and work on a case only while assigned to it (A04).
+model CaseAssignment {
+  id        String   @id @default(cuid())
+  caseId    String
+  case      Case     @relation(fields: [caseId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([caseId, userId])
+  @@index([userId])
 }
 
 model CaseNote {

@@ -45,7 +45,7 @@ export async function signupCore(input: SignupInput): Promise<SignupResult> {
     });
 
     await tx.membership.create({
-      data: { userId: user.id, organizationId: org.id, role: "owner" },
+      data: { userId: user.id, organizationId: org.id, role: "OWNER" },
     });
 
     await tx.kycVerification.create({

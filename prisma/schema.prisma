@@ -590,8 +590,20 @@ model DocumentVersion {
   reviewedAt     DateTime?
   supersededAt   DateTime?
   createdAt      DateTime           @default(now())
+  link           DocumentLink?
 
   @@unique([caseId, docType, version])
+}
+
+// The QR link of one document version (A09): only the sha256 of the random token is stored. It opens
+// the reader's next step and grants nothing.
+model DocumentLink {
+  id                String          @id @default(cuid())
+  documentVersionId String          @unique
+  documentVersion   DocumentVersion @relation(fields: [documentVersionId], references: [id])
+  tokenHash         String          @unique
+  createdAt         DateTime        @default(now())
+  revokedAt         DateTime?
 }
 
 // One row per download or export (A08).

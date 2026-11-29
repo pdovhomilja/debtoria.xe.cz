@@ -1011,5 +1011,15 @@
         "empty": "No events yet."
       }
     }
+  },
+  "qr": {
+    "denied": {
+      "title": "Access denied",
+      "body": "You do not have access to this document."
+    },
+    "superseded": {
+      "title": "Document replaced",
+      "body": "This version of the document has been replaced or revoked."
+    }
   }
 }

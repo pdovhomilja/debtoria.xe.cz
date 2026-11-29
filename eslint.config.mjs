@@ -7,7 +7,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Spec §15 (A04): new routes reach the database only through lib/services, which guard every call.
   {
-    files: ["app/\\[locale\\]/\\(panel\\)/**", "app/api/doc/**", "app/api/panel/**", "app/q/**"],
+    files: ["app/\\[locale\\]/\\(panel\\)/**", "app/api/doc/**", "app/api/panel/**", "app/\\[locale\\]/q/**"],
     rules: {
       "no-restricted-imports": [
         "error",

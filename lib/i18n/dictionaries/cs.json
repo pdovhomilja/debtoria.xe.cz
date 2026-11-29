@@ -431,7 +431,8 @@
       "audit": "Audit log",
       "config": "Konfigurace",
       "gdpr": "GDPR",
-      "representation": "Zastoupení firem"
+      "representation": "Zastoupení firem",
+      "ledgers": "Účetnictví"
     },
     "dashboard": {
       "title": "Fronty",
@@ -667,6 +668,20 @@
       "reject": "Zamítnout",
       "revoke": "Odvolat zastoupení",
       "suspend": "Pozastavit totožnost"
+    },
+    "ledgers": {
+      "title": "Účetnictví",
+      "intro": "Kontrolní přehled čtyř oddělených evidencí: nárok na poplatek, úhrada poplatku, kupní cena a úhrada dlužníka. Jen pro čtení; řádky evidencí se nikdy nemění ani nemažou.",
+      "feeCharges": "1 · Nárok na poplatek",
+      "feeCorrections": "Opravy nároků na poplatek",
+      "feePayments": "2 · Úhrada poplatku",
+      "purchasePrices": "3 · Kupní cena (jen evidence)",
+      "debtorPayments": "4 · Úhrada dlužníka",
+      "kind": "Druh",
+      "currency": "Měna",
+      "count": "Počet",
+      "sum": "Součet",
+      "empty": "Žádné záznamy."
     }
   },
   "debtor": {

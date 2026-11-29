@@ -1,3 +1,4 @@
+import type { AppEnvironment } from "@prisma/client";
 import type { Locale } from "@/lib/i18n/locales";
 
 export interface SignatureProvider {
@@ -10,13 +11,33 @@ export interface SignatureProvider {
   fetchSignedArtifact(externalRef: string): Promise<{ content: Buffer; contentType: string; validationReport: object }>;
 }
 
-export interface IdentityProvider {
-  // KYC/KYB + registry
+// Legacy KYC/KYB + registry (per country). New person verification uses IdentityProvider below.
+export interface KycProvider {
   verifyCompany(i: { countryCode: string; registryId: string; legalName: string }): Promise<{
     status: "VERIFIED" | "REJECTED";
     data: object;
   }>;
   verifyPerson(i: { name: string; email: string }): Promise<{ status: "VERIFIED" | "REJECTED"; data: object }>;
+}
+
+// OIDC login at an identity provider (Bank iD; sandbox issuer by default), selected by environment.
+// Proves the natural person only; authority to act for a firm is a Representation (A06).
+export type IdentityCallback = { state: string; code?: string; error?: string };
+
+export type IdentityAnswer =
+  | { kind: "TOKEN"; subject: string; nonce: string }
+  | { kind: "REJECTED"; reason: string }
+  | { kind: "OUTAGE"; reason: string }
+  | { kind: "INVALID"; reason: "MALFORMED" | "BAD_SIGNATURE" | "BAD_ISSUER" | "BAD_AUDIENCE" | "EXPIRED" };
+
+export interface IdentityProvider {
+  readonly name: string;
+  readonly environment: AppEnvironment;
+  // Redirect URL of the login, plus the state and nonce the app stores (hashed) to check the answer.
+  start(i: { uiLocale: string }): { url: string; state: string; nonce: string };
+  // Exchanges the callback for an ID token and checks its signature, iss, aud and expiry.
+  // State, nonce, environment and single use are the caller's checks.
+  complete(callback: IdentityCallback): Promise<IdentityAnswer>;
 }
 
 export interface ScreeningProvider {

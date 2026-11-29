@@ -6,7 +6,7 @@ import { fakeEmailProvider } from "@/lib/providers/fakes/email";
 import { fakeDocumentRenderer } from "@/lib/providers/fakes/renderer";
 import type {
   SignatureProvider,
-  IdentityProvider,
+  KycProvider,
   ScreeningProvider,
   PspProvider,
   EmailProvider,
@@ -18,7 +18,7 @@ export { storage } from "@/lib/providers/storage";
 
 type ProviderSet = {
   signature: SignatureProvider;
-  identity: IdentityProvider;
+  identity: KycProvider;
   screening: ScreeningProvider;
   psp: PspProvider;
   email: EmailProvider;

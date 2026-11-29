@@ -47,6 +47,12 @@ gitignored `.env` — `.env.example` documents the keys with placeholders. `DATA
 `APP_ENV` (`sandbox` | `production`, default `sandbox`) selects which `Config` rows apply;
 in `production` only rows with status `APPROVED` are read, a `TEST` row throws `ConfigNotApproved`.
 
+The creditor home is `/[locale]/panel` with the sections SPRAVOVAT, VYMÁHAT and PRODAT
+(PRODAT: Nabízím / Kupuji). The `modules` config row (`{ manage, collect, sell }`) switches a
+section on or off; an off section shows "Připravujeme" and its actions (`withModule`) return
+`FEATURE_DISABLED`. A missing or unapproved row counts as off. The migration seeds sandbox with
+all three on and production with PRODAT off (spec O16).
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

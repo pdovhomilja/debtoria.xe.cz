@@ -91,6 +91,7 @@ enum KycStatus {
   VERIFIED
   REJECTED
   EXPIRED
+  SUSPENDED
 }
 
 enum KycTier {

@@ -10,7 +10,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "test": "vitest run",
-    "test:int": "prisma migrate deploy && vitest run tests/int --passWithNoTests",
+    "test:int": "vitest run --config vitest.int.config.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

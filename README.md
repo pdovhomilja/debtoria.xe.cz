@@ -99,6 +99,17 @@ ARCHIVE_READONLY, ATTORNEY). Cases from before v1, and cases the old wizard stil
 legacy: `origin` and `manageStage` are `LEGACY`, the card shows their old `status` as the collection
 status and their single amount as one item, and the owning org holds an OWNER right.
 
+New files on a case are `DocumentVersion` rows (author, purpose, visibility, origin, version per
+type). An upload on the card's Dokumenty tab is an `OWNER_ONLY` version (PDF, PNG or JPEG, max
+10 MB) stored under an opaque key; the original file name is not kept. Versions download only
+through `/api/doc/[id]`: the `document.read` policy is checked on every request (owner, or a worker
+assigned to the case), the file goes out as `dokument-<id>.<ext>` with `Cache-Control: private,
+no-store`, and each download writes an `ExportLog` row. Any refusal is 403 (401 when not logged in).
+`/api/files/**` (legacy evidence, generated documents, invoices) no longer lets ADMIN or SUPPORT read
+everything: support opens a case's files on the admin case page with a reason, which creates a
+`SupportAccess` row valid for 60 minutes; the opening and every file read through it are audited
+with that reason.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

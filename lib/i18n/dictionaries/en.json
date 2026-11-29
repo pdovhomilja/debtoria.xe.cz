@@ -903,6 +903,95 @@
           "FORBIDDEN": "Only an owner of this company can submit evidence for it."
         }
       }
+    },
+    "card": {
+      "title": "Case card",
+      "tabs": {
+        "overview": "Overview",
+        "items": "Items",
+        "documents": "Documents",
+        "payments": "Payments",
+        "history": "History"
+      },
+      "legacyNote": "A case from the earlier version of the app. Its data is shown unchanged.",
+      "origin": {
+        "label": "Origin",
+        "MANUAL": "Entered by hand",
+        "PURCHASED": "Purchased",
+        "LEGACY": "Earlier version"
+      },
+      "manageStage": {
+        "label": "Management stage",
+        "DRAFT": "Draft",
+        "ACTIVE": "Active",
+        "REMINDED": "Reminded",
+        "PRESUIT_DRAFTED": "Pre-suit letter drafted",
+        "PRESUIT_SENT": "Pre-suit letter sent",
+        "LAWSUIT_DRAFTED": "Lawsuit drafted",
+        "WITH_ATTORNEY": "With attorney",
+        "PAID": "Paid",
+        "WRITTEN_OFF": "Written off",
+        "SOLD": "Sold",
+        "LEGACY": "Earlier version"
+      },
+      "collectionStatus": "Collection status",
+      "disputeState": {
+        "label": "Dispute",
+        "NONE": "No dispute",
+        "DISPUTED": "Disputed",
+        "RESUMED": "Resumed after dispute"
+      },
+      "debtorKind": {
+        "label": "Debtor type",
+        "BUSINESS": "Business",
+        "CONSUMER": "Consumer"
+      },
+      "items": {
+        "description": "Description",
+        "principal": "Principal",
+        "dueDate": "Due date",
+        "empty": "No items yet."
+      },
+      "documents": {
+        "name": "Document",
+        "source": "Kind",
+        "generated": "Generated",
+        "evidence": "Uploaded evidence",
+        "createdAt": "Added",
+        "empty": "No documents yet.",
+        "type": {
+          "MANDATE": "Mandate agreement",
+          "POWER_OF_ATTORNEY": "Power of attorney",
+          "GDPR_NOTICE": "Privacy notice",
+          "ASSIGNMENT_CONTRACT": "Assignment contract",
+          "AWARD_CONTRACT": "Award contract",
+          "PARTNER_AGREEMENT": "Partner agreement",
+          "DEBTOR_NOTICE": "Debtor notice",
+          "SETTLEMENT": "Settlement",
+          "INSTALLMENT_PLAN": "Instalment plan",
+          "PAYMENT_RECEIPT": "Payment receipt"
+        }
+      },
+      "payments": {
+        "amount": "Amount",
+        "method": "Method",
+        "status": "Status",
+        "receivedAt": "Received",
+        "empty": "No payments yet.",
+        "statusLabel": {
+          "PENDING": "Pending",
+          "RECEIVED": "Received",
+          "RECONCILED": "Reconciled",
+          "REFUNDED": "Refunded",
+          "FAILED": "Failed"
+        }
+      },
+      "history": {
+        "event": "Event",
+        "change": "Change",
+        "at": "When",
+        "empty": "No events yet."
+      }
     }
   }
 }

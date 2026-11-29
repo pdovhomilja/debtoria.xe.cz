@@ -904,6 +904,95 @@
           "FORBIDDEN": "Doklad za tuto firmu může podat jen její vlastník."
         }
       }
+    },
+    "card": {
+      "title": "Karta případu",
+      "tabs": {
+        "overview": "Přehled",
+        "items": "Položky",
+        "documents": "Dokumenty",
+        "payments": "Platby",
+        "history": "Historie"
+      },
+      "legacyNote": "Případ z původní verze aplikace. Údaje jsou zobrazené beze změny.",
+      "origin": {
+        "label": "Původ",
+        "MANUAL": "Zadaný ručně",
+        "PURCHASED": "Koupený",
+        "LEGACY": "Původní verze"
+      },
+      "manageStage": {
+        "label": "Fáze správy",
+        "DRAFT": "Koncept",
+        "ACTIVE": "Aktivní",
+        "REMINDED": "Upomenuto",
+        "PRESUIT_DRAFTED": "Návrh předžalobní výzvy",
+        "PRESUIT_SENT": "Předžalobní výzva odeslána",
+        "LAWSUIT_DRAFTED": "Návrh žaloby",
+        "WITH_ATTORNEY": "U advokáta",
+        "PAID": "Uhrazeno",
+        "WRITTEN_OFF": "Odepsáno",
+        "SOLD": "Prodáno",
+        "LEGACY": "Původní verze"
+      },
+      "collectionStatus": "Stav vymáhání",
+      "disputeState": {
+        "label": "Spor",
+        "NONE": "Bez sporu",
+        "DISPUTED": "Sporováno",
+        "RESUMED": "Obnoveno po sporu"
+      },
+      "debtorKind": {
+        "label": "Typ dlužníka",
+        "BUSINESS": "Podnikatel",
+        "CONSUMER": "Spotřebitel"
+      },
+      "items": {
+        "description": "Popis",
+        "principal": "Jistina",
+        "dueDate": "Splatnost",
+        "empty": "Zatím žádné položky."
+      },
+      "documents": {
+        "name": "Dokument",
+        "source": "Druh",
+        "generated": "Vygenerovaný",
+        "evidence": "Nahraný doklad",
+        "createdAt": "Vloženo",
+        "empty": "Zatím žádné dokumenty.",
+        "type": {
+          "MANDATE": "Mandátní smlouva",
+          "POWER_OF_ATTORNEY": "Plná moc",
+          "GDPR_NOTICE": "Informace o zpracování osobních údajů",
+          "ASSIGNMENT_CONTRACT": "Smlouva o postoupení",
+          "AWARD_CONTRACT": "Smlouva o přidělení",
+          "PARTNER_AGREEMENT": "Partnerská smlouva",
+          "DEBTOR_NOTICE": "Oznámení dlužníkovi",
+          "SETTLEMENT": "Dohoda o narovnání",
+          "INSTALLMENT_PLAN": "Splátkový kalendář",
+          "PAYMENT_RECEIPT": "Potvrzení o platbě"
+        }
+      },
+      "payments": {
+        "amount": "Částka",
+        "method": "Způsob",
+        "status": "Stav",
+        "receivedAt": "Přijato",
+        "empty": "Zatím žádné platby.",
+        "statusLabel": {
+          "PENDING": "Čeká",
+          "RECEIVED": "Přijato",
+          "RECONCILED": "Spárováno",
+          "REFUNDED": "Vráceno",
+          "FAILED": "Neúspěšné"
+        }
+      },
+      "history": {
+        "event": "Událost",
+        "change": "Změna",
+        "at": "Kdy",
+        "empty": "Zatím žádné události."
+      }
     }
   }
 }

@@ -12,7 +12,7 @@ function roleHome(role: UserRole, locale: string): string {
       return `/${locale}/admin`;
     case "CREDITOR":
     default:
-      return `/${locale}/app`;
+      return `/${locale}/panel`;
   }
 }
 

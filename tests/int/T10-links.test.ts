@@ -15,7 +15,21 @@ vi.mock("@/lib/providers/storage", () => ({
   },
 }));
 
+// The route reads the session cookie through next/headers; the session row itself is real.
+let sessionCookie: string | undefined;
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox" } }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
+}));
+
 const { uploadDocumentVersion } = await import("@/lib/services/documents");
+const { GET: getDoc } = await import("@/app/api/doc/[id]/route");
+
+async function signIn(userId: string | null) {
+  sessionCookie = userId ? (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000) } })).id : undefined;
+}
+const download = (id: string) => getDoc(new Request(`http://localhost/api/doc/${id}`), { params: Promise.resolve({ id }) });
 
 const PDF = Buffer.from("%PDF-1.4 faktura T10");
 
@@ -57,5 +71,38 @@ describe("T10 links: document versions", () => {
     expect(await uploadDocumentVersion(f.A.user.id, caseId, { docType: "invoice", file: { ...file, type: "text/html" } }, "sandbox")).toEqual({ ok: false, code: "BAD_FILE" });
     expect(await uploadDocumentVersion(f.A.user.id, caseId, { docType: "secret", file }, "sandbox")).toEqual({ ok: false, code: "BAD_FILE" });
     expect(bucket.size).toBe(before);
+  });
+});
+
+describe("T10 links: /api/doc/[id]", () => {
+  let versionId: string;
+
+  beforeAll(async () => {
+    const res = await uploadDocumentVersion(f.A.user.id, caseId, { docType: "contract", file: { name: "Smlouva s dlužníkem.pdf", type: "application/pdf", bytes: PDF } }, "sandbox");
+    versionId = (res as { id: string }).id;
+  });
+
+  it("A downloads: 200, the bytes, an opaque file name, no caching, one ExportLog row", async () => {
+    await signIn(f.A.user.id);
+    const res = await download(versionId);
+    expect(res.status).toBe(200);
+    expect(Buffer.from(await res.arrayBuffer()).equals(PDF)).toBe(true);
+    expect(res.headers.get("Content-Disposition")).toBe(`attachment; filename="dokument-${versionId}.pdf"`);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(res.headers.get("Content-Type")).toBe("application/pdf");
+    const logs = await db.exportLog.findMany({ where: { documentVersionId: versionId } });
+    expect(logs).toEqual([expect.objectContaining({ userId: f.A.user.id, orgId: f.A.org.id, kind: "DOCUMENT_DOWNLOAD" })]);
+  });
+
+  it("checks on every request: Z gets 403, anonymous 401, an unknown id 403; no bytes, no ExportLog", async () => {
+    const before = await db.exportLog.count();
+    await signIn(f.Z.user.id);
+    const z = await download(versionId);
+    expect(z.status).toBe(403);
+    expect(await z.json()).toEqual({ error: "FORBIDDEN" });
+    expect((await download("no-such-version")).status).toBe(403);
+    await signIn(null);
+    expect((await download(versionId)).status).toBe(401);
+    expect(await db.exportLog.count()).toBe(before);
   });
 });

@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { AppEnvironment, DocumentType, GeneratedDocument } from "@prisma/client";
 import { db } from "@/lib/db";
-import { withAudit } from "@/lib/audit";
+import { auditTx, withAudit } from "@/lib/audit";
 import { sha256hex } from "@/lib/ids";
 import { guard, type GuardFailure } from "@/lib/services/guard";
+import { activeSupportAccess } from "@/lib/services/support-access";
 import { providers } from "@/lib/providers";
 import { storage } from "@/lib/providers/storage";
 import { renderLayout, formatMoney, formatDate, type TemplateLanguage } from "@/lib/templates/layout";
@@ -224,4 +225,39 @@ export async function uploadDocumentVersion(
       audit: { actorId: actor.userId, action: "document.uploaded", entityType: "DocumentVersion", entityId: row.id, environment, ...acting, metadata: { caseId } },
     };
   });
+}
+
+// A download through /api/doc/[id]: the policy is checked on every call, the file goes out under the
+// opaque name dokument-<versionId>.<ext>, and each download writes an ExportLog row. A support read
+// (break-glass) also writes an audit row with the SupportAccess reason.
+export async function downloadDocumentVersion(
+  userId: string | null,
+  versionId: string,
+  environment: AppEnvironment,
+): Promise<{ ok: true; content: Buffer; contentType: string; fileName: string } | GuardFailure> {
+  const allowed = await guard(userId, "document.read", { kind: "document", documentVersionId: versionId });
+  if (!allowed.ok) return allowed;
+  const { actor, acting } = allowed;
+  const v = await db.documentVersion.findUniqueOrThrow({ where: { id: versionId }, select: { caseId: true, objectKey: true } });
+  const { content, contentType } = await storage.get(v.objectKey);
+  const access = allowed.breakGlass ? await activeSupportAccess(actor.userId, v.caseId) : null;
+  if (allowed.breakGlass && !access) return { ok: false, code: "FORBIDDEN" }; // expired between the two reads
+
+  await db.$transaction(async (tx) => {
+    await tx.exportLog.create({ data: { userId: actor.userId, orgId: acting.actingForOrgId, documentVersionId: versionId, kind: "DOCUMENT_DOWNLOAD" } });
+    if (access) {
+      await auditTx(tx, {
+        actorId: actor.userId,
+        action: "support.document.read",
+        entityType: "DocumentVersion",
+        entityId: versionId,
+        reason: access.reason,
+        metadata: { supportAccessId: access.id, caseId: v.caseId },
+        environment,
+        actingForOrgId: acting.actingForOrgId,
+      });
+    }
+  });
+  const ext = v.objectKey.slice(v.objectKey.lastIndexOf(".") + 1);
+  return { ok: true, content, contentType, fileName: `dokument-${versionId}.${ext}` };
 }

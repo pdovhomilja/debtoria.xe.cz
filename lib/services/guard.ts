@@ -1,10 +1,14 @@
 import type { AppEnvironment } from "@prisma/client";
 import { db } from "@/lib/db";
 import { withAudit } from "@/lib/audit";
-import { can, type Action, type Actor, type Decision } from "@/lib/domain/policy";
+import { can, type Action, type Actor, type Decision, type Resource } from "@/lib/domain/policy";
 import { identityStatus } from "@/lib/services/identity";
+import { liveSupportCaseIds } from "@/lib/services/support-access";
 
-export type GuardTarget = { kind: "case"; caseId: string } | { kind: "org"; orgId: string };
+export type GuardTarget =
+  | { kind: "case"; caseId: string }
+  | { kind: "org"; orgId: string }
+  | { kind: "document"; documentVersionId: string };
 
 export type GuardFailure = {
   ok: false;
@@ -19,7 +23,7 @@ type Decided = { decision: Decision | GuardFailure; actor?: Actor; acting?: Acti
 async function decide(userId: string | null, action: Action, target: GuardTarget): Promise<Decided> {
   if (!userId) return { decision: { ok: false, code: "UNAUTHENTICATED" } };
 
-  const [memberships, assignments, identity, representations, kase] = await Promise.all([
+  const [memberships, assignments, identity, representations, kase, doc, supportCaseIds] = await Promise.all([
     db.membership.findMany({ where: { userId, user: { deletedAt: null } }, select: { organizationId: true, role: true } }),
     db.caseAssignment.findMany({ where: { userId }, select: { caseId: true } }),
     identityStatus(userId),
@@ -27,21 +31,32 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     target.kind === "case"
       ? db.case.findFirst({ where: { id: target.caseId, deletedAt: null }, select: { ownerOrgId: true } })
       : null,
+    target.kind === "document"
+      ? db.documentVersion.findFirst({
+          where: { id: target.documentVersionId, case: { deletedAt: null } },
+          select: { caseId: true, case: { select: { ownerOrgId: true } } },
+        })
+      : null,
+    liveSupportCaseIds(userId),
   ]);
 
   if (target.kind === "case" && !kase) return { decision: { ok: false, code: "NOT_FOUND" } };
+  if (target.kind === "document" && !doc) return { decision: { ok: false, code: "NOT_FOUND" } };
   const actor: Actor = {
     userId,
     memberships: memberships.map((m) => ({ orgId: m.organizationId, role: m.role })),
     assignedCaseIds: assignments.map((a) => a.caseId),
     identity: identity.status,
     representedOrgIds: representations.map((r) => r.orgId),
+    supportCaseIds,
   };
-  const resource =
+  const resource: Resource =
     target.kind === "case"
-      ? { kind: "case" as const, caseId: target.caseId, ownerOrgId: kase!.ownerOrgId }
-      : target;
-  const orgId = resource.kind === "case" ? resource.ownerOrgId : resource.orgId;
+      ? { kind: "case", caseId: target.caseId, ownerOrgId: kase!.ownerOrgId }
+      : target.kind === "document"
+        ? { kind: "document", documentVersionId: target.documentVersionId, caseId: doc!.caseId, ownerOrgId: doc!.case.ownerOrgId }
+        : target;
+  const orgId = resource.kind === "org" ? resource.orgId : resource.ownerOrgId;
   const acting: Acting = {
     actingForOrgId: orgId,
     identityVerificationId: identity.id,
@@ -54,13 +69,15 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
 // memberships, case assignments, the person's identity, their representations and the case's owner are
 // read from the database on every call, so a removed member, assignment, suspended identity or revoked
 // representation is refused on the very next request (T06). Rights and grants join with A07, A13.
+// breakGlass: allowed only through support's SupportAccess row; the caller audits the read (A08).
 export async function guard(
   userId: string | null,
   action: Action,
   target: GuardTarget,
-): Promise<{ ok: true; actor: Actor; acting: Acting } | GuardFailure> {
+): Promise<{ ok: true; actor: Actor; acting: Acting; breakGlass?: true } | GuardFailure> {
   const { decision, actor, acting } = await decide(userId, action, target);
-  return decision.ok ? { ok: true, actor: actor!, acting: acting! } : decision;
+  if (!decision.ok) return decision;
+  return { ok: true, actor: actor!, acting: acting!, ...(decision.breakGlass && { breakGlass: true as const }) };
 }
 
 // For the actions that bind a firm (offers, approvals, orders): a refusal for a missing identity or
@@ -78,8 +95,8 @@ export async function guardAudited(
       audit: {
         actorId: userId ?? undefined,
         action: `${action}.refused`,
-        entityType: target.kind === "case" ? "Case" : "Organization",
-        entityId: target.kind === "case" ? target.caseId : target.orgId,
+        entityType: target.kind === "case" ? "Case" : target.kind === "org" ? "Organization" : "DocumentVersion",
+        entityId: target.kind === "case" ? target.caseId : target.kind === "org" ? target.orgId : target.documentVersionId,
         reason: decision.code,
         environment,
         ...acting,

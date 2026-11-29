@@ -36,6 +36,9 @@ export default async function PanelLayout({ children, params }: LayoutProps<"/[l
               {t(dict, `panel.sections.${s.module}.title`, {}, locale)}
             </Link>
           ))}
+          <Link href={`/${locale}/panel/overeni`} className="py-4 hover:text-accent">
+            {t(dict, "common.nav.identity", {}, locale)}
+          </Link>
         </div>
         <span className="hidden items-center border-l border-rule px-4 text-[12px] sm:flex">
           <LanguageSwitcher />

@@ -11,7 +11,8 @@
       "signup": "Registrovat se",
       "feed": "Nabídky",
       "admin": "Administrace",
-      "panel": "Panel"
+      "panel": "Panel",
+      "identity": "Ověření"
     },
     "actions": {
       "save": "Uložit",
@@ -831,6 +832,36 @@
     "cases": {
       "title": "Moje případy",
       "empty": "Zatím žádné případy."
+    },
+    "identity": {
+      "title": "Ověření osoby",
+      "intro": "Prodej, závazná nabídka, objednávka a schválení dohody vyžadují ověřenou totožnost přes Bank iD. Ověření potvrzuje jen vás jako osobu; oprávnění jednat za firmu se ověřuje zvlášť.",
+      "status": {
+        "NOT_VERIFIED": "Neověřeno",
+        "IN_PROGRESS": "Ověřování probíhá",
+        "VERIFIED": "Ověřeno",
+        "REJECTED": "Zamítnuto",
+        "SUSPENDED": "Pozastaveno"
+      },
+      "verifiedAt": "Ověřeno {date}",
+      "start": "Ověřit přes Bank iD",
+      "sandbox": "Testovací prostředí (sandbox)",
+      "sandboxNote": "Testovací prostředí: ověření provádí simulovaná Bank iD a v produkci neplatí.",
+      "sandboxTitle": "Simulovaná Bank iD",
+      "result": {
+        "VERIFIED": "Totožnost je ověřena.",
+        "REJECTED": "Ověření bylo zamítnuto.",
+        "OUTAGE": "Ověřovací služba je nedostupná. Zkuste to znovu.",
+        "PROVIDER_UNAVAILABLE": "Ověření v tomto prostředí zatím není k dispozici.",
+        "REFUSED": "Odpověď ověřovací služby byla odmítnuta. Stav ověření se nezměnil."
+      },
+      "scenario": {
+        "approve": "Schválit",
+        "reject": "Zamítnout",
+        "outage": "Výpadek služby",
+        "foreign_user": "Odpověď pro jiné přihlášení",
+        "replay": "Stará (opakovaná) odpověď"
+      }
     }
   }
 }

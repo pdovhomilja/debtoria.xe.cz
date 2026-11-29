@@ -5,11 +5,28 @@ import { approveDeal } from "@/lib/services/deals";
 import { placeOrder } from "@/lib/services/orders";
 import { GET as getCard } from "@/app/api/panel/cases/[id]/route";
 import { GET as getMessages } from "@/app/api/panel/cases/[id]/messages/route";
+import { GET as getFile } from "@/app/api/files/[...key]/route";
+import { GET as getDoc } from "@/app/api/doc/[id]/route";
+import { uploadDocumentVersion } from "@/lib/services/documents";
+import { openSupportAccess } from "@/lib/services/support-access";
 import { createFixtures, type Fixtures } from "./fixtures";
 
 // The routes read the session cookie through next/headers; the session row itself is real.
 let sessionCookie: string | undefined;
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox" } }));
+// MinIO is the outside boundary: an in-memory bucket stands in for it.
+const bucket = vi.hoisted(() => new Map<string, { content: Buffer; contentType: string }>());
+vi.mock("@/lib/providers/storage", () => ({
+  storage: {
+    put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }),
+    get: async (key: string) => {
+      const o = bucket.get(key);
+      if (!o) throw Object.assign(new Error("no such key"), { code: "NoSuchKey" });
+      return o;
+    },
+  },
+}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
 }));
@@ -129,5 +146,68 @@ describe("T03 firm separation, worker limits", () => {
     sessionCookie = undefined;
     const res = await getMessages(req(`/api/panel/cases/${assigned}/messages`), params(assigned));
     expect(res.status).toBe(401);
+  });
+});
+
+describe("T03 export separation: /api/doc and /api/files", () => {
+  const EVIDENCE = "Faktura dlužníka T03";
+  let key: string;
+  let versionId: string;
+  const file = (k: string) => getFile(req(`/api/files/${k}`), { params: Promise.resolve({ key: k.split("/") }) });
+  const doc = (id: string) => getDoc(req(`/api/doc/${id}`), params(id));
+
+  beforeAll(async () => {
+    key = `case/${unassigned}/evidence/abc-faktura.pdf`;
+    bucket.set(key, { content: Buffer.from(EVIDENCE), contentType: "application/pdf" });
+    bucket.set(`representations/${f.A.org.id}/x.pdf`, { content: Buffer.from(EVIDENCE), contentType: "application/pdf" });
+    const up = await uploadDocumentVersion(f.A.user.id, assigned, { docType: "invoice", file: { name: "f.pdf", type: "application/pdf", bytes: Buffer.from(EVIDENCE) } }, "sandbox");
+    versionId = (up as { id: string }).id;
+  });
+
+  it("A reads its own case file through /api/files", async () => {
+    await signIn(f.A.user.id);
+    const res = await file(key);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(EVIDENCE);
+  });
+
+  it("Z with a guessed MinIO key gets 403 and no bytes; anonymous gets 401", async () => {
+    await signIn(f.Z.user.id);
+    const z = await file(key);
+    expect(z.status).toBe(403);
+    expect(await z.text()).not.toContain(EVIDENCE);
+    sessionCookie = undefined;
+    const anon = await file(key);
+    expect(anon.status).toBe(401);
+    expect(await anon.text()).not.toContain(EVIDENCE);
+  });
+
+  it("support without a SupportAccess row gets 403, also for keys outside case/", async () => {
+    await signIn(f.S.user.id);
+    for (const k of [key, `representations/${f.A.org.id}/x.pdf`]) {
+      const res = await file(k);
+      expect(res.status).toBe(403);
+      expect(await res.text()).not.toContain(EVIDENCE);
+    }
+  });
+
+  it("support with a reason reads the case file: 200 and an audit row with the reason", async () => {
+    expect(await openSupportAccess(f.S.user.id, unassigned, "tiket 7: kontrola přílohy", "sandbox")).toMatchObject({ ok: true });
+    await signIn(f.S.user.id);
+    const res = await file(key);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(EVIDENCE);
+    const rows = await db.auditLog.findMany({ where: { action: "support.file.read", actorId: f.S.user.id } });
+    expect(rows).toEqual([expect.objectContaining({ reason: "tiket 7: kontrola přílohy" })]);
+    // The opening covers that one case only.
+    expect((await file(`case/${assigned}/evidence/none.pdf`)).status).toBe(403);
+  });
+
+  it("Z gets 403 for A's document version; worker A-w gets it on the assigned case, logged", async () => {
+    await signIn(f.Z.user.id);
+    expect((await doc(versionId)).status).toBe(403);
+    await signIn(f.A_w.user.id);
+    expect((await doc(versionId)).status).toBe(200);
+    expect(await db.exportLog.count({ where: { documentVersionId: versionId, userId: f.A_w.user.id, orgId: f.A.org.id } })).toBe(1);
   });
 });

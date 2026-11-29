@@ -1,6 +1,7 @@
 import type { AppEnvironment, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { withAudit } from "@/lib/audit";
+import { sha256hex } from "@/lib/ids";
 import { isSupport } from "@/lib/services/support";
 
 // How long one break-glass opening lasts.
@@ -56,4 +57,24 @@ export async function openSupportAccess(
       },
     };
   });
+}
+
+// /api/files for a case key: allowed only with a live SupportAccess for that case; each read is
+// audited with the opening's reason before the bytes go out.
+export async function supportFileRead(supportUserId: string, caseId: string, key: string, environment: AppEnvironment): Promise<boolean> {
+  const access = await activeSupportAccess(supportUserId, caseId);
+  if (!access) return false;
+  await withAudit(async () => ({
+    result: undefined,
+    audit: {
+      actorId: supportUserId,
+      action: "support.file.read",
+      entityType: "Case",
+      entityId: caseId,
+      reason: access.reason,
+      metadata: { supportAccessId: access.id, keySha256: sha256hex(key) }, // legacy keys can hold a file name
+      environment,
+    },
+  }));
+  return true;
 }

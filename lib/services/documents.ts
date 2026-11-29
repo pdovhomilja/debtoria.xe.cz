@@ -252,9 +252,8 @@ export async function downloadDocumentVersion(
         entityType: "DocumentVersion",
         entityId: versionId,
         reason: access.reason,
-        metadata: { supportAccessId: access.id, caseId: v.caseId },
+        metadata: { supportAccessId: access.id, caseId: v.caseId, ownerOrgId: acting.actingForOrgId },
         environment,
-        actingForOrgId: acting.actingForOrgId,
       });
     }
   });

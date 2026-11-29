@@ -1,5 +1,10 @@
-import type { Prisma } from "@prisma/client";
+import type { AppEnvironment, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { withAudit } from "@/lib/audit";
+import { isSupport } from "@/lib/services/support";
+
+// How long one break-glass opening lasts.
+const SUPPORT_ACCESS_MINUTES = 60;
 
 // Break-glass (spec §7, A08): support reads a case's files only through a SupportAccess row with a
 // reason, until it expires, while the account is still a live SUPPORT or ADMIN.
@@ -19,5 +24,36 @@ export function activeSupportAccess(supportUserId: string, caseId: string) {
     where: { ...live(supportUserId), caseId },
     orderBy: { expiresAt: "desc" },
     select: { id: true, reason: true },
+  });
+}
+
+// Support opens break-glass on one case: a reason is required, the row expires after
+// SUPPORT_ACCESS_MINUTES, and the opening is audited in the same transaction.
+export async function openSupportAccess(
+  supportUserId: string,
+  caseId: string,
+  reason: string,
+  environment: AppEnvironment,
+): Promise<{ ok: true; id: string; expiresAt: Date } | { ok: false; code: "FORBIDDEN" | "REASON_REQUIRED" | "NOT_FOUND" }> {
+  if (!(await isSupport(supportUserId))) return { ok: false, code: "FORBIDDEN" };
+  const why = reason.trim();
+  if (!why) return { ok: false, code: "REASON_REQUIRED" };
+  const kase = await db.case.findFirst({ where: { id: caseId, deletedAt: null }, select: { ownerOrgId: true } });
+  if (!kase) return { ok: false, code: "NOT_FOUND" };
+  const expiresAt = new Date(Date.now() + SUPPORT_ACCESS_MINUTES * 60_000);
+  return withAudit(async (tx) => {
+    const row = await tx.supportAccess.create({ data: { supportUserId, caseId, reason: why, expiresAt }, select: { id: true } });
+    return {
+      result: { ok: true as const, id: row.id, expiresAt },
+      audit: {
+        actorId: supportUserId,
+        action: "support.access.opened",
+        entityType: "SupportAccess",
+        entityId: row.id,
+        reason: why,
+        metadata: { caseId, ownerOrgId: kase.ownerOrgId, expiresAt: expiresAt.toISOString() },
+        environment,
+      },
+    };
   });
 }

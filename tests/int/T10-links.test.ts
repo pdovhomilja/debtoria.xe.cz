@@ -25,6 +25,7 @@ vi.mock("next/headers", () => ({
 
 const { uploadDocumentVersion } = await import("@/lib/services/documents");
 const { GET: getDoc } = await import("@/app/api/doc/[id]/route");
+const { openSupportAccess } = await import("@/lib/services/support-access");
 
 async function signIn(userId: string | null) {
   sessionCookie = userId ? (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000) } })).id : undefined;
@@ -104,5 +105,48 @@ describe("T10 links: /api/doc/[id]", () => {
     await signIn(null);
     expect((await download(versionId)).status).toBe(401);
     expect(await db.exportLog.count()).toBe(before);
+  });
+});
+
+describe("T10 links: support break-glass on /api/doc/[id]", () => {
+  let versionId: string;
+
+  beforeAll(async () => {
+    const res = await uploadDocumentVersion(f.A.user.id, caseId, { docType: "iou", file: { name: "Uznání.pdf", type: "application/pdf", bytes: PDF } }, "sandbox");
+    versionId = (res as { id: string }).id;
+  });
+
+  it("support without a SupportAccess row gets 403", async () => {
+    await signIn(f.S.user.id);
+    expect((await download(versionId)).status).toBe(403);
+  });
+
+  it("opening break-glass needs a live support account and a reason", async () => {
+    expect(await openSupportAccess(f.Z.user.id, caseId, "chci se podívat", "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await openSupportAccess(f.S.user.id, caseId, "  ", "sandbox")).toEqual({ ok: false, code: "REASON_REQUIRED" });
+    expect(await openSupportAccess(f.S.user.id, "no-such-case", "tiket 42", "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await db.supportAccess.count()).toBe(0);
+  });
+
+  it("with a reason: 200, an audit row of the opening and one of the read, both with the reason", async () => {
+    const opened = await openSupportAccess(f.S.user.id, caseId, "tiket 42: klient hlásí chybný soubor", "sandbox");
+    expect(opened).toMatchObject({ ok: true });
+    const row = await db.supportAccess.findFirstOrThrow({ where: { supportUserId: f.S.user.id, caseId } });
+    expect(row.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    expect(await db.auditLog.count({ where: { action: "support.access.opened", entityId: row.id, reason: "tiket 42: klient hlásí chybný soubor" } })).toBe(1);
+
+    await signIn(f.S.user.id);
+    const res = await download(versionId);
+    expect(res.status).toBe(200);
+    expect(Buffer.from(await res.arrayBuffer()).equals(PDF)).toBe(true);
+    const reads = await db.auditLog.findMany({ where: { action: "support.document.read", entityId: versionId } });
+    expect(reads).toEqual([expect.objectContaining({ actorId: f.S.user.id, reason: "tiket 42: klient hlásí chybný soubor" })]);
+    expect(await db.exportLog.count({ where: { documentVersionId: versionId, userId: f.S.user.id } })).toBe(1);
+  });
+
+  it("an expired SupportAccess row gives 403 again", async () => {
+    await db.supportAccess.updateMany({ where: { supportUserId: f.S.user.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await signIn(f.S.user.id);
+    expect((await download(versionId)).status).toBe(403);
   });
 });

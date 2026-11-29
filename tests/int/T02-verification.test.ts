@@ -47,8 +47,14 @@ describe("T02 unverified seller and buyer are blocked", () => {
 
   it("refuses a suspended person the same way, and an unverified owner approveDeal and placeOrder", async () => {
     expect(await placeBindingOffer(f.B_suspended.user.id, f.B_suspended.org.id, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
-    expect(await approveDeal(f.A_unverified.user.id, caseOfA)).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
-    expect(await placeOrder(f.A_unverified.user.id, f.A_unverified.org.id)).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
+    expect(await approveDeal(f.A_unverified.user.id, caseOfA, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
+    expect(await placeOrder(f.A_unverified.user.id, f.A_unverified.org.id, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
+    expect(await refusals(f.A_unverified.user.id)).toEqual(
+      expect.arrayContaining([
+        { action: "deal.approve.refused", environment: "sandbox" },
+        { action: "order.place.refused", environment: "sandbox" },
+      ]),
+    );
   });
 
   it("does not gate publishOffer(COLLECT) on identity (its entry rule is D4)", async () => {

@@ -81,13 +81,13 @@ describe("T03 firm separation, worker limits", () => {
   });
 
   it("refuses worker A-w approveDeal and placeOrder, even on an assigned case", async () => {
-    expect(await approveDeal(f.A_w.user.id, assigned)).toEqual({ ok: false, code: "FORBIDDEN" });
-    expect(await placeOrder(f.A_w.user.id, f.A.org.id)).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await approveDeal(f.A_w.user.id, assigned, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await placeOrder(f.A_w.user.id, f.A.org.id, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
   });
 
   it("lets owner A past the policy on approveDeal and placeOrder (stubs: NOT_IMPLEMENTED)", async () => {
-    expect(await approveDeal(f.A.user.id, assigned)).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
-    expect(await placeOrder(f.A.user.id, f.A.org.id)).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
+    expect(await approveDeal(f.A.user.id, assigned, "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
+    expect(await placeOrder(f.A.user.id, f.A.org.id, "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
   });
 
   it("reloads state on every call: an assignment removed now is refused on the next call", async () => {

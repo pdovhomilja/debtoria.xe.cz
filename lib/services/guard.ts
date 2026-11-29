@@ -1,4 +1,6 @@
+import type { AppEnvironment } from "@prisma/client";
 import { db } from "@/lib/db";
+import { withAudit } from "@/lib/audit";
 import { can, type Action, type Actor } from "@/lib/domain/policy";
 import { identityStatus } from "@/lib/services/identity";
 
@@ -40,4 +42,29 @@ export async function guard(
 
   const decision = can(actor, action, resource);
   return decision.ok ? { ok: true, actor } : decision;
+}
+
+// For the actions that need a verified person (offers, approvals, orders): a refusal for a missing
+// identity is recorded with its reason, so support can see who tried to bind a firm unverified.
+export async function guardAudited(
+  userId: string | null,
+  action: Action,
+  target: GuardTarget,
+  environment: AppEnvironment,
+): ReturnType<typeof guard> {
+  const allowed = await guard(userId, action, target);
+  if (!allowed.ok && allowed.code === "IDENTITY_REQUIRED") {
+    await withAudit(async () => ({
+      result: undefined,
+      audit: {
+        actorId: userId ?? undefined,
+        action: `${action}.refused`,
+        entityType: target.kind === "case" ? "Case" : "Organization",
+        entityId: target.kind === "case" ? target.caseId : target.orgId,
+        reason: allowed.code,
+        environment,
+      },
+    }));
+  }
+  return allowed;
 }

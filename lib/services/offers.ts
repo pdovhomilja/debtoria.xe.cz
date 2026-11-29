@@ -1,29 +1,12 @@
 import type { AppEnvironment } from "@prisma/client";
-import { withAudit } from "@/lib/audit";
-import { guard, type GuardFailure } from "@/lib/services/guard";
+import { guardAudited, type GuardFailure, type GuardTarget } from "@/lib/services/guard";
 import type { Action } from "@/lib/domain/policy";
 
 type Stub = Promise<GuardFailure | { ok: false; code: "NOT_IMPLEMENTED" }>;
 
-// A refusal for a missing identity is recorded, so support can see who tried to bind a firm unverified.
-async function guarded(userId: string | null, action: Action, target: Parameters<typeof guard>[2], environment: AppEnvironment): Stub {
-  const allowed = await guard(userId, action, target);
-  if (!allowed.ok) {
-    if (allowed.code === "IDENTITY_REQUIRED") {
-      await withAudit(async () => ({
-        result: undefined,
-        audit: {
-          actorId: userId ?? undefined,
-          action: `${action}.refused`,
-          entityType: target.kind === "case" ? "Case" : "Organization",
-          entityId: target.kind === "case" ? target.caseId : target.orgId,
-          reason: allowed.code,
-          environment,
-        },
-      }));
-    }
-    return allowed;
-  }
+async function guarded(userId: string | null, action: Action, target: GuardTarget, environment: AppEnvironment): Stub {
+  const allowed = await guardAudited(userId, action, target, environment);
+  if (!allowed.ok) return allowed;
   return { ok: false, code: "NOT_IMPLEMENTED" };
 }
 

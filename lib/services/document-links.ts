@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sha256hex } from "@/lib/ids";
 import { guard } from "@/lib/services/guard";
+import { agencyWorkspaceAdmits } from "@/lib/services/agency-workspace";
 
 // A new random token (256 bits) for a document version; only its sha256 is stored, so the token
 // exists only in the QR of the document rendered with it.
@@ -39,9 +40,11 @@ export async function resolveDocumentLink(userId: string | null, token: string):
 
   const { caseId } = link.documentVersion;
   if ((await guard(userId, "case.read", { kind: "case", caseId })).ok) return { kind: "card", caseId };
+  // A counterparty goes to its work screen only if it holds a live right and that screen admits it.
+  // Only AGENCY_MANDATE has a work screen so far; attorney (B14) and archive (D05) rights get denied.
   const right = await db.caseRight.findFirst({
-    where: { caseId, case: { deletedAt: null }, kind: { not: "OWNER" }, revokedAt: null, org: { memberships: { some: { userId } } } },
+    where: { caseId, case: { deletedAt: null }, kind: "AGENCY_MANDATE", revokedAt: null, org: { memberships: { some: { userId } } } },
     select: { id: true },
   });
-  return right ? { kind: "work", caseId } : { kind: "denied" };
+  return right && (await agencyWorkspaceAdmits(userId, caseId)) ? { kind: "work", caseId } : { kind: "denied" };
 }

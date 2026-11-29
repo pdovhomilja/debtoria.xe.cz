@@ -60,7 +60,7 @@ through `guard(userId, action, target)` in `lib/services/guard.ts`, which reload
 assignments from the database on each call and asks the pure policy `can()` in
 `lib/domain/policy.ts`. Another firm's case answers `NOT_FOUND`, a refused worker `FORBIDDEN`;
 neither body carries case data. Two checks hold this in place: ESLint forbids importing `@/lib/db`
-in `app/[locale]/(panel)/**`, `app/api/doc/**`, `app/api/panel/**` and `app/q/**`, and
+in `app/[locale]/(panel)/**`, `app/api/doc/**`, `app/api/panel/**` and `app/[locale]/q/**`, and
 `tests/domain/actions-guarded.test.ts` fails on any exported panel action without a `guard(` call.
 
 A person verifies their identity at `/panel/overeni` (Bank iD over OpenID Connect,
@@ -114,7 +114,10 @@ Each document version gets a `DocumentLink`: a 256-bit random token, stored only
 QR (inline SVG via `documentQrSvg`, passed to `renderLayout`) encodes only `APP_URL/q/<token>`.
 `/q/<token>` sends the reader on and grants nothing: not logged in → the login page (nothing about
 the case, not even whether the token exists); owner or assigned worker → the case card; a firm with
-a live non-OWNER `CaseRight` → its agency case screen; anyone else → "Přístup odepřen"; a revoked
+a live `AGENCY_MANDATE` right → `/agency/cases/<id>`, but only if that screen admits it
+(`agencyWorkspaceAdmits` in `lib/services/agency-workspace.ts`, the same rule the page uses; today
+the case must be awarded to the agency, C03 switches it to the right); attorney and archive rights
+have no screen yet and are denied; anyone else → "Přístup odepřen"; a revoked
 link or superseded version → "Dokument nahrazen". Uploaded files are stored as sent (no QR is
 stamped into them); generated documents embed the QR from B06 on.
 

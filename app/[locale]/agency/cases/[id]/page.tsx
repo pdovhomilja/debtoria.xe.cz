@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n/t";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { requireAgency } from "@/lib/authz";
 import { db } from "@/lib/db";
+import { agencyWorkspaceCaseWhere } from "@/lib/services/agency-workspace";
 import { Badge, Card, statusTone } from "@/components/ui";
 import { logActionAction, recordPromiseAction, recordPaymentAction, escalateAction, replyDisputeAction } from "./actions";
 import { ConfirmSubmit } from "./confirm-submit";
@@ -22,7 +23,7 @@ export default async function AgencyCaseWorkspacePage({
   const dict = await getDictionary(locale);
 
   const kase = await db.case.findFirst({
-    where: { id, award: { agencyId: agency.id } },
+    where: agencyWorkspaceCaseWhere(agency.id, id),
     include: {
       award: true,
       debtor: true,

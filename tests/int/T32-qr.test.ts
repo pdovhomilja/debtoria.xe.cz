@@ -13,6 +13,7 @@ vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox", APP_URL: "https://debto
 const { uploadDocumentVersion } = await import("@/lib/services/documents");
 const { documentQrSvg, resolveDocumentLink } = await import("@/lib/services/document-links");
 const { renderLayout } = await import("@/lib/templates/layout");
+const { agencyWorkspaceAdmits } = await import("@/lib/services/agency-workspace");
 
 // Decodes the QR the way a phone would: the SVG's module rows (qrcode draws them as `M x y.5 h n`
 // runs) become pixels, jsQR reads the pixels.
@@ -54,6 +55,8 @@ const PDF = Buffer.from("%PDF-1.4 faktura T32");
 let f: Fixtures;
 let caseId: string;
 let tokens: string[];
+let unawardedCaseId: string;
+let unawardedToken: string;
 
 beforeAll(async () => {
   f = await createFixtures(db);
@@ -65,12 +68,27 @@ beforeAll(async () => {
   ).id;
   await db.caseAssignment.create({ data: { caseId, userId: f.A_w.user.id } });
   await db.caseRight.create({ data: { caseId, orgId: f.X.org.id, kind: "AGENCY_MANDATE" } });
+  const xAgency = await db.agency.findUniqueOrThrow({ where: { organizationId: f.X.org.id } });
+  await db.award.create({ data: { caseId, agencyId: xAgency.id, agreedFeePct: "20", scope: "full" } });
+  // Y holds a right with no work screen yet (attorney screens come in B14).
+  await db.caseRight.create({ data: { caseId, orgId: f.Y.org.id, kind: "ATTORNEY" } });
+  // X holds a mandate right on a second case its workspace does not open (no award).
+  unawardedCaseId = (
+    await db.case.create({
+      data: { reference: "CZ-T32-778", ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "100", currency: "CZK" },
+      select: { id: true },
+    })
+  ).id;
+  await db.caseRight.create({ data: { caseId: unawardedCaseId, orgId: f.X.org.id, kind: "AGENCY_MANDATE" } });
   tokens = [];
   for (const docType of ["invoice", "contract"]) {
     const res = await uploadDocumentVersion(f.A.user.id, caseId, { docType, file: { name: "x.pdf", type: "application/pdf", bytes: PDF } }, "sandbox");
     if (!res.ok) throw new Error(res.code);
     tokens.push(res.linkToken);
   }
+  const other = await uploadDocumentVersion(f.A.user.id, unawardedCaseId, { docType: "invoice", file: { name: "x.pdf", type: "application/pdf", bytes: PDF } }, "sandbox");
+  if (!other.ok) throw new Error(other.code);
+  unawardedToken = other.linkToken;
 });
 
 describe("T32 QR grants nothing", () => {
@@ -78,7 +96,7 @@ describe("T32 QR grants nothing", () => {
     expect(tokens[0]).not.toBe(tokens[1]);
     for (const t of tokens) expect(Buffer.from(t, "base64url").length).toBeGreaterThanOrEqual(16);
     const links = await db.documentLink.findMany();
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(3);
     for (const l of links) expect(tokens).not.toContain(l.tokenHash);
   });
 
@@ -108,12 +126,26 @@ describe("T32 QR grants nothing", () => {
     expect(await snapshot()).toEqual(before);
   });
 
+  it("sends a counterparty to the work screen only when that screen lets it in", async () => {
+    // The work screen /agency/cases/<id> admits by agencyWorkspaceAdmits; the resolver must agree.
+    expect(await resolveDocumentLink(f.X.user.id, tokens[0])).toEqual({ kind: "work", caseId });
+    expect(await agencyWorkspaceAdmits(f.X.user.id, caseId)).toBe(true);
+    // A mandate right the workspace does not open, or a right kind with no screen: denied, not a 404.
+    expect(await agencyWorkspaceAdmits(f.X.user.id, unawardedCaseId)).toBe(false);
+    expect(await resolveDocumentLink(f.X.user.id, unawardedToken)).toEqual({ kind: "denied" });
+    expect(await resolveDocumentLink(f.Y.user.id, tokens[0])).toEqual({ kind: "denied" });
+    // An agency the case is awarded to but whose right is revoked is not sent there either.
+    await db.caseRight.updateMany({ where: { caseId, orgId: f.X.org.id }, data: { revokedAt: new Date() } });
+    expect(await resolveDocumentLink(f.X.user.id, tokens[0])).toEqual({ kind: "denied" });
+    await db.caseRight.updateMany({ where: { caseId, orgId: f.X.org.id }, data: { revokedAt: null } });
+  });
+
   it("a revoked link or a superseded version shows only 'nahrazen'", async () => {
     const [l1] = await db.documentLink.findMany({ orderBy: { createdAt: "asc" } });
     await db.documentLink.update({ where: { id: l1.id }, data: { revokedAt: new Date() } });
     expect(await resolveDocumentLink(f.A.user.id, tokens[0])).toEqual({ kind: "superseded" });
 
-    const v2 = await db.documentLink.findFirstOrThrow({ where: { id: { not: l1.id } } });
+    const v2 = await db.documentLink.findFirstOrThrow({ where: { id: { not: l1.id }, documentVersion: { caseId } } });
     await db.documentVersion.update({ where: { id: v2.documentVersionId }, data: { supersededAt: new Date() } });
     expect(await resolveDocumentLink(f.A.user.id, tokens[1])).toEqual({ kind: "superseded" });
     expect(await resolveDocumentLink(null, tokens[1])).toEqual({ kind: "login" });

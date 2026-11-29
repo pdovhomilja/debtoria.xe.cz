@@ -852,6 +852,7 @@
         "REJECTED": "The verification was rejected.",
         "OUTAGE": "The verification service is unavailable. Please try again.",
         "PROVIDER_UNAVAILABLE": "Verification is not available in this environment yet.",
+        "ALREADY_VERIFIED": "Your identity is already verified.",
         "REFUSED": "The verification answer was refused. Your status has not changed."
       },
       "scenario": {

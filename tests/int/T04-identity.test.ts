@@ -77,10 +77,13 @@ describe("T04 verification failures, sandbox ≠ production", () => {
 
   it("refuses a replayed callback; refuses the sandbox issuer's replayed (old) answer", async () => {
     const user = f.X.user.id;
+    await db.identityVerification.deleteMany({ where: { userId: user } });
     const callback = await login(user, "approve");
     expect(await completeVerification(user, callback, "sandbox")).toEqual({ ok: true, status: "VERIFIED" });
     expect(await completeVerification(user, callback, "sandbox")).toEqual({ ok: false, code: "ALREADY_USED" });
 
+    // A VERIFIED person cannot start another login (§6); reset to test the issuer's old answer.
+    await db.identityVerification.deleteMany({ where: { userId: user } });
     const old = await login(user, "replay");
     expect(await completeVerification(user, old, "sandbox")).toEqual({ ok: false, code: "EXPIRED" });
     expect((await refusals(user)).map((r) => r.reason)).toEqual(["ALREADY_USED", "EXPIRED"]);
@@ -114,6 +117,14 @@ describe("T04 verification failures, sandbox ≠ production", () => {
     const before = await db.identityVerification.count({ where: { userId: user } });
     expect(await startVerification(user, "production", "cs")).toEqual({ ok: false, code: "PROVIDER_UNAVAILABLE" });
     expect(await db.identityVerification.count({ where: { userId: user } })).toBe(before);
+  });
+
+  it("a VERIFIED person cannot start a new login, so a later reject cannot downgrade them (§6)", async () => {
+    const user = f.S.user.id;
+    const before = await db.identityVerification.count({ where: { userId: user } });
+    expect(await startVerification(user, "sandbox", "cs")).toEqual({ ok: false, code: "ALREADY_VERIFIED" });
+    expect(await db.identityVerification.count({ where: { userId: user } })).toBe(before);
+    expect((await identityStatus(user)).status).toBe("VERIFIED");
   });
 
   it("refuses an unknown state", async () => {

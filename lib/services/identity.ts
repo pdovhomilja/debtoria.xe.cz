@@ -37,9 +37,11 @@ export async function startVerification(
   userId: string,
   environment: AppEnvironment,
   uiLocale: string,
-): Promise<{ ok: true; url: string } | { ok: false; code: "PROVIDER_UNAVAILABLE" }> {
+): Promise<{ ok: true; url: string } | { ok: false; code: "PROVIDER_UNAVAILABLE" | "ALREADY_VERIFIED" }> {
   const provider = identityProvider(environment);
   if (!provider) return { ok: false, code: "PROVIDER_UNAVAILABLE" };
+  // §6: out of VERIFIED there is only SUSPENDED. A new login could end in REJECTED and supersede it.
+  if ((await identityStatus(userId)).status === "VERIFIED") return { ok: false, code: "ALREADY_VERIFIED" };
   const { url, state, nonce } = provider.start({ uiLocale });
   await withAudit(async (tx) => {
     const row = await tx.identityVerification.create({

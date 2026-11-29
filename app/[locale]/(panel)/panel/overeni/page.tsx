@@ -9,7 +9,7 @@ import { identityStatus } from "@/lib/services/identity";
 import { Badge, Card } from "@/components/ui";
 
 const TONE = { VERIFIED: "success", IN_PROGRESS: "warning", REJECTED: "danger", SUSPENDED: "danger", NOT_VERIFIED: "default" } as const;
-const KNOWN_RESULTS = ["VERIFIED", "REJECTED", "OUTAGE", "PROVIDER_UNAVAILABLE"];
+const KNOWN_RESULTS = ["VERIFIED", "REJECTED", "OUTAGE", "PROVIDER_UNAVAILABLE", "ALREADY_VERIFIED"];
 
 // The person's Bank iD status (spec §6). Selling, binding offers, orders and approvals need VERIFIED.
 export default async function IdentityPage({ params, searchParams }: PageProps<"/[locale]/panel/overeni">) {

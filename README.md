@@ -69,6 +69,8 @@ and deal approvals need `VERIFIED`; the policy refuses them with `IDENTITY_REQUI
 is audited. The callback (`/api/identity/callback`) is accepted only for a pending login of the same
 user (state), the same nonce, a correctly signed token with the expected `iss`/`aud`, the same
 `APP_ENV` and only once; every other answer is refused with an audit reason and changes no status.
+A verified person cannot start a new login (`ALREADY_VERIFIED`), so a later answer cannot downgrade
+them; only suspension leads out of `VERIFIED`.
 In sandbox the login runs at a simulated Bank iD (`/panel/overeni/sandbox`, scenarios approve,
 reject, outage, answer for another login, old answer). Production has no identity provider until
 the Bank iD adapter and its keys exist (E01), so verification there is off. Legacy

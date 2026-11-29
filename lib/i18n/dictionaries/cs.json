@@ -853,6 +853,7 @@
         "REJECTED": "Ověření bylo zamítnuto.",
         "OUTAGE": "Ověřovací služba je nedostupná. Zkuste to znovu.",
         "PROVIDER_UNAVAILABLE": "Ověření v tomto prostředí zatím není k dispozici.",
+        "ALREADY_VERIFIED": "Vaše totožnost je už ověřená.",
         "REFUSED": "Odpověď ověřovací služby byla odmítnuta. Stav ověření se nezměnil."
       },
       "scenario": {

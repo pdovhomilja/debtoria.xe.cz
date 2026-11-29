@@ -885,7 +885,7 @@
       },
       "representation": {
         "title": "Authority to act for the company",
-        "intro": "To sell, make binding offers, place orders and approve deals for {org}, upload a commercial register extract or a power of attorney. Only your company and support, who check it by hand, can see it.",
+        "intro": "To sell, make binding offers, place orders and approve deals for {org}, upload a commercial register extract or a power of attorney. Only support, who check it by hand, can see it.",
         "status": {
           "NONE": "Not submitted",
           "PENDING": "Waiting for support's check",

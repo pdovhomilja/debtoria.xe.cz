@@ -886,7 +886,7 @@
       },
       "representation": {
         "title": "Oprávnění jednat za firmu",
-        "intro": "Abyste mohli za firmu {org} prodávat, závazně nabízet, objednávat a schvalovat dohody, nahrajte výpis z obchodního rejstříku nebo plnou moc. Doklad vidí jen vaše firma a podpora, která ho ručně zkontroluje.",
+        "intro": "Abyste mohli za firmu {org} prodávat, závazně nabízet, objednávat a schvalovat dohody, nahrajte výpis z obchodního rejstříku nebo plnou moc. Doklad uvidí jen podpora, která ho ručně zkontroluje.",
         "status": {
           "NONE": "Nepodáno",
           "PENDING": "Čeká na kontrolu podporou",

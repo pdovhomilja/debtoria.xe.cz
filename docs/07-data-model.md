@@ -17,7 +17,7 @@
 | Payments | `Payment`, `PayoutBatch`, `CommissionLedger`, `Invoice` |
 | Disputes | `Dispute`, `DisputeMessage` |
 | Trust | `Rating` |
-| Platform | `Notification`, `AuditLog`, `Country`, `TranslationString` |
+| Platform | `Notification`, `AuditLog`, `Country`, `TranslationString`, `Config` |
 
 ## 2. Key enums (conceptual)
 
@@ -36,7 +36,9 @@ DocumentType        = MANDATE | POWER_OF_ATTORNEY | GDPR_NOTICE | ASSIGNMENT_CON
                     | INSTALLMENT_PLAN | PAYMENT_RECEIPT
 SignatureType       = QES            // QES everywhere (per decision)
 SignatureStatus     = PENDING | SIGNED | REJECTED | EXPIRED | FAILED
-KycStatus           = NOT_STARTED | PENDING | VERIFIED | REJECTED | EXPIRED
+KycStatus           = NOT_STARTED | PENDING | VERIFIED | REJECTED | EXPIRED | SUSPENDED
+AppEnvironment      = sandbox | production
+ConfigStatus        = TEST | APPROVED   // production reads only APPROVED rows (lib/config.ts)
 KycTier             = NONE | BASIC | ENHANCED
 PaymentStatus       = PENDING | RECEIVED | RECONCILED | REFUNDED | FAILED
 DisputeType         = DEBT_DISPUTED | CREDITOR_AGENCY | PAYMENT | OTHER

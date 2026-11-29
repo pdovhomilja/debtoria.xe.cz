@@ -44,6 +44,8 @@ pnpm dev                  # http://localhost:3000
 All credentials (database, MinIO, session secret, seeded demo passwords) live only in your
 gitignored `.env` — `.env.example` documents the keys with placeholders. `DATABASE_URL` points at
 `localhost:5464` — chosen because 5432/5433 are often already taken by other local projects.
+`APP_ENV` (`sandbox` | `production`, default `sandbox`) selects which `Config` rows apply;
+in `production` only rows with status `APPROVED` are read, a `TEST` row throws `ConfigNotApproved`.
 
 ## Demo accounts
 
@@ -100,7 +102,7 @@ asserting the settlement figures — useful as a fast regression check after any
 | `pnpm dev` | Start the Next.js dev server |
 | `pnpm build` | Production build |
 | `pnpm test` | Run the Vitest unit/domain test suite |
-| `pnpm test:int` | `prisma migrate deploy` on `DATABASE_URL`, then Vitest over `tests/int` (integration tests, real Postgres) |
+| `pnpm test:int` | Vitest over `tests/int` (`vitest.int.config.ts`): `prisma migrate deploy` on `DATABASE_URL` once, every table truncated before each file, files run one at a time. **Point it at a throwaway database** (its name must contain `test`, otherwise it refuses to run). Named actors (A, A_w, B, C, X, Y, X0, Z, S, L, D and the unverified/suspended variants of A and B) come from `tests/int/fixtures.ts` |
 | `pnpm typecheck` | `next typegen && tsc --noEmit` (route types, so it works without a prior build) |
 | `pnpm lint` | ESLint (`eslint.config.mjs`) |
 | `pnpm db:migrate` | `prisma migrate dev` |

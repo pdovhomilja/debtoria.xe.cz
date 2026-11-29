@@ -2,6 +2,7 @@ import type { AppEnvironment, RepresentationStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx, withAudit } from "@/lib/audit";
 import { guard, type GuardFailure } from "@/lib/services/guard";
+import { isSupport } from "@/lib/services/support";
 
 // Company representation (spec §5, A06): person X may act for firm Y. The acting person uploads
 // evidence; support checks it by hand: PENDING → VERIFIED | REJECTED, VERIFIED → REVOKED.
@@ -52,10 +53,6 @@ export async function submitRepresentation(
       audit: { actorId: uid, action: "representation.submitted", entityType: "Representation", entityId: row.id, environment, ...allowed.acting, representationId: row.id },
     };
   });
-}
-
-async function isSupport(userId: string): Promise<boolean> {
-  return (await db.user.count({ where: { id: userId, deletedAt: null, role: { in: ["SUPPORT", "ADMIN"] } } })) > 0;
 }
 
 // A support decision: moves the row only from `from`, with a reason, in one transaction with its audit row.

@@ -110,6 +110,14 @@ everything: support opens a case's files on the admin case page with a reason, w
 `SupportAccess` row valid for 60 minutes; the opening and every file read through it are audited
 with that reason.
 
+Each document version gets a `DocumentLink`: a 256-bit random token, stored only as its sha256. The
+QR (inline SVG via `documentQrSvg`, passed to `renderLayout`) encodes only `APP_URL/q/<token>`.
+`/q/<token>` sends the reader on and grants nothing: not logged in → the login page (nothing about
+the case, not even whether the token exists); owner or assigned worker → the case card; a firm with
+a live non-OWNER `CaseRight` → its agency case screen; anyone else → "Přístup odepřen"; a revoked
+link or superseded version → "Dokument nahrazen". Uploaded files are stored as sent (no QR is
+stamped into them); generated documents embed the QR from B06 on.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

@@ -196,6 +196,7 @@ model User {
   representations Representation[]
   notifications Notification[]
   assignments   CaseAssignment[]
+  supportAccess SupportAccess[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   deletedAt     DateTime?
@@ -415,6 +416,8 @@ model Case {
   accessTokens   DebtorAccessToken[]
   assignments    CaseAssignment[]
   rights         CaseRight[]
+  versions       DocumentVersion[]
+  supportAccess  SupportAccess[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   deletedAt      DateTime?
@@ -549,6 +552,72 @@ model GeneratedDocument {
   createdAt       DateTime           @default(now())
 
   @@index([caseId])
+}
+
+enum DocumentVisibility {
+  OWNER_ONLY
+  SHARED_REDACTED
+  HANDOVER
+  ATTORNEY
+  DEBTOR
+}
+
+enum DocumentOrigin {
+  GENERATED
+  UPLOADED
+  REDACTED_FLATTENED
+  ISSUED_BY_ATTORNEY
+}
+
+// v1 document (A08): every new file on a case is a version with author, purpose and visibility.
+// Read only through /api/doc/[id]; the storage key never leaves the server.
+model DocumentVersion {
+  id             String             @id @default(cuid())
+  caseId         String
+  case           Case               @relation(fields: [caseId], references: [id])
+  docType        String
+  version        Int
+  authorUserId   String
+  authorRole     String
+  purpose        String
+  visibility     DocumentVisibility
+  origin         DocumentOrigin
+  templateId     String?
+  inputsSnapshot Json?
+  objectKey      String
+  sha256         String
+  reviewedById   String?
+  reviewedAt     DateTime?
+  supersededAt   DateTime?
+  createdAt      DateTime           @default(now())
+
+  @@unique([caseId, docType, version])
+}
+
+// One row per download or export (A08).
+model ExportLog {
+  id                String   @id @default(cuid())
+  userId            String
+  orgId             String
+  documentVersionId String?
+  kind              String
+  at                DateTime @default(now())
+
+  @@index([documentVersionId])
+}
+
+// Break-glass (A08): support reads a case's files only with a reason, until expiresAt; every read is audited.
+model SupportAccess {
+  id            String   @id @default(cuid())
+  supportUserId String
+  supportUser   User     @relation(fields: [supportUserId], references: [id])
+  caseId        String
+  case          Case     @relation(fields: [caseId], references: [id])
+  reason        String
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([supportUserId, caseId])
 }
 
 model SignatureRequest {

@@ -192,6 +192,8 @@ async function main() {
     await db.evidence.deleteMany({ where: { caseId } });
     await db.caseEvent.deleteMany({ where: { caseId } });
     await db.caseRight.deleteMany({ where: { caseId } });
+    await db.documentVersion.deleteMany({ where: { caseId } });
+    await db.supportAccess.deleteMany({ where: { caseId } });
     const debtorId = existingCase.debtorId;
     await db.case.delete({ where: { id: caseId } });
     await db.debtor.delete({ where: { id: debtorId } }).catch(() => {});

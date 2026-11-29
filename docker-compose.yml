@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17.12
     restart: unless-stopped
     environment:
       # values come from .env (compose loads it automatically)
@@ -13,7 +13,10 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   minio:
-    image: minio/minio
+    # minio/minio is gone from Docker Hub; Chainguard's build is a drop-in.
+    # Runs as root because existing minio_data volumes were written as root.
+    image: cgr.dev/chainguard/minio:latest
+    user: "0:0"
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:

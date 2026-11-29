@@ -6,7 +6,7 @@
 # APP_URL (public URL), SEED_* if you plan to seed.
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17.12
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}

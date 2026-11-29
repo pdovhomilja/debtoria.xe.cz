@@ -17,7 +17,7 @@ async function main() {
   const org = await db.organization.create({ data: { type: "COMPANY", legalName: `Fix Org ${stamp}`, countryCode: "CZ" } });
   const otherOrg = await db.organization.create({ data: { type: "COMPANY", legalName: `Fix Other Org ${stamp}`, countryCode: "CZ" } });
   const user = await db.user.create({ data: { email: `fix-user-${stamp}@example.com`, role: "CREDITOR", locale: "CS" } });
-  await db.membership.create({ data: { userId: user.id, organizationId: org.id, role: "owner" } });
+  await db.membership.create({ data: { userId: user.id, organizationId: org.id, role: "OWNER" } });
 
   const debtorA = await db.debtor.create({ data: { type: "COMPANY", name: "Debtor A", countryCode: "CZ" } });
   const debtorB = await db.debtor.create({ data: { type: "COMPANY", name: "Debtor B", countryCode: "CZ" } });

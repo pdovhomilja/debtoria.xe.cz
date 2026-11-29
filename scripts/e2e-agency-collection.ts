@@ -17,7 +17,7 @@ async function main() {
   const creditorUser = await db.user.create({
     data: { email: `e2e-creditor-${stamp}@example.com`, role: "CREDITOR", locale: "CS" },
   });
-  await db.membership.create({ data: { userId: creditorUser.id, organizationId: creditorOrg.id, role: "owner" } });
+  await db.membership.create({ data: { userId: creditorUser.id, organizationId: creditorOrg.id, role: "OWNER" } });
 
   const agencyOrg = await db.organization.create({
     data: { type: "COMPANY", legalName: `E2E Agency ${stamp}`, countryCode: "CZ" },
@@ -25,7 +25,7 @@ async function main() {
   const agencyUser = await db.user.create({
     data: { email: `e2e-agency-${stamp}@example.com`, role: "AGENCY_MEMBER", locale: "CS" },
   });
-  await db.membership.create({ data: { userId: agencyUser.id, organizationId: agencyOrg.id, role: "owner" } });
+  await db.membership.create({ data: { userId: agencyUser.id, organizationId: agencyOrg.id, role: "OWNER" } });
   const agency = await db.agency.create({ data: { organizationId: agencyOrg.id, status: "pending" } });
 
   await agencyOnboard({

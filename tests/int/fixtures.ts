@@ -1,4 +1,4 @@
-import type { KycStatus, PrismaClient, UserRole } from "@prisma/client";
+import type { KycStatus, MemberRole, PrismaClient, UserRole } from "@prisma/client";
 
 // Named test actors (tickets "How to work these"). Each person has their own org,
 // except the worker A_w, who works in A's org. The variants of A and B are separate
@@ -24,27 +24,27 @@ export type Person = (typeof PEOPLE)[number];
 
 type Spec = {
   role: UserRole;
-  membership: string;
+  membership: MemberRole;
   kyc: KycStatus;
   agency?: "approved" | "pending";
   orgOf?: Person;
 };
 
 const SPECS: Record<Person, Spec> = {
-  A: { role: "CREDITOR", membership: "owner", kyc: "VERIFIED" },
-  A_w: { role: "CREDITOR", membership: "member", kyc: "VERIFIED", orgOf: "A" },
-  B: { role: "CREDITOR", membership: "owner", kyc: "VERIFIED" },
-  C: { role: "CREDITOR", membership: "owner", kyc: "VERIFIED" },
-  X: { role: "AGENCY_MEMBER", membership: "owner", kyc: "VERIFIED", agency: "approved" },
-  Y: { role: "AGENCY_MEMBER", membership: "owner", kyc: "VERIFIED", agency: "approved" },
-  X0: { role: "AGENCY_MEMBER", membership: "owner", kyc: "VERIFIED", agency: "pending" },
-  Z: { role: "CREDITOR", membership: "owner", kyc: "VERIFIED" },
-  S: { role: "SUPPORT", membership: "owner", kyc: "VERIFIED" },
-  L: { role: "CREDITOR", membership: "owner", kyc: "VERIFIED" },
-  A_unverified: { role: "CREDITOR", membership: "owner", kyc: "NOT_STARTED" },
-  A_suspended: { role: "CREDITOR", membership: "owner", kyc: "SUSPENDED" },
-  B_unverified: { role: "CREDITOR", membership: "owner", kyc: "NOT_STARTED" },
-  B_suspended: { role: "CREDITOR", membership: "owner", kyc: "SUSPENDED" },
+  A: { role: "CREDITOR", membership: "OWNER", kyc: "VERIFIED" },
+  A_w: { role: "CREDITOR", membership: "WORKER", kyc: "VERIFIED", orgOf: "A" },
+  B: { role: "CREDITOR", membership: "OWNER", kyc: "VERIFIED" },
+  C: { role: "CREDITOR", membership: "OWNER", kyc: "VERIFIED" },
+  X: { role: "AGENCY_MEMBER", membership: "OWNER", kyc: "VERIFIED", agency: "approved" },
+  Y: { role: "AGENCY_MEMBER", membership: "OWNER", kyc: "VERIFIED", agency: "approved" },
+  X0: { role: "AGENCY_MEMBER", membership: "OWNER", kyc: "VERIFIED", agency: "pending" },
+  Z: { role: "CREDITOR", membership: "OWNER", kyc: "VERIFIED" },
+  S: { role: "SUPPORT", membership: "OWNER", kyc: "VERIFIED" },
+  L: { role: "CREDITOR", membership: "OWNER", kyc: "VERIFIED" },
+  A_unverified: { role: "CREDITOR", membership: "OWNER", kyc: "NOT_STARTED" },
+  A_suspended: { role: "CREDITOR", membership: "OWNER", kyc: "SUSPENDED" },
+  B_unverified: { role: "CREDITOR", membership: "OWNER", kyc: "NOT_STARTED" },
+  B_suspended: { role: "CREDITOR", membership: "OWNER", kyc: "SUSPENDED" },
 };
 
 type Created = { user: { id: string; email: string }; org: { id: string; legalName: string } };

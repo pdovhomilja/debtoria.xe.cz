@@ -548,7 +548,13 @@
       "platformFee": "Platform fee",
       "payout": "Creditor payout",
       "invoiceLink": "View invoice",
-      "closeCase": "Close case"
+      "closeCase": "Close case",
+      "breakGlass": {
+        "intro": "Open this case's files (evidence and documents) only with a reason. Access lasts 60 minutes and every file read is written to the audit log.",
+        "reason": "Reason (e.g. ticket number)",
+        "open": "Open the case files",
+        "active": "You have this case's files open until {until}. Reason: {reason}"
+      }
     },
     "payments": {
       "title": "Payments",
@@ -970,6 +976,18 @@
           "SETTLEMENT": "Settlement",
           "INSTALLMENT_PLAN": "Instalment plan",
           "PAYMENT_RECEIPT": "Payment receipt"
+        },
+        "version": "Document version",
+        "upload": {
+          "title": "Upload a document",
+          "note": "Only your firm sees the file. It downloads under a neutral name and every download is logged.",
+          "file": "File (PDF, PNG or JPEG, max 10 MB)",
+          "submit": "Upload",
+          "result": {
+            "UPLOADED": "The document is uploaded.",
+            "BAD_FILE": "The file cannot be uploaded: PDF, PNG and JPEG up to 10 MB are allowed.",
+            "FORBIDDEN": "You may not upload documents to this case."
+          }
         }
       },
       "payments": {

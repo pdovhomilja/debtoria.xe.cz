@@ -1,6 +1,10 @@
-import type { DocumentType, GeneratedDocument } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import type { AppEnvironment, DocumentType, GeneratedDocument } from "@prisma/client";
 import { db } from "@/lib/db";
+import { auditTx, withAudit } from "@/lib/audit";
 import { sha256hex } from "@/lib/ids";
+import { guard, type GuardFailure } from "@/lib/services/guard";
+import { activeSupportAccess } from "@/lib/services/support-access";
 import { providers } from "@/lib/providers";
 import { storage } from "@/lib/providers/storage";
 import { renderLayout, formatMoney, formatDate, type TemplateLanguage } from "@/lib/templates/layout";
@@ -172,4 +176,87 @@ export async function generateDocument(i: {
     await db.generatedDocument.delete({ where: { id: row.id } }).catch(() => {});
     throw err;
   }
+}
+
+// ---------- document versions (A08) ----------
+
+export const UPLOAD_KINDS = ["invoice", "contract", "delivery", "comms", "iou", "other"] as const;
+const UPLOAD_TYPES: Record<string, string> = { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg" };
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+// An upload on the case card's Dokumenty tab: a new OWNER_ONLY version of its type, stored under an
+// opaque key. The original file name is not kept anywhere.
+export async function uploadDocumentVersion(
+  userId: string | null,
+  caseId: string,
+  input: { docType: string; file: { name: string; type: string; bytes: Buffer } },
+  environment: AppEnvironment,
+): Promise<{ ok: true; id: string } | GuardFailure | { ok: false; code: "BAD_FILE" }> {
+  const allowed = await guard(userId, "document.upload", { kind: "case", caseId });
+  if (!allowed.ok) return allowed;
+  const ext = UPLOAD_TYPES[input.file.type];
+  const kindOk = (UPLOAD_KINDS as readonly string[]).includes(input.docType);
+  if (!ext || !kindOk || input.file.bytes.length === 0 || input.file.bytes.length > MAX_UPLOAD_BYTES) {
+    return { ok: false, code: "BAD_FILE" };
+  }
+
+  const { actor, acting } = allowed;
+  const objectKey = `case/${caseId}/versions/${randomUUID()}.${ext}`;
+  await storage.put(objectKey, input.file.bytes, input.file.type);
+  return withAudit(async (tx) => {
+    const last = await tx.documentVersion.findFirst({ where: { caseId, docType: input.docType }, orderBy: { version: "desc" }, select: { version: true } });
+    const row = await tx.documentVersion.create({
+      data: {
+        caseId,
+        docType: input.docType,
+        version: (last?.version ?? 0) + 1,
+        authorUserId: actor.userId,
+        authorRole: actor.memberships.find((m) => m.orgId === acting.actingForOrgId)!.role,
+        purpose: "CASE_FILE",
+        visibility: "OWNER_ONLY",
+        origin: "UPLOADED",
+        objectKey,
+        sha256: sha256hex(input.file.bytes),
+      },
+      select: { id: true },
+    });
+    return {
+      result: { ok: true as const, id: row.id },
+      audit: { actorId: actor.userId, action: "document.uploaded", entityType: "DocumentVersion", entityId: row.id, environment, ...acting, metadata: { caseId } },
+    };
+  });
+}
+
+// A download through /api/doc/[id]: the policy is checked on every call, the file goes out under the
+// opaque name dokument-<versionId>.<ext>, and each download writes an ExportLog row. A support read
+// (break-glass) also writes an audit row with the SupportAccess reason.
+export async function downloadDocumentVersion(
+  userId: string | null,
+  versionId: string,
+  environment: AppEnvironment,
+): Promise<{ ok: true; content: Buffer; contentType: string; fileName: string } | GuardFailure> {
+  const allowed = await guard(userId, "document.read", { kind: "document", documentVersionId: versionId });
+  if (!allowed.ok) return allowed;
+  const { actor, acting } = allowed;
+  const v = await db.documentVersion.findUniqueOrThrow({ where: { id: versionId }, select: { caseId: true, objectKey: true } });
+  const { content, contentType } = await storage.get(v.objectKey);
+  const access = allowed.breakGlass ? await activeSupportAccess(actor.userId, v.caseId) : null;
+  if (allowed.breakGlass && !access) return { ok: false, code: "FORBIDDEN" }; // expired between the two reads
+
+  await db.$transaction(async (tx) => {
+    await tx.exportLog.create({ data: { userId: actor.userId, orgId: acting.actingForOrgId, documentVersionId: versionId, kind: "DOCUMENT_DOWNLOAD" } });
+    if (access) {
+      await auditTx(tx, {
+        actorId: actor.userId,
+        action: "support.document.read",
+        entityType: "DocumentVersion",
+        entityId: versionId,
+        reason: access.reason,
+        metadata: { supportAccessId: access.id, caseId: v.caseId, ownerOrgId: acting.actingForOrgId },
+        environment,
+      });
+    }
+  });
+  const ext = v.objectKey.slice(v.objectKey.lastIndexOf(".") + 1);
+  return { ok: true, content, contentType, fileName: `dokument-${versionId}.${ext}` };
 }

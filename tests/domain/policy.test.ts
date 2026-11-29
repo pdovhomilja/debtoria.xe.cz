@@ -21,12 +21,17 @@ const representsOtherFirm: Actor = { ...owner, userId: "a-o", memberships: [...o
 const case1: Resource = { kind: "case", caseId: CASE_1, ownerOrgId: ORG_A };
 const case2: Resource = { kind: "case", caseId: CASE_2, ownerOrgId: ORG_A };
 const orgA: Resource = { kind: "org", orgId: ORG_A };
+const doc1: Resource = { kind: "document", documentVersionId: "v-1", caseId: CASE_1, ownerOrgId: ORG_A };
+const doc2: Resource = { kind: "document", documentVersionId: "v-2", caseId: CASE_2, ownerOrgId: ORG_A };
+// Support with a live break-glass row (SupportAccess) for case 1 only (A08).
+const support: Actor = { ...nobody, userId: "s", memberships: [{ orgId: "org-s", role: "OWNER" }], supportCaseIds: [CASE_1] };
 
 const ALLOW: Decision = { ok: true };
 const FORBIDDEN: Decision = { ok: false, code: "FORBIDDEN" };
 const NOT_FOUND: Decision = { ok: false, code: "NOT_FOUND" };
 const IDENTITY_REQUIRED: Decision = { ok: false, code: "IDENTITY_REQUIRED" };
 const REPRESENTATION_REQUIRED: Decision = { ok: false, code: "REPRESENTATION_REQUIRED" };
+const BREAK_GLASS: Decision = { ok: true, breakGlass: true };
 
 const table: [string, Actor, Action, Resource, Decision][] = [
   ["owner reads own case", owner, "case.read", case2, ALLOW],
@@ -69,6 +74,20 @@ const table: [string, Actor, Action, Resource, Decision][] = [
   ["unverified owner submits representation evidence", { ...unrepresented, identity: "NOT_VERIFIED" }, "representation.submit", orgA, ALLOW],
   ["worker submits representation evidence", worker, "representation.submit", orgA, FORBIDDEN],
   ["other firm submits evidence for A", other, "representation.submit", orgA, FORBIDDEN],
+  // Documents (A08): owner and assigned worker read and upload; other firms see nothing; support only by break-glass.
+  ["owner reads a document of own case", owner, "document.read", doc2, ALLOW],
+  ["unverified owner reads a document of own case", unverified, "document.read", doc2, ALLOW],
+  ["worker reads a document of an assigned case", worker, "document.read", doc1, ALLOW],
+  ["worker reads a document of an unassigned case", worker, "document.read", doc2, FORBIDDEN],
+  ["other firm reads A's document", other, "document.read", doc1, NOT_FOUND],
+  ["support with break-glass for the case reads its document", support, "document.read", doc1, BREAK_GLASS],
+  ["support without break-glass for the case reads its document", support, "document.read", doc2, NOT_FOUND],
+  ["support with break-glass reads the case card (not a file)", support, "case.read", case1, NOT_FOUND],
+  ["owner uploads a document to own case", owner, "document.upload", case2, ALLOW],
+  ["worker uploads to an assigned case", worker, "document.upload", case1, ALLOW],
+  ["worker uploads to an unassigned case", worker, "document.upload", case2, FORBIDDEN],
+  ["other firm uploads to A's case", other, "document.upload", case1, NOT_FOUND],
+  ["support with break-glass uploads to the case", support, "document.upload", case1, NOT_FOUND],
 ];
 
 describe("can(actor, action, resource)", () => {

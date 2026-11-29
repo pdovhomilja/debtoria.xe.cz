@@ -21,6 +21,7 @@ const legacy: CaseCardRow = {
     { id: "e1", kind: "invoice", fileName: "faktura.pdf", objectKey: "cases/c1/secret-key.pdf", createdAt: new Date("2026-07-02T10:00:00Z") },
   ],
   documents: [{ id: "g1", type: "MANDATE", objectKey: "docs/g1.pdf", createdAt: new Date("2026-07-01T11:00:00Z") }],
+  versions: [],
   payments: [
     { id: "p1", amount: new Prisma.Decimal("1000.00"), currency: "CZK", method: "bank", status: "RECEIVED", receivedAt: new Date("2026-08-01T00:00:00Z") },
   ],
@@ -67,6 +68,12 @@ describe("caseCard projection", () => {
     ]);
     expect(JSON.stringify(card)).not.toContain("secret-key");
     expect(JSON.stringify(card)).not.toContain("docs/g1.pdf");
+  });
+
+  it("lists uploaded document versions with their type and number among the documents", () => {
+    const card = caseCard({ ...legacy, versions: [{ id: "v1", docType: "contract", version: 2, createdAt: new Date("2026-07-01T12:00:00Z") }] });
+    expect(card.documents.map((d) => d.id)).toEqual(["g1", "v1", "e1"]);
+    expect(card.documents[1]).toEqual({ id: "v1", source: "version", name: "contract", version: 2, createdAt: new Date("2026-07-01T12:00:00Z") });
   });
 
   it("lists payments and history as recorded", () => {

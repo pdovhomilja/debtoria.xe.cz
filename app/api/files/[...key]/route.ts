@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
+import { env } from "@/lib/env";
 import { storage } from "@/lib/providers/storage";
+import { supportFileRead } from "@/lib/services/support-access";
 
 export async function GET(_request: Request, ctx: RouteContext<"/api/files/[...key]">) {
   const session = await getSession();
@@ -37,8 +39,7 @@ async function isAuthorized(
 ): Promise<boolean> {
   const { user, membership } = session;
 
-  if (user.role === "ADMIN" || user.role === "SUPPORT") return true;
-
+  // No blanket ADMIN/SUPPORT read (A08): support reads a case's files only by break-glass, below.
   if (key.startsWith("org/")) {
     const orgId = key.split("/")[1];
     return !!orgId && membership?.organizationId === orgId;
@@ -61,5 +62,5 @@ async function isAuthorized(
     if (caseRecord.award?.agencyId === membership.organization.agency.id) return true;
   }
 
-  return false;
+  return supportFileRead(user.id, caseId, key, env.APP_ENV);
 }

@@ -78,6 +78,7 @@ export async function loadCaseCard(
       debtor: { select: { name: true, type: true } },
       evidence: { select: { id: true, kind: true, fileName: true, objectKey: true, createdAt: true } },
       documents: { select: { id: true, type: true, objectKey: true, createdAt: true } },
+      versions: { select: { id: true, docType: true, version: true, createdAt: true } },
       payments: {
         select: { id: true, amount: true, currency: true, method: true, status: true, receivedAt: true },
         orderBy: { createdAt: "asc" },

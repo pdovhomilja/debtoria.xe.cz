@@ -155,6 +155,7 @@ model User {
   sessions      Session[]
   kyc           KycVerification?
   identities    IdentityVerification[]
+  representations Representation[]
   notifications Notification[]
   assignments   CaseAssignment[]
   createdAt     DateTime          @default(now())
@@ -171,6 +172,7 @@ model Organization {
   vatId        String?
   registryId   String? // company registry number
   memberships  Membership[]
+  representations Representation[]
   cases        Case[] // as creditor
   agency       Agency? // set if this org is an agency
   invoices     Invoice[]
@@ -237,6 +239,41 @@ model IdentityVerification {
   createdAt    DateTime       @default(now())
 
   @@index([userId])
+}
+
+enum RepresentationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  REVOKED
+}
+
+enum RepresentationMethod {
+  MANUAL_REGISTRY_CHECK
+}
+
+// Person X may act for firm Y (spec §5, A06): support checks the evidence by hand. Identity says who,
+// representation says for whom; every org-binding action needs both VERIFIED.
+model Representation {
+  id                String               @id @default(cuid())
+  userId            String
+  user              User                 @relation(fields: [userId], references: [id])
+  orgId             String
+  org               Organization         @relation(fields: [orgId], references: [id])
+  status            RepresentationStatus @default(PENDING)
+  method            RepresentationMethod @default(MANUAL_REGISTRY_CHECK)
+  // Evidence (registry extract or power of attorney), OWNER_ONLY: an opaque storage key, no file name.
+  evidenceObjectKey String?
+  evidenceSha256    String?
+  evidenceMimeType  String?
+  submittedAt       DateTime             @default(now())
+  checkedById       String?
+  checkedAt         DateTime?
+  revokedAt         DateTime?
+  reason            String?
+
+  @@unique([userId, orgId])
+  @@index([status])
 }
 
 model Session {

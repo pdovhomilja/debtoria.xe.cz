@@ -1,4 +1,5 @@
 import type { AppEnvironment } from "@prisma/client";
+import { withAudit } from "@/lib/audit";
 import { guardAudited, type GuardFailure, type GuardTarget } from "@/lib/services/guard";
 import type { Action } from "@/lib/domain/policy";
 
@@ -7,6 +8,18 @@ type Stub = Promise<GuardFailure | { ok: false; code: "NOT_IMPLEMENTED" }>;
 async function guarded(userId: string | null, action: Action, target: GuardTarget, environment: AppEnvironment): Stub {
   const allowed = await guardAudited(userId, action, target, environment);
   if (!allowed.ok) return allowed;
+  // Until A11/A15 write the real row: record the allowed decision with who acted and for whom.
+  await withAudit(async () => ({
+    result: undefined,
+    audit: {
+      actorId: userId!,
+      action: `${action}.allowed`,
+      entityType: target.kind === "case" ? "Case" : "Organization",
+      entityId: target.kind === "case" ? target.caseId : target.orgId,
+      environment,
+      ...allowed.acting,
+    },
+  }));
   return { ok: false, code: "NOT_IMPLEMENTED" };
 }
 

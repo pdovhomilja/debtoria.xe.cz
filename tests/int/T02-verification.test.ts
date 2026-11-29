@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { placeBindingOffer, publishOffer } from "@/lib/services/offers";
 import { approveDeal } from "@/lib/services/deals";
 import { placeOrder } from "@/lib/services/orders";
-import { completeVerification, startVerification } from "@/lib/services/identity";
+import { completeVerification, identityStatus, startVerification } from "@/lib/services/identity";
+import { representationStatus, submitRepresentation, verifyRepresentation } from "@/lib/services/representation";
 import { fakeBankId } from "@/lib/providers/fakes/identity";
 import { createFixtures, type Fixtures } from "./fixtures";
 
@@ -61,13 +62,69 @@ describe("T02 unverified seller and buyer are blocked", () => {
     expect(await publishOffer(f.A_unverified.user.id, caseOfA, "COLLECT", "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
   });
 
-  it("lets A past the identity gate once the sandbox Bank iD login is VERIFIED (stubs: NOT_IMPLEMENTED)", async () => {
+  it("lets A past the identity gate once the sandbox Bank iD login is VERIFIED, onto the representation gate", async () => {
     const user = f.A_unverified.user.id;
     const started = await startVerification(user, "sandbox", "cs");
     if (!started.ok) throw new Error(started.code);
     const q = new URL(started.url, "http://localhost").searchParams;
     const callback = fakeBankId.authorize({ state: q.get("state")!, nonce: q.get("nonce")!, scenario: "approve", subject: "person-a" });
     expect(await completeVerification(user, callback, "sandbox")).toEqual({ ok: true, status: "VERIFIED" });
+    expect(await publishOffer(user, caseOfA, "SELL", "sandbox")).toEqual({ ok: false, code: "REPRESENTATION_REQUIRED" });
+  });
+});
+
+describe("T02 representation: a verified person binds a firm only after support verifies the authority", () => {
+  const evidence = { objectKey: "representations/test/evidence-1", sha256: "a".repeat(64), mimeType: "application/pdf" };
+
+  it("refuses publish-SELL while the representation is PENDING, allows it once support verifies, and audits who and for whom", async () => {
+    const user = f.A_unverified.user.id; // verified by the previous test, no representation yet
+    const org = f.A_unverified.org.id;
+    const identity = await identityStatus(user);
+    expect(identity.status).toBe("VERIFIED");
+
+    const submitted = await submitRepresentation(user, org, evidence, "sandbox");
+    if (!submitted.ok) throw new Error(submitted.code);
+    expect(await representationStatus(user, org)).toMatchObject({ status: "PENDING" });
+    expect(await publishOffer(user, caseOfA, "SELL", "sandbox")).toEqual({ ok: false, code: "REPRESENTATION_REQUIRED" });
+    expect(
+      await db.auditLog.findMany({
+        where: { actorId: user, reason: "REPRESENTATION_REQUIRED" },
+        select: { action: true, identityVerificationId: true, actingForOrgId: true },
+      }),
+    ).toEqual([
+      { action: "offer.publishSell.refused", identityVerificationId: identity.id, actingForOrgId: org },
+      { action: "offer.publishSell.refused", identityVerificationId: identity.id, actingForOrgId: org },
+    ]);
+
+    expect(await verifyRepresentation(f.S.user.id, submitted.id, "VERIFIED", "Výpis z OR: jednatel", "sandbox")).toEqual({ ok: true });
     expect(await publishOffer(user, caseOfA, "SELL", "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
+    expect(
+      await db.auditLog.findMany({
+        where: { actorId: user, action: "offer.publishSell.allowed" },
+        select: { entityId: true, identityVerificationId: true, representationId: true, actingForOrgId: true },
+      }),
+    ).toEqual([{ entityId: caseOfA, identityVerificationId: identity.id, representationId: submitted.id, actingForOrgId: org }]);
+    expect(
+      await db.auditLog.findFirst({
+        where: { action: "representation.verified", entityId: submitted.id },
+        select: { actorId: true, representationId: true, actingForOrgId: true, reason: true },
+      }),
+    ).toEqual({ actorId: f.S.user.id, representationId: submitted.id, actingForOrgId: org, reason: "Výpis z OR: jednatel" });
+  });
+
+  it("accepts a support decision only from support, with a reason, on a PENDING representation", async () => {
+    const user = f.B_unverified.user.id;
+    const submitted = await submitRepresentation(user, f.B_unverified.org.id, evidence, "sandbox");
+    if (!submitted.ok) throw new Error(submitted.code);
+    expect(await verifyRepresentation(f.A.user.id, submitted.id, "VERIFIED", "self-service", "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await verifyRepresentation(f.S.user.id, submitted.id, "VERIFIED", "  ", "sandbox")).toEqual({ ok: false, code: "REASON_REQUIRED" });
+    expect(await verifyRepresentation(f.S.user.id, submitted.id, "REJECTED", "Plná moc bez podpisu", "sandbox")).toEqual({ ok: true });
+    expect(await verifyRepresentation(f.S.user.id, submitted.id, "VERIFIED", "second try", "sandbox")).toEqual({ ok: false, code: "NOT_PENDING" });
+    expect(await representationStatus(user, f.B_unverified.org.id)).toMatchObject({ status: "REJECTED", reason: "Plná moc bez podpisu" });
+  });
+
+  it("lets only an owner of the firm submit evidence", async () => {
+    expect(await submitRepresentation(f.A_w.user.id, f.A.org.id, evidence, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await submitRepresentation(f.Z.user.id, f.A.org.id, evidence, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
   });
 });

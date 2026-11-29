@@ -6,14 +6,17 @@ const ORG_Z = "org-z";
 const CASE_1 = "case-1"; // A's case, assigned to the worker
 const CASE_2 = "case-2"; // A's case, not assigned
 
-const owner: Actor = { userId: "a", memberships: [{ orgId: ORG_A, role: "OWNER" }], assignedCaseIds: [], identity: "VERIFIED" };
-const worker: Actor = { userId: "a-w", memberships: [{ orgId: ORG_A, role: "WORKER" }], assignedCaseIds: [CASE_1], identity: "VERIFIED" };
-const other: Actor = { userId: "z", memberships: [{ orgId: ORG_Z, role: "OWNER" }], assignedCaseIds: [CASE_1], identity: "VERIFIED" };
-const nobody: Actor = { userId: "n", memberships: [], assignedCaseIds: [], identity: "VERIFIED" };
+const owner: Actor = { userId: "a", memberships: [{ orgId: ORG_A, role: "OWNER" }], assignedCaseIds: [], identity: "VERIFIED", representedOrgIds: [ORG_A] };
+const worker: Actor = { userId: "a-w", memberships: [{ orgId: ORG_A, role: "WORKER" }], assignedCaseIds: [CASE_1], identity: "VERIFIED", representedOrgIds: [] };
+const other: Actor = { userId: "z", memberships: [{ orgId: ORG_Z, role: "OWNER" }], assignedCaseIds: [CASE_1], identity: "VERIFIED", representedOrgIds: [ORG_Z] };
+const nobody: Actor = { userId: "n", memberships: [], assignedCaseIds: [], identity: "VERIFIED", representedOrgIds: [] };
 const unverified: Actor = { ...owner, userId: "a-u", identity: "NOT_VERIFIED" };
 const pending: Actor = { ...owner, userId: "a-p", identity: "IN_PROGRESS" };
 const rejected: Actor = { ...owner, userId: "a-r", identity: "REJECTED" };
 const suspended: Actor = { ...owner, userId: "a-s", identity: "SUSPENDED" };
+// Verified person, but support has not verified (or has revoked) the authority to act for A (A06).
+const unrepresented: Actor = { ...owner, userId: "a-n", representedOrgIds: [] };
+const representsOtherFirm: Actor = { ...owner, userId: "a-o", memberships: [...owner.memberships, { orgId: ORG_Z, role: "OWNER" }], representedOrgIds: [ORG_Z] };
 
 const case1: Resource = { kind: "case", caseId: CASE_1, ownerOrgId: ORG_A };
 const case2: Resource = { kind: "case", caseId: CASE_2, ownerOrgId: ORG_A };
@@ -23,6 +26,7 @@ const ALLOW: Decision = { ok: true };
 const FORBIDDEN: Decision = { ok: false, code: "FORBIDDEN" };
 const NOT_FOUND: Decision = { ok: false, code: "NOT_FOUND" };
 const IDENTITY_REQUIRED: Decision = { ok: false, code: "IDENTITY_REQUIRED" };
+const REPRESENTATION_REQUIRED: Decision = { ok: false, code: "REPRESENTATION_REQUIRED" };
 
 const table: [string, Actor, Action, Resource, Decision][] = [
   ["owner reads own case", owner, "case.read", case2, ALLOW],
@@ -52,6 +56,19 @@ const table: [string, Actor, Action, Resource, Decision][] = [
   ["rejected owner places an order", rejected, "order.place", orgA, IDENTITY_REQUIRED],
   ["suspended owner publishes a SELL offer", suspended, "offer.publishSell", case2, IDENTITY_REQUIRED],
   ["unverified other firm publishes A's case", { ...other, identity: "NOT_VERIFIED" }, "offer.publishSell", case1, NOT_FOUND],
+  // Binding actions also need a VERIFIED representation for the firm acted for (T02, T06); identity is checked first.
+  ["unrepresented owner publishes a SELL offer", unrepresented, "offer.publishSell", case2, REPRESENTATION_REQUIRED],
+  ["unrepresented owner places a binding offer", unrepresented, "offer.placeBinding", orgA, REPRESENTATION_REQUIRED],
+  ["unrepresented owner approves a deal", unrepresented, "deal.approve", case2, REPRESENTATION_REQUIRED],
+  ["unrepresented owner places an order", unrepresented, "order.place", orgA, REPRESENTATION_REQUIRED],
+  ["owner represented only for another firm publishes A's case", representsOtherFirm, "offer.publishSell", case2, REPRESENTATION_REQUIRED],
+  ["unrepresented owner reads own case", unrepresented, "case.read", case2, ALLOW],
+  ["unrepresented owner publishes a COLLECT offer", unrepresented, "offer.publishCollect", case2, ALLOW],
+  ["unverified and unrepresented owner gets IDENTITY_REQUIRED first", { ...unrepresented, identity: "NOT_VERIFIED" }, "deal.approve", case2, IDENTITY_REQUIRED],
+  ["unrepresented owner submits representation evidence", unrepresented, "representation.submit", orgA, ALLOW],
+  ["unverified owner submits representation evidence", { ...unrepresented, identity: "NOT_VERIFIED" }, "representation.submit", orgA, ALLOW],
+  ["worker submits representation evidence", worker, "representation.submit", orgA, FORBIDDEN],
+  ["other firm submits evidence for A", other, "representation.submit", orgA, FORBIDDEN],
 ];
 
 describe("can(actor, action, resource)", () => {

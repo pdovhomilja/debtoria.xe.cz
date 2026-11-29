@@ -9,6 +9,7 @@ const envSchema = z.object({
   MINIO_SECRET_KEY: z.string().min(1),
   MINIO_BUCKET: z.string().min(1),
   APP_URL: z.string().min(1),
+  APP_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
 });
 
 export const env = envSchema.parse(process.env);

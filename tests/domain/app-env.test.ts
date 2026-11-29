@@ -1,0 +1,37 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const required = {
+  DATABASE_URL: "postgresql://x",
+  SESSION_SECRET: "x",
+  MINIO_ENDPOINT: "x",
+  MINIO_PORT: "9000",
+  MINIO_ACCESS_KEY: "x",
+  MINIO_SECRET_KEY: "x",
+  MINIO_BUCKET: "x",
+  APP_URL: "http://x",
+};
+
+async function loadEnv(appEnv: string | undefined) {
+  vi.stubEnv("APP_ENV", appEnv);
+  return (await import("@/lib/env")).env;
+}
+
+describe("APP_ENV", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    for (const [k, v] of Object.entries(required)) vi.stubEnv(k, v);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("defaults to sandbox", async () => {
+    expect((await loadEnv(undefined)).APP_ENV).toBe("sandbox");
+  });
+
+  it("accepts production", async () => {
+    expect((await loadEnv("production")).APP_ENV).toBe("production");
+  });
+
+  it("rejects anything else", async () => {
+    await expect(loadEnv("staging")).rejects.toThrow();
+  });
+});

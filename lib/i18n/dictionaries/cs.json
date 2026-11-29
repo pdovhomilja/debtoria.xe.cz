@@ -1012,5 +1012,15 @@
         "empty": "Zatím žádné události."
       }
     }
+  },
+  "qr": {
+    "denied": {
+      "title": "Přístup odepřen",
+      "body": "K tomuto dokumentu nemáte přístup."
+    },
+    "superseded": {
+      "title": "Dokument nahrazen",
+      "body": "Tato verze dokumentu byla nahrazena nebo zneplatněna."
+    }
   }
 }

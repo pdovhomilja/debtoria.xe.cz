@@ -800,5 +800,15 @@
       "subject": "Posledná výzva na úhradu — {caseReference}",
       "body": "Vážená pani, vážený pán,\n\ntoto je posledná výzva na úhradu neuhradenej sumy {amount} voči veriteľovi {creditorName} v rámci prípadu {caseReference}. Ak platba nebude vykonaná v stanovenej lehote, budeme nútení pristúpiť k ďalším krokom vymáhania, vrátane súdneho konania.\n\nOdporúčame dlžnú sumu uhradiť bezodkladne, prípadne nás bez odkladu kontaktovať.\n\nS pozdravom"
     }
+  },
+  "qr": {
+    "denied": {
+      "title": "Prístup odmietnutý",
+      "body": "K tomuto dokumentu nemáte prístup."
+    },
+    "superseded": {
+      "title": "Dokument nahradený",
+      "body": "Táto verzia dokumentu bola nahradená alebo zneplatnená."
+    }
   }
 }

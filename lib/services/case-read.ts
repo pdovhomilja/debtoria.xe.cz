@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { caseCard, type CaseCard } from "@/lib/domain/case-card";
 import { guard, type GuardFailure } from "@/lib/services/guard";
 
 export type CaseCardView = {
@@ -49,4 +50,43 @@ export async function readCaseMessages(
     orderBy: { sentAt: "asc" },
   });
   return { ok: true, value };
+}
+
+// The full case card for /panel/pripady/[id]; the same guard as the card route.
+export async function loadCaseCard(
+  userId: string | null,
+  caseId: string,
+): Promise<{ ok: true; value: CaseCard } | GuardFailure> {
+  const allowed = await guard(userId, "case.read", { kind: "case", caseId });
+  if (!allowed.ok) return allowed;
+  const row = await db.case.findUniqueOrThrow({
+    where: { id: caseId },
+    select: {
+      id: true,
+      reference: true,
+      origin: true,
+      manageStage: true,
+      status: true,
+      collectionStatus: true,
+      disputeState: true,
+      debtorKind: true,
+      amount: true,
+      currency: true,
+      dueDate: true,
+      description: true,
+      createdAt: true,
+      debtor: { select: { name: true, type: true } },
+      evidence: { select: { id: true, kind: true, fileName: true, objectKey: true, createdAt: true } },
+      documents: { select: { id: true, type: true, objectKey: true, createdAt: true } },
+      payments: {
+        select: { id: true, amount: true, currency: true, method: true, status: true, receivedAt: true },
+        orderBy: { createdAt: "asc" },
+      },
+      events: {
+        select: { id: true, type: true, fromState: true, toState: true, createdAt: true },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+  return { ok: true, value: caseCard(row) };
 }

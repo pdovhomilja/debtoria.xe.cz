@@ -191,6 +191,7 @@ async function main() {
     await db.award.deleteMany({ where: { caseId } });
     await db.evidence.deleteMany({ where: { caseId } });
     await db.caseEvent.deleteMany({ where: { caseId } });
+    await db.caseRight.deleteMany({ where: { caseId } });
     const debtorId = existingCase.debtorId;
     await db.case.delete({ where: { id: caseId } });
     await db.debtor.delete({ where: { id: debtorId } }).catch(() => {});
@@ -220,6 +221,12 @@ async function main() {
       dueDate,
       description: "Neuhrazená faktura za dodané zboží.",
       status: "OPEN_FOR_BIDS",
+      // A legacy demo case, as the A07 migration makes every case from before v1.
+      origin: "LEGACY",
+      manageStage: "LEGACY",
+      collectionStatus: "OPEN_FOR_BIDS",
+      debtorKind: "CONSUMER",
+      rights: { create: { orgId: creditor.orgId, kind: "OWNER" } },
     },
   });
 

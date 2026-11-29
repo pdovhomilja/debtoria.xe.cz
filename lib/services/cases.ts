@@ -172,6 +172,11 @@ export async function createDraftCase(i: DraftCaseInput): Promise<Case> {
       description: parsed.description,
       includeLegal: parsed.includeLegal ?? false,
       status: "DRAFT",
+      // The old wizard feeds the legacy status flow, so its cases are legacy cases too (A07).
+      origin: "LEGACY",
+      manageStage: "LEGACY",
+      debtorKind: parsed.debtor.type === "INDIVIDUAL" ? "CONSUMER" : "BUSINESS",
+      rights: { create: { orgId: parsed.orgId, kind: "OWNER" } },
     },
   });
 

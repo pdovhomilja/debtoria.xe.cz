@@ -82,7 +82,7 @@ export default async function PanelSectionPage({
                     {cases.map((c) => (
                       <tr key={c.id} data-case-id={c.id}>
                         <td className="font-mono">
-                          <Link href={`/${locale}/app/cases/${c.id}`} className="hover:text-accent">
+                          <Link href={`/${locale}/panel/pripady/${c.id}`} className="hover:text-accent">
                             {c.reference}
                           </Link>
                         </td>

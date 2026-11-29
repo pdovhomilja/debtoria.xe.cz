@@ -55,7 +55,7 @@ async function isAuthorized(
   });
   if (!caseRecord) return false;
 
-  if (membership && membership.organizationId === caseRecord.creditorOrgId) return true;
+  if (membership && membership.organizationId === caseRecord.ownerOrgId) return true;
 
   if (user.role === "AGENCY_MEMBER" && membership?.organization.agency) {
     if (caseRecord.award?.agencyId === membership.organization.agency.id) return true;

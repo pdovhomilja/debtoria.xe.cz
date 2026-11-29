@@ -48,6 +48,44 @@ enum CaseStatus {
   EXPIRED_NO_BIDS
 }
 
+enum CaseOrigin {
+  MANUAL
+  PURCHASED
+  LEGACY
+}
+
+enum ManageStage {
+  DRAFT
+  ACTIVE
+  REMINDED
+  PRESUIT_DRAFTED
+  PRESUIT_SENT
+  LAWSUIT_DRAFTED
+  WITH_ATTORNEY
+  PAID
+  WRITTEN_OFF
+  SOLD
+  LEGACY
+}
+
+enum DisputeState {
+  NONE
+  DISPUTED
+  RESUMED
+}
+
+enum DebtorKind {
+  BUSINESS
+  CONSUMER
+}
+
+enum CaseRightKind {
+  OWNER
+  AGENCY_MANDATE
+  ARCHIVE_READONLY
+  ATTORNEY
+}
+
 enum DebtorType {
   INDIVIDUAL
   COMPANY
@@ -173,7 +211,8 @@ model Organization {
   registryId   String? // company registry number
   memberships  Membership[]
   representations Representation[]
-  cases        Case[] // as creditor
+  cases        Case[] // as owner
+  caseRights   CaseRight[]
   agency       Agency? // set if this org is an agency
   invoices     Invoice[]
   kycTier      KycTier      @default(NONE)
@@ -338,8 +377,8 @@ model AgencyJurisdiction {
 model Case {
   id             String               @id @default(cuid())
   reference      String               @unique // human-friendly, e.g. CZ-2026-000123
-  creditorOrgId  String
-  creditorOrg    Organization         @relation(fields: [creditorOrgId], references: [id])
+  ownerOrgId     String               @map("creditorOrgId")
+  ownerOrg       Organization         @relation(fields: [ownerOrgId], references: [id])
   debtor         Debtor               @relation(fields: [debtorId], references: [id])
   debtorId       String
   jurisdiction   String // resolved country code
@@ -350,6 +389,13 @@ model Case {
   interestTerms  Json?
   description    String?
   status         CaseStatus           @default(DRAFT)
+  // Case card v2 (A07). Legacy cases: origin and manageStage LEGACY, collectionStatus copied from status.
+  origin           CaseOrigin    @default(MANUAL)
+  manageStage      ManageStage   @default(DRAFT)
+  collectionStatus CaseStatus?
+  disputeState     DisputeState  @default(NONE)
+  activeDealId     String?       @unique
+  debtorKind       DebtorKind    @default(BUSINESS)
   assignmentMode AssignmentMode       @default(OPEN_BIDDING)
   includeLegal   Boolean              @default(false)
   evidence       Evidence[]
@@ -368,11 +414,12 @@ model Case {
   ratings        Rating[]
   accessTokens   DebtorAccessToken[]
   assignments    CaseAssignment[]
+  rights         CaseRight[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   deletedAt      DateTime?
 
-  @@index([creditorOrgId])
+  @@index([ownerOrgId])
   @@index([debtorId])
   @@index([status])
 }
@@ -418,6 +465,23 @@ model CaseEvent {
   createdAt DateTime    @default(now())
 
   @@index([caseId])
+}
+
+// Who may act on a case and as what (A07). Access checks read rights, never Award.
+model CaseRight {
+  id                 String        @id @default(cuid())
+  caseId             String
+  case               Case          @relation(fields: [caseId], references: [id])
+  orgId              String
+  org                Organization  @relation(fields: [orgId], references: [id])
+  kind               CaseRightKind
+  sourceDealId       String?
+  sourceLegalOrderId String?
+  grantedAt          DateTime      @default(now())
+  revokedAt          DateTime?
+
+  @@index([caseId])
+  @@index([orgId])
 }
 
 // A worker may read and work on a case only while assigned to it (A04).

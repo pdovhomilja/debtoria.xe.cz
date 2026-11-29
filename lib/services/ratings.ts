@@ -17,7 +17,7 @@ export async function rateAgency(i: {
 
   const kase = await db.case.findUniqueOrThrow({ where: { id: i.caseId }, include: { award: true } });
 
-  if (kase.creditorOrgId !== i.orgId) throw new Error("Case does not belong to this organization");
+  if (kase.ownerOrgId !== i.orgId) throw new Error("Case does not belong to this organization");
   if (!(RATABLE_STATUSES as readonly string[]).includes(kase.status)) {
     throw new Error(`Case ${i.caseId} is not SETTLED or CLOSED (is ${kase.status})`);
   }

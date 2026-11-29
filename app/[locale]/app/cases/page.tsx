@@ -15,7 +15,7 @@ export default async function CasesPage({ params }: PageProps<"/[locale]/app/cas
   const dict = await getDictionary(locale);
 
   const cases = await db.case.findMany({
-    where: { creditorOrgId: org.id, deletedAt: null },
+    where: { ownerOrgId: org.id, deletedAt: null },
     include: { debtor: true },
     orderBy: { createdAt: "desc" },
   });

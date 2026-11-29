@@ -26,7 +26,7 @@ export default async function AdminCaseDetailPage({
   const kase = await db.case.findUnique({
     where: { id },
     include: {
-      creditorOrg: true,
+      ownerOrg: true,
       debtor: true,
       evidence: true,
       documents: { include: { signatureReq: true } },
@@ -68,7 +68,7 @@ export default async function AdminCaseDetailPage({
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "admin.validation.creditor", {}, locale)}
           </dt>
-          <dd>{kase.creditorOrg.legalName}</dd>
+          <dd>{kase.ownerOrg.legalName}</dd>
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "admin.caseDetail.debtor", {}, locale)}
           </dt>

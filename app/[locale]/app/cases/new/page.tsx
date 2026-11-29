@@ -36,7 +36,7 @@ export default async function NewCasePage({
       })
     : null;
 
-  if (draftId && (!kase || kase.creditorOrgId !== org.id)) notFound();
+  if (draftId && (!kase || kase.ownerOrgId !== org.id)) notFound();
   if (step > 1 && !kase) notFound();
 
   const warning = kase ? isLimitationWarning(kase.dueDate) : false;

@@ -80,7 +80,7 @@ export async function agencyOnboard(i: AgencyOnboardInput): Promise<void> {
 async function requireAwardedCase(caseId: string, agencyId: string) {
   const kase = await db.case.findFirst({
     where: { id: caseId, award: { agencyId } },
-    include: { award: true, debtor: true, creditorOrg: true },
+    include: { award: true, debtor: true, ownerOrg: true },
   });
   if (!kase) throw new Error(`Case ${caseId} is not awarded to agency ${agencyId}`);
   return kase;
@@ -136,7 +136,7 @@ export async function logAction(i: LogActionInput): Promise<CollectionAction> {
     const vars = {
       caseReference: kase.reference,
       amount: kase.amount.toString(),
-      creditorName: kase.creditorOrg.legalName,
+      creditorName: kase.ownerOrg.legalName,
     };
     const subject = t(dict, `comms.${parsed.message.template}.subject`, vars, locale);
     const body = t(dict, `comms.${parsed.message.template}.body`, vars, locale);
@@ -287,7 +287,7 @@ export async function recordDebtorPayment(i: RecordDebtorPaymentInput, recordedB
     metadata: { caseId: parsed.caseId, amount: parsed.amount },
   });
 
-  await notifyOrgUsers(kase.creditorOrgId, "payment.received", {
+  await notifyOrgUsers(kase.ownerOrgId, "payment.received", {
     caseId: parsed.caseId,
     reference: kase.reference,
     amount: parsed.amount,
@@ -338,7 +338,7 @@ export async function updateCaseStatusByAgency(
     metadata: { to, note },
   });
 
-  await notifyOrgUsers(kase.creditorOrgId, `case.${to.toLowerCase()}`, {
+  await notifyOrgUsers(kase.ownerOrgId, `case.${to.toLowerCase()}`, {
     caseId,
     reference: kase.reference,
     note,

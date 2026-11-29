@@ -17,7 +17,7 @@ beforeAll(async () => {
     await db.case.create({
       data: {
         reference: "CZ-T02-A1",
-        creditorOrgId: f.A_unverified.org.id,
+        ownerOrgId: f.A_unverified.org.id,
         debtorId: f.D.id,
         jurisdiction: "CZ",
         language: "CS",

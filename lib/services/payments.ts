@@ -72,7 +72,7 @@ export async function settleCase(caseId: string, adminId: string): Promise<Commi
       payments: true,
       commission: true,
       award: { include: { agency: { include: { organization: true } } } },
-      creditorOrg: true,
+      ownerOrg: true,
     },
   });
 
@@ -173,7 +173,7 @@ export async function settleCase(caseId: string, adminId: string): Promise<Commi
     metadata: { gross, agencyFee, platformFee, creditorPayout, invoiceNumber },
   });
 
-  await notifyOrgUsers(kase.creditorOrgId, "case.settled", {
+  await notifyOrgUsers(kase.ownerOrgId, "case.settled", {
     caseId,
     reference: kase.reference,
     grossRecovered: gross,

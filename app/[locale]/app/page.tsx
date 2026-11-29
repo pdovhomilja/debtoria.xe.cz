@@ -18,11 +18,11 @@ export default async function DashboardPage({ params }: PageProps<"/[locale]/app
     db.kycVerification.findUnique({ where: { userId: user.id } }),
     db.case.groupBy({
       by: ["status"],
-      where: { creditorOrgId: org.id, deletedAt: null },
+      where: { ownerOrgId: org.id, deletedAt: null },
       _count: { _all: true },
     }),
     db.case.findMany({
-      where: { creditorOrgId: org.id, deletedAt: null },
+      where: { ownerOrgId: org.id, deletedAt: null },
       include: { debtor: true },
       orderBy: { createdAt: "desc" },
       take: 5,

@@ -23,10 +23,10 @@ async function main() {
   const debtorB = await db.debtor.create({ data: { type: "COMPANY", name: "Debtor B", countryCode: "CZ" } });
 
   const caseA = await db.case.create({
-    data: { reference: `CZ-2026-FIXA${stamp}`, creditorOrgId: org.id, debtorId: debtorA.id, jurisdiction: "CZ", language: "CS", amount: "100.00", currency: "CZK", status: "DISPUTED" },
+    data: { reference: `CZ-2026-FIXA${stamp}`, ownerOrgId: org.id, debtorId: debtorA.id, jurisdiction: "CZ", language: "CS", amount: "100.00", currency: "CZK", status: "DISPUTED" },
   });
   const caseB = await db.case.create({
-    data: { reference: `CZ-2026-FIXB${stamp}`, creditorOrgId: otherOrg.id, debtorId: debtorB.id, jurisdiction: "CZ", language: "CS", amount: "100.00", currency: "CZK", status: "DISPUTED" },
+    data: { reference: `CZ-2026-FIXB${stamp}`, ownerOrgId: otherOrg.id, debtorId: debtorB.id, jurisdiction: "CZ", language: "CS", amount: "100.00", currency: "CZK", status: "DISPUTED" },
   });
 
   const disputeA = await db.dispute.create({ data: { caseId: caseA.id, type: "DEBT_DISPUTED", status: "OPEN", raisedBy: "debtor" } });
@@ -56,7 +56,7 @@ async function main() {
   const agency = await db.agency.create({ data: { organizationId: agencyOrg.id, status: "approved" } });
   const debtorC = await db.debtor.create({ data: { type: "COMPANY", name: "Debtor C", countryCode: "CZ" } });
   const caseC = await db.case.create({
-    data: { reference: `CZ-2026-FIXC${stamp}`, creditorOrgId: org.id, debtorId: debtorC.id, jurisdiction: "CZ", language: "CS", amount: "100.00", currency: "CZK", status: "SETTLED" },
+    data: { reference: `CZ-2026-FIXC${stamp}`, ownerOrgId: org.id, debtorId: debtorC.id, jurisdiction: "CZ", language: "CS", amount: "100.00", currency: "CZK", status: "SETTLED" },
   });
   await db.award.create({ data: { caseId: caseC.id, agencyId: agency.id, agreedFeePct: "15.00", scope: "amicable" } });
 

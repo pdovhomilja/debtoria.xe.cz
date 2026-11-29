@@ -7,7 +7,7 @@ import { createDraftCase, updateDraftCase, attachEvidence, submitCase } from "@/
 
 async function assertOwnedDraft(caseId: string, orgId: string): Promise<void> {
   const kase = await db.case.findUniqueOrThrow({ where: { id: caseId } });
-  if (kase.creditorOrgId !== orgId) throw new Error("Forbidden");
+  if (kase.ownerOrgId !== orgId) throw new Error("Forbidden");
 }
 
 export async function step1Action(formData: FormData): Promise<void> {

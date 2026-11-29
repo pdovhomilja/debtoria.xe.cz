@@ -1,14 +1,15 @@
 import { db } from "@/lib/db";
 import { can, type Action, type Actor } from "@/lib/domain/policy";
+import { identityStatus } from "@/lib/services/identity";
 
 export type GuardTarget = { kind: "case"; caseId: string } | { kind: "org"; orgId: string };
 
-export type GuardFailure = { ok: false; code: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" };
+export type GuardFailure = { ok: false; code: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" };
 
 // Every panel action and route asks here. Nothing comes from the session except the user id:
-// memberships, case assignments and the case's owner are read from the database on every call,
-// so a removed member or assignment is refused on the very next request.
-// Identity, representation, rights and grants join the actor when their tables exist (A05, A06, A07, A13).
+// memberships, case assignments, the person's identity status and the case's owner are read from the
+// database on every call, so a removed member, assignment or suspended identity is refused on the very
+// next request. Representation, rights and grants join the actor when their tables exist (A06, A07, A13).
 export async function guard(
   userId: string | null,
   action: Action,
@@ -16,9 +17,10 @@ export async function guard(
 ): Promise<{ ok: true; actor: Actor } | GuardFailure> {
   if (!userId) return { ok: false, code: "UNAUTHENTICATED" };
 
-  const [memberships, assignments, kase] = await Promise.all([
+  const [memberships, assignments, identity, kase] = await Promise.all([
     db.membership.findMany({ where: { userId, user: { deletedAt: null } }, select: { organizationId: true, role: true } }),
     db.caseAssignment.findMany({ where: { userId }, select: { caseId: true } }),
+    identityStatus(userId),
     target.kind === "case"
       ? db.case.findFirst({ where: { id: target.caseId, deletedAt: null }, select: { creditorOrgId: true } })
       : null,
@@ -29,6 +31,7 @@ export async function guard(
     userId,
     memberships: memberships.map((m) => ({ orgId: m.organizationId, role: m.role })),
     assignedCaseIds: assignments.map((a) => a.caseId),
+    identity: identity.status,
   };
   const resource =
     target.kind === "case"

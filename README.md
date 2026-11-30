@@ -205,13 +205,27 @@ are rebuilt from the live case, firms and `Config.d1` (which `FeeSchedule` versi
 fields show the terms now, no approve button); a proposal or approval by an owner writes version n+1, puts the
 deal back to `NEGOTIATING` and earlier approvals stop counting (an `Approval` counts only on the current
 version; approving an older one → `STALE_VERSION`). The first approval of a version (identity and
-representation verified) → `AWAITING_COUNTERPARTY`; the second side's final confirmation arrives with
-A16 (now `NOT_IMPLEMENTED`), so nothing is agreed or charged yet and chat messages never agree anything.
+representation verified) → `AWAITING_COUNTERPARTY`; chat messages never agree anything.
 The confirmation screen shows every term from the reader's side, the other firm as `ID-xxxxxx` (its legal
 name only on the final-approval screen, i.e. the other side approved this version, for a person who may
 approve, and only when `Config.d3.revealPartiesAt = U2_CONFIRMATION`), and whether this click completes the deal.
 `DealVersion` and `Approval` rows are append-only (DB trigger). Audit rows: `deal.version`,
 `deal.approve`.
+
+The second side's approval is the final confirmation (A16, `confirmDeal`; the screen's button reaches
+it through `approveDeal`). One transaction locks the case, then the deal, and checks again: identity,
+representation and OWNER role (a revocation that landed while the call waited refuses it, audited as
+`deal.approve.refused` with the reason), the case has no commitment yet (`Case.activeDealId`; otherwise
+`CASE_COMMITTED`, nothing written), the deal has not expired and its offer is still published
+(`DEAL_CLOSED`), the fee schedule of the approved version is still `Config.d1`'s active one
+(`FEE_SCHEDULE_CHANGED`, no new version written: the deal stays as the first side approved it until an owner's next
+proposal or approval writes version n+1), in production `Config.d1` and that `FeeSchedule` are both `APPROVED`
+(`CONFIG_NOT_APPROVED`), and the version is still current (`STALE_VERSION`). Then it writes the
+approval, `AGREED` (`agreedVersionId`, `agreedAt`), `Case.activeDealId` and one `FeeCharge`
+(`TRANSACTION`) per payer of the schedule, audited as `deal.agree`. The screen sends a key per rendered
+form (`Approval.idempotencyKey`): a double click or a resend after a timeout gets the stored result (same
+deal and fee charge IDs); the same key for another version → `IDEMPOTENCY_KEY_REUSED`. Rights (U3) come
+with the handover (A18), not here.
 
 ## Demo accounts
 

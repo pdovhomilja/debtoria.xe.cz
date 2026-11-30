@@ -112,7 +112,7 @@ describe("T14 one approval / chat consent is not agreement", () => {
 
   it("renders the same screen for B on /panel/dohoda/[id], saying that B's click completes the deal", async () => {
     const html = await page(w.f.B.user.id, dealId);
-    for (const s of ["CZ-A12-F1", "400\u00a0000,00\u00a0Kč", "250\u00a0000,00\u00a0Kč", "1\u00a0000,00\u00a0Kč", orgPseudonym(w.f.A.org.id), "Firma A s.r.o.", "INVOICE v1", "Podpis smlouvy o postoupení", 'data-completes="yes"', `value="${v1}"`]) {
+    for (const s of ["CZ-A12-F1", "400\u00a0000,00\u00a0Kč", "250\u00a0000,00\u00a0Kč", "1\u00a0000,00\u00a0Kč", orgPseudonym(w.f.A.org.id), "Firma A s.r.o.", "INVOICE v1", "Podpis smlouvy o postoupení", 'data-completes="yes"', `value="${v1}"`, 'name="idempotencyKey"']) {
       expect(html).toContain(s);
     }
     await expect(page(w.f.Z.user.id, dealId)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
@@ -130,13 +130,6 @@ describe("T14 one approval / chat consent is not agreement", () => {
       where: { key_environment: { key: "d3", environment: "sandbox" } },
       data: { value: { u1MaxDays: 14, revealPartiesAt: "U2_CONFIRMATION", handoverPackage: "LISTED_DOCS_ONLY" } },
     });
-  });
-
-  it("leaves B's final click to A16: refused, nothing agreed or charged", async () => {
-    const { f } = w;
-    expect(await approveDeal(f.B.user.id, f.B.org.id, v1, "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
-    expect(await db.approval.count({ where: { dealVersionId: v1 } })).toBe(1);
-    expect(await db.feeCharge.count()).toBe(0);
   });
 
   it("refuses Z (no case data), C on B's deal, the worker A-w, and an anonymous caller", async () => {

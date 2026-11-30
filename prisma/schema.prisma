@@ -1271,6 +1271,7 @@ model Approval {
   orgId                  String
   identityVerificationId String
   representationId       String
+  idempotencyKey         String?     @unique // the final confirmation's key: a replay returns the stored result (A16)
   at                     DateTime    @default(now())
 
   @@unique([dealVersionId, side])

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -98,6 +99,8 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
               <form action={approveDealAction}>
                 {hidden}
                 <input type="hidden" name="dealVersionId" value={s.version.id} />
+                {/* One key per rendered screen: a double click or a resend is the same confirmation (A16). */}
+                <input type="hidden" name="idempotencyKey" value={randomUUID()} />
                 <button type="submit" className={BUTTON}>
                   {tr(s.completesDeal ? "confirm" : "approve", { n: s.version.n })}
                 </button>

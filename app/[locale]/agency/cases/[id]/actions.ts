@@ -33,7 +33,7 @@ export async function logActionAction(formData: FormData): Promise<void> {
       sendToDebtor && typeof template === "string" && template
         ? { template: template as "payment_reminder" | "final_notice", toDebtor: true }
         : undefined,
-  });
+  }, env.APP_ENV);
 
   revalidatePath(`/${locale}/agency/cases/${caseId}`);
 }
@@ -45,7 +45,7 @@ export async function recordPromiseAction(formData: FormData): Promise<void> {
   const amount = String(formData.get("amount") ?? "");
   const dueDate = String(formData.get("dueDate") ?? "");
 
-  await recordPromiseToPay({ caseId, agencyId: agency.id, amount, dueDate: new Date(dueDate) });
+  await recordPromiseToPay({ caseId, agencyId: agency.id, amount, dueDate: new Date(dueDate) }, env.APP_ENV);
 
   revalidatePath(`/${locale}/agency/cases/${caseId}`);
 }
@@ -92,7 +92,7 @@ export async function escalateAction(formData: FormData): Promise<void> {
   const to = String(formData.get("to") ?? "") as "LEGAL_ESCALATION" | "UNRECOVERABLE";
   const note = String(formData.get("note") ?? "");
 
-  await updateCaseStatusByAgency(caseId, agency.id, to, note);
+  await updateCaseStatusByAgency(caseId, agency.id, to, note, env.APP_ENV);
 
   revalidatePath(`/${locale}/agency/cases/${caseId}`);
 }

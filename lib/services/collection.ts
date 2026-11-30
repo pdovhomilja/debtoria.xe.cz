@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { CaseOrigin, CaseStatus, CollectionAction, Payment, PromiseToPay } from "@prisma/client";
+import type { AppEnvironment, CaseOrigin, CaseStatus, CollectionAction, Payment, PromiseToPay, Prisma } from "@prisma/client";
 import type { Language } from "@prisma/client";
 import { db } from "@/lib/db";
-import { audit } from "@/lib/audit";
+import { audit, auditTx } from "@/lib/audit";
 import { providers } from "@/lib/providers";
 import { assertTransition } from "@/lib/domain/case-machine";
 import { computeCaseProgress } from "@/lib/domain/payments-progress";
@@ -98,18 +98,25 @@ function assertActiveCollection(status: string | null): void {
 }
 
 // The collection status lives in Case.status for legacy cases and in collectionStatus for new ones.
-function setCollectionStatus(caseId: string, origin: CaseOrigin, to: CaseStatus) {
-  return db.case.update({ where: { id: caseId }, data: origin === "LEGACY" ? { status: to } : { collectionStatus: to } });
+function setCollectionStatus(tx: Prisma.TransactionClient, caseId: string, origin: CaseOrigin, to: CaseStatus) {
+  return tx.case.update({ where: { id: caseId }, data: origin === "LEGACY" ? { status: to } : { collectionStatus: to } });
 }
 
 // A new case handed over to the agency (AWARDED) starts collection with the agency's first step, as
-// the signed award contract did for legacy cases (C03). Returns the active status or throws.
-async function activeCollection(kase: { id: string; origin: CaseOrigin; status: CaseStatus; collectionStatus: CaseStatus | null }): Promise<CaseStatus> {
+// the signed award contract did for legacy cases (C03). Runs in the caller's transaction with its own
+// audit row. Returns the active status or throws.
+async function enterCollection(
+  tx: Prisma.TransactionClient,
+  kase: { id: string; origin: CaseOrigin; status: CaseStatus; collectionStatus: CaseStatus | null },
+  agencyId: string,
+  environment: AppEnvironment,
+): Promise<CaseStatus> {
   const status = collectionState(kase);
   if (kase.origin !== "LEGACY" && status === "AWARDED") {
     assertTransition("AWARDED", "IN_COLLECTION");
-    await setCollectionStatus(kase.id, kase.origin, "IN_COLLECTION");
-    await db.caseEvent.create({ data: { caseId: kase.id, type: "state_change", fromState: "AWARDED", toState: "IN_COLLECTION" } });
+    await setCollectionStatus(tx, kase.id, kase.origin, "IN_COLLECTION");
+    await tx.caseEvent.create({ data: { caseId: kase.id, type: "state_change", fromState: "AWARDED", toState: "IN_COLLECTION" } });
+    await auditTx(tx, { actorRole: "AGENCY_MEMBER", action: "collection.started", entityType: "Case", entityId: kase.id, metadata: { agencyId }, environment });
     return "IN_COLLECTION";
   }
   assertActiveCollection(status);
@@ -130,26 +137,29 @@ const logActionSchema = z.object({
 
 export type LogActionInput = z.infer<typeof logActionSchema>;
 
-export async function logAction(i: LogActionInput): Promise<CollectionAction> {
+export async function logAction(i: LogActionInput, environment: AppEnvironment): Promise<CollectionAction> {
   const parsed = logActionSchema.parse(i);
   const kase = await requireMandatedCase(parsed.caseId, parsed.agencyId);
-  await activeCollection(kase);
 
-  const action = await db.collectionAction.create({
-    data: {
-      caseId: parsed.caseId,
-      agencyId: parsed.agencyId,
-      type: parsed.type,
-      outcome: parsed.outcome,
-    },
-  });
-
-  await audit({
-    actorRole: "AGENCY_MEMBER",
-    action: "collection.action_logged",
-    entityType: "CollectionAction",
-    entityId: action.id,
-    metadata: { caseId: parsed.caseId, type: parsed.type },
+  const action = await db.$transaction(async (tx) => {
+    await enterCollection(tx, kase, parsed.agencyId, environment);
+    const action = await tx.collectionAction.create({
+      data: {
+        caseId: parsed.caseId,
+        agencyId: parsed.agencyId,
+        type: parsed.type,
+        outcome: parsed.outcome,
+      },
+    });
+    await auditTx(tx, {
+      actorRole: "AGENCY_MEMBER",
+      action: "collection.action_logged",
+      entityType: "CollectionAction",
+      entityId: action.id,
+      metadata: { caseId: parsed.caseId, type: parsed.type },
+      environment,
+    });
+    return action;
   });
 
   if (parsed.message) {
@@ -197,37 +207,37 @@ const promiseSchema = z.object({
 
 export type RecordPromiseToPayInput = z.infer<typeof promiseSchema>;
 
-export async function recordPromiseToPay(i: RecordPromiseToPayInput): Promise<PromiseToPay> {
+export async function recordPromiseToPay(i: RecordPromiseToPayInput, environment: AppEnvironment): Promise<PromiseToPay> {
   const parsed = promiseSchema.parse(i);
   const kase = await requireMandatedCase(parsed.caseId, parsed.agencyId);
-  await activeCollection(kase);
 
-  const promise = await db.promiseToPay.create({
-    data: {
-      caseId: parsed.caseId,
-      agencyId: parsed.agencyId,
-      amount: parsed.amount,
-      dueDate: parsed.dueDate,
-    },
+  return db.$transaction(async (tx) => {
+    await enterCollection(tx, kase, parsed.agencyId, environment);
+    const promise = await tx.promiseToPay.create({
+      data: {
+        caseId: parsed.caseId,
+        agencyId: parsed.agencyId,
+        amount: parsed.amount,
+        dueDate: parsed.dueDate,
+      },
+    });
+    await tx.caseEvent.create({
+      data: {
+        caseId: parsed.caseId,
+        type: "promise_to_pay",
+        payload: { amount: parsed.amount, dueDate: parsed.dueDate.toISOString() },
+      },
+    });
+    await auditTx(tx, {
+      actorRole: "AGENCY_MEMBER",
+      action: "collection.promise_recorded",
+      entityType: "PromiseToPay",
+      entityId: promise.id,
+      metadata: { caseId: parsed.caseId, amount: parsed.amount },
+      environment,
+    });
+    return promise;
   });
-
-  await db.caseEvent.create({
-    data: {
-      caseId: parsed.caseId,
-      type: "promise_to_pay",
-      payload: { amount: parsed.amount, dueDate: parsed.dueDate.toISOString() },
-    },
-  });
-
-  await audit({
-    actorRole: "AGENCY_MEMBER",
-    action: "collection.promise_recorded",
-    entityType: "PromiseToPay",
-    entityId: promise.id,
-    metadata: { caseId: parsed.caseId, amount: parsed.amount },
-  });
-
-  return promise;
 }
 
 // ---------- recordDebtorPayment ----------
@@ -328,38 +338,40 @@ export async function updateCaseStatusByAgency(
   agencyId: string,
   to: "LEGAL_ESCALATION" | "UNRECOVERABLE",
   note: string,
+  environment: AppEnvironment,
 ): Promise<void> {
   if (to === "UNRECOVERABLE" && note.trim().length === 0) {
     throw new Error("A note is required to mark a case unrecoverable");
   }
 
   const kase = await requireMandatedCase(caseId, agencyId);
-  const from = await activeCollection(kase);
-  assertTransition(from, to);
 
-  await setCollectionStatus(caseId, kase.origin, to);
-  await db.caseEvent.create({
-    data: {
-      caseId,
-      type: "state_change",
-      fromState: from,
-      toState: to,
-      payload: { note },
-    },
-  });
-
-  if (to === "LEGAL_ESCALATION") {
-    await db.legalEscalation.create({
-      data: { caseId, status: "quoted" },
+  await db.$transaction(async (tx) => {
+    const from = await enterCollection(tx, kase, agencyId, environment);
+    assertTransition(from, to);
+    await setCollectionStatus(tx, caseId, kase.origin, to);
+    await tx.caseEvent.create({
+      data: {
+        caseId,
+        type: "state_change",
+        fromState: from,
+        toState: to,
+        payload: { note },
+      },
     });
-  }
-
-  await audit({
-    actorRole: "AGENCY_MEMBER",
-    action: "collection.status_updated",
-    entityType: "Case",
-    entityId: caseId,
-    metadata: { to, note },
+    if (to === "LEGAL_ESCALATION") {
+      await tx.legalEscalation.create({
+        data: { caseId, status: "quoted" },
+      });
+    }
+    await auditTx(tx, {
+      actorRole: "AGENCY_MEMBER",
+      action: "collection.status_updated",
+      entityType: "Case",
+      entityId: caseId,
+      metadata: { to, note },
+      environment,
+    });
   });
 
   await notifyOrgUsers(kase.ownerOrgId, `case.${to.toLowerCase()}`, {

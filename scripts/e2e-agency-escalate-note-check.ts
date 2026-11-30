@@ -16,17 +16,17 @@ async function expectThrow(label: string, fn: () => Promise<unknown>) {
 
 async function main() {
   await expectThrow("empty note", () =>
-    updateCaseStatusByAgency("nonexistent-case", "nonexistent-agency", "UNRECOVERABLE", ""),
+    updateCaseStatusByAgency("nonexistent-case", "nonexistent-agency", "UNRECOVERABLE", "", "sandbox"),
   );
   await expectThrow("whitespace-only note", () =>
-    updateCaseStatusByAgency("nonexistent-case", "nonexistent-agency", "UNRECOVERABLE", "   "),
+    updateCaseStatusByAgency("nonexistent-case", "nonexistent-agency", "UNRECOVERABLE", "   ", "sandbox"),
   );
 
   // Sanity: LEGAL_ESCALATION with an empty note must NOT be rejected by the note
   // check itself — it should fail later, on the (expected) award-ownership lookup,
   // proving the empty-string guard is UNRECOVERABLE-only.
   try {
-    await updateCaseStatusByAgency("nonexistent-case", "nonexistent-agency", "LEGAL_ESCALATION", "");
+    await updateCaseStatusByAgency("nonexistent-case", "nonexistent-agency", "LEGAL_ESCALATION", "", "sandbox");
     throw new Error("FAIL: expected award-ownership error");
   } catch (err) {
     const msg = (err as Error).message;

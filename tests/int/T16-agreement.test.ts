@@ -197,14 +197,32 @@ describe("T16 agency: COLLECT handover", () => {
     await expect(workspace(f.Y.user.id, caseId)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
   });
 
+  it("the start of collection and the agency's first step share one transaction with their audit rows", async () => {
+    const { f } = w;
+    const x = await db.agency.findUniqueOrThrow({ where: { organizationId: f.X.org.id } });
+    await db.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION c03_fail() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'forced'; END $$ LANGUAGE plpgsql`);
+    await db.$executeRawUnsafe(`CREATE TRIGGER c03_fail BEFORE INSERT ON "AuditLog" FOR EACH ROW EXECUTE FUNCTION c03_fail()`);
+    try {
+      await expect(logAction({ caseId, agencyId: x.id, type: "call", outcome: "x" }, "sandbox")).rejects.toThrow();
+    } finally {
+      await db.$executeRawUnsafe(`DROP TRIGGER c03_fail ON "AuditLog"`);
+    }
+    expect((await db.case.findUniqueOrThrow({ where: { id: caseId } })).collectionStatus).toBe("AWARDED");
+    expect(await db.collectionAction.count({ where: { caseId } })).toBe(0);
+    expect(await db.caseEvent.count({ where: { caseId, toState: "IN_COLLECTION" } })).toBe(0);
+  });
+
   it("the existing collection flow runs on the right: X logs an action (AWARDED → IN_COLLECTION), Y is refused", async () => {
     const { f } = w;
     const x = await db.agency.findUniqueOrThrow({ where: { organizationId: f.X.org.id } });
     const y = await db.agency.findUniqueOrThrow({ where: { organizationId: f.Y.org.id } });
-    await expect(logAction({ caseId, agencyId: y.id, type: "note", outcome: "x" })).rejects.toThrow();
-    await logAction({ caseId, agencyId: x.id, type: "call", outcome: "debtor reached" });
+    await expect(logAction({ caseId, agencyId: y.id, type: "note", outcome: "x" }, "sandbox")).rejects.toThrow();
+    await logAction({ caseId, agencyId: x.id, type: "call", outcome: "debtor reached" }, "sandbox");
     expect(await db.collectionAction.count({ where: { caseId, agencyId: x.id } })).toBe(1);
     expect((await db.case.findUniqueOrThrow({ where: { id: caseId } })).collectionStatus).toBe("IN_COLLECTION");
+    const rows = await db.auditLog.findMany({ where: { action: { in: ["collection.started", "collection.action_logged"] } }, select: { action: true, entityId: true, environment: true } });
+    expect(rows.map((r) => r.action).sort()).toEqual(["collection.action_logged", "collection.started"]);
+    expect(rows.find((r) => r.action === "collection.started")).toMatchObject({ entityId: caseId, environment: "sandbox" });
   });
 
   it("the agency's offer page: the final confirmation once A approved, then the handover status", async () => {

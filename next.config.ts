@@ -17,6 +17,23 @@ const nextConfig: NextConfig = {
     // match/exceed serverActions.bodySizeLimit above.
     proxyClientMaxBodySize: "12mb",
   },
+  // Security headers on every response (E06, docs/11 §4). The CSP sets only what cannot break
+  // Next's inline scripts; no-referrer keeps the /q and /d token URLs from reaching other sites.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -9,11 +9,10 @@ import { isSupport } from "@/lib/services/support";
 // Person verification (spec §6): NOT_VERIFIED → IN_PROGRESS → VERIFIED | REJECTED; VERIFIED → SUSPENDED.
 // Only a valid answer for the right user, the right login and the right environment sets VERIFIED (T04).
 
-// Chosen by environment, never by country. Production has no provider until the Bank iD adapter
-// and its keys exist (E01), so verification there is off rather than faked.
-function identityProvider(environment: AppEnvironment): IdentityProvider | null {
-  return environment === "sandbox" ? fakeBankId : null;
-}
+// The provider is chosen by env (PROVIDER_IDENTITY, `identityProvider()` in lib/providers) and passed
+// in by the routes. Without one: the sandbox issuer in sandbox, nothing in production (off, not faked).
+const defaultProvider = (environment: AppEnvironment): IdentityProvider | null =>
+  environment === "sandbox" ? fakeBankId : null;
 
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 
@@ -38,9 +37,9 @@ export async function startVerification(
   userId: string,
   environment: AppEnvironment,
   uiLocale: string,
+  provider = defaultProvider(environment),
 ): Promise<{ ok: true; url: string } | { ok: false; code: "PROVIDER_UNAVAILABLE" | "ALREADY_VERIFIED" }> {
-  const provider = identityProvider(environment);
-  if (!provider) return { ok: false, code: "PROVIDER_UNAVAILABLE" };
+  if (!provider || provider.environment !== environment) return { ok: false, code: "PROVIDER_UNAVAILABLE" };
   // §6: out of VERIFIED there is only SUSPENDED. A new login could end in REJECTED and supersede it.
   if ((await identityStatus(userId)).status === "VERIFIED") return { ok: false, code: "ALREADY_VERIFIED" };
   const { url, state, nonce } = provider.start({ uiLocale });
@@ -80,6 +79,7 @@ export async function completeVerification(
   userId: string,
   callback: IdentityCallback,
   environment: AppEnvironment,
+  provider = defaultProvider(environment),
 ): Promise<CompleteResult> {
   const row = await db.identityVerification.findUnique({ where: { stateHash: hash(callback.state ?? "") } });
   const entity = { entityType: "IdentityVerification", entityId: row?.id, environment, actorId: userId };
@@ -91,10 +91,10 @@ export async function completeVerification(
   if (row.userId !== userId) return refuse("STATE_USER_MISMATCH");
   if (row.completedAt || row.supersededAt || row.status !== "IN_PROGRESS") return refuse("ALREADY_USED");
   if (row.environment !== environment) return refuse("ENVIRONMENT_MISMATCH");
-  const provider = identityProvider(environment);
   if (!provider || provider.name !== row.provider) return refuse("PROVIDER_UNAVAILABLE");
 
   const answer = await provider.complete(callback);
+  if (answer.environment !== environment) return refuse("ENVIRONMENT_MISMATCH");
   if (answer.kind === "OUTAGE") return refuse("OUTAGE", "identity.outage");
   if (answer.kind === "INVALID") return refuse(answer.reason);
   if (answer.kind === "TOKEN" && hash(answer.nonce) !== row.nonceHash) return refuse("NONCE_MISMATCH");

@@ -76,3 +76,27 @@ describe("PROVIDER_RENDERER (B07)", () => {
     expect((await loadEnv(undefined)).PROVIDER_RENDERER).toBe("gotenberg");
   });
 });
+
+describe("PROVIDER_IDENTITY (E01)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    for (const [k, v] of Object.entries(required)) vi.stubEnv(k, v);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("defaults to the sandbox issuer", async () => {
+    expect((await loadEnv(undefined)).PROVIDER_IDENTITY).toBe("sandbox");
+  });
+
+  it("bankid without its issuer, JWKS, client and scopes refuses to start", async () => {
+    vi.stubEnv("PROVIDER_IDENTITY", "bankid");
+    vi.stubEnv("BANKID_ISSUER", "https://oidc.bankid.cz/");
+    vi.stubEnv("BANKID_JWKS_URL", "https://oidc.bankid.cz/.well-known/jwks");
+    vi.stubEnv("BANKID_CLIENT_ID", "client");
+    vi.stubEnv("BANKID_CLIENT_SECRET", "secret");
+    await expect(loadEnv("production")).rejects.toThrow(/BANKID_SCOPES/);
+    vi.resetModules();
+    vi.stubEnv("BANKID_SCOPES", "openid profile.name");
+    expect((await loadEnv("production")).PROVIDER_IDENTITY).toBe("bankid");
+  });
+});

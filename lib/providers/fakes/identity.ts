@@ -82,22 +82,22 @@ export const fakeBankId: IdentityProvider & {
   },
 
   async complete(callback) {
-    if (callback.error) return { kind: "REJECTED", reason: callback.error };
+    if (callback.error) return { kind: "REJECTED", reason: callback.error, environment: "sandbox" };
     let code: Code;
     try {
       code = JSON.parse(Buffer.from(callback.code ?? "", "base64url").toString("utf8"));
     } catch {
-      return { kind: "INVALID", reason: "MALFORMED" };
+      return { kind: "INVALID", reason: "MALFORMED", environment: "sandbox" };
     }
-    if (code?.scenario === "outage") return { kind: "OUTAGE", reason: "token endpoint unavailable (sandbox)" };
-    if (typeof code?.idToken !== "string") return { kind: "INVALID", reason: "MALFORMED" };
+    if (code?.scenario === "outage") return { kind: "OUTAGE", reason: "token endpoint unavailable (sandbox)", environment: "sandbox" };
+    if (typeof code?.idToken !== "string") return { kind: "INVALID", reason: "MALFORMED", environment: "sandbox" };
     const check = verifyIdToken(code.idToken, {
       publicKey: keys.publicKey,
       issuer: SANDBOX_ISSUER,
       audience: SANDBOX_CLIENT_ID,
       now: Math.floor(Date.now() / 1000),
     });
-    if (!check.ok) return { kind: "INVALID", reason: check.reason };
-    return { kind: "TOKEN", subject: check.claims.sub, nonce: check.claims.nonce };
+    if (!check.ok) return { kind: "INVALID", reason: check.reason, environment: "sandbox" };
+    return { kind: "TOKEN", subject: check.claims.sub, nonce: check.claims.nonce, environment: "sandbox" };
   },
 };

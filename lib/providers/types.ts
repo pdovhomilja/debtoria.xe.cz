@@ -24,11 +24,13 @@ export interface KycProvider {
 // Proves the natural person only; authority to act for a firm is a Representation (A06).
 export type IdentityCallback = { state: string; code?: string; error?: string };
 
-export type IdentityAnswer =
+// Every answer is stamped with the environment of the provider that gave it (E01).
+export type IdentityAnswer = { environment: AppEnvironment } & (
   | { kind: "TOKEN"; subject: string; nonce: string }
   | { kind: "REJECTED"; reason: string }
   | { kind: "OUTAGE"; reason: string }
-  | { kind: "INVALID"; reason: "MALFORMED" | "BAD_SIGNATURE" | "BAD_ISSUER" | "BAD_AUDIENCE" | "EXPIRED" };
+  | { kind: "INVALID"; reason: "MALFORMED" | "BAD_SIGNATURE" | "BAD_ISSUER" | "BAD_AUDIENCE" | "EXPIRED" }
+);
 
 export interface IdentityProvider {
   readonly name: string;

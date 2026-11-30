@@ -72,8 +72,15 @@ user (state), the same nonce, a correctly signed token with the expected `iss`/`
 A verified person cannot start a new login (`ALREADY_VERIFIED`), so a later answer cannot downgrade
 them; only suspension leads out of `VERIFIED`.
 In sandbox the login runs at a simulated Bank iD (`/panel/overeni/sandbox`, scenarios approve,
-reject, outage, answer for another login, old answer). Production has no identity provider until
-the Bank iD adapter and its keys exist (E01), so verification there is off. Legacy
+reject, outage, answer for another login, old answer). The real Bank iD runs with
+`PROVIDER_IDENTITY=bankid` (E01, `lib/providers/bankid-identity.ts`): authorization code flow at
+`<BANKID_ISSUER>/auth`, code exchange at `<BANKID_ISSUER>/token` (client_secret_post), the ID token
+checked (RS256) against the keys at `BANKID_JWKS_URL`; it needs `BANKID_ISSUER` (exactly as Bank iD
+puts it in `iss`, e.g. `https://oidc.bankid.cz/`), `BANKID_JWKS_URL`, `BANKID_CLIENT_ID`,
+`BANKID_CLIENT_SECRET` and `BANKID_SCOPES` (space-separated, with `openid`), and the redirect URI
+`<APP_URL>/api/identity/callback` registered at Bank iD. The adapter stamps every answer with
+`APP_ENV`; an answer stamped for another environment is refused (`ENVIRONMENT_MISMATCH`). Production
+without `PROVIDER_IDENTITY=bankid` has no identity provider, so verification there is off. Legacy
 `KycVerification` flags are not carried over: everyone verifies again.
 
 Identity says who; a `Representation` says for whom (`lib/services/representation.ts`). An owner
@@ -644,7 +651,10 @@ and swap it into `providersByCountry` — nothing in `lib/services/*` or `lib/do
 change:
 
 - `SignatureProvider` → a real QTSP (qualified trust service provider) for eIDAS-compliant QES.
-- `IdentityProvider` / `ScreeningProvider` → a real KYC/KYB + AML/sanctions screening vendor.
+- `IdentityProvider` (person verification) → selected by `PROVIDER_IDENTITY` (not by country): the
+  sandbox issuer by default, Bank iD with `PROVIDER_IDENTITY=bankid` (`identityProvider()`, see
+  identity above).
+- `KycProvider` / `ScreeningProvider` → a real KYC/KYB + AML/sanctions screening vendor.
 - `BillingProvider` → selected by `PROVIDER_BILLING` (not by country): the fake by default, Stripe
   with `PROVIDER_BILLING=stripe` (`billingProvider()`, see Stripe billing above).
 - `EmailProvider` (e-mail to debtors, B09) → selected by `PROVIDER_EMAIL` (not by country):

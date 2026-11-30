@@ -1,8 +1,12 @@
+import { generateKeyPairSync, sign } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { completeVerification, identityStatus, startVerification } from "@/lib/services/identity";
-import { fakeBankId, type SandboxScenario } from "@/lib/providers/fakes/identity";
+import { fakeBankId, SANDBOX_CLIENT_ID, SANDBOX_ISSUER, type SandboxScenario } from "@/lib/providers/fakes/identity";
+import { BankIdIdentityProvider } from "@/lib/providers/bankid-identity";
 import { GET as callbackRoute } from "@/app/api/identity/callback/route";
+import { POST as startRoute } from "@/app/api/identity/start/route";
+import { identityProvider } from "@/lib/providers";
 import { createFixtures, type Fixtures } from "./fixtures";
 
 // The callback route reads the session cookie through next/headers; the session row itself is real.
@@ -11,7 +15,23 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
 }));
-const appEnv = vi.hoisted(() => ({ APP_ENV: "sandbox" as "sandbox" | "production", APP_URL: "https://app.test" }));
+const appEnv = vi.hoisted(() => ({
+  APP_ENV: "sandbox" as "sandbox" | "production",
+  APP_URL: "https://app.test",
+  // lib/providers builds the storage client at import.
+  MINIO_ENDPOINT: "localhost",
+  MINIO_PORT: 9,
+  MINIO_USE_SSL: false,
+  MINIO_ACCESS_KEY: "x",
+  MINIO_SECRET_KEY: "x",
+  MINIO_BUCKET: "x",
+  PROVIDER_IDENTITY: "sandbox" as "sandbox" | "bankid",
+  BANKID_ISSUER: "https://oidc.bankid.test",
+  BANKID_JWKS_URL: "https://oidc.bankid.test/.well-known/jwks",
+  BANKID_CLIENT_ID: "debtoria-prod",
+  BANKID_CLIENT_SECRET: "secret-test",
+  BANKID_SCOPES: "openid profile.name",
+}));
 vi.mock("@/lib/env", () => ({ env: appEnv }));
 
 async function signIn(userId: string) {
@@ -169,5 +189,160 @@ describe("T04 verification failures, sandbox ≠ production", () => {
     sessionCookie = undefined;
     const res = await callbackRoute(callbackRequest({ state: "x", code: "y" }));
     expect(res.status).toBe(401);
+  });
+});
+
+// ---------- E01: the Bank iD adapter against a local issuer (JWKS fixture + token endpoint) ----------
+// Not the real Bank iD (needs a contract and keys); Pavel checks one real login in production.
+const BANKID = {
+  issuer: "https://oidc.bankid.test",
+  jwksUrl: "https://oidc.bankid.test/.well-known/jwks",
+  clientId: "debtoria-prod",
+  clientSecret: "secret-test",
+  scopes: "openid profile.name",
+  redirectUri: "https://app.test/api/identity/callback",
+};
+const issuerKeys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const otherKeys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwks = { keys: [{ ...issuerKeys.publicKey.export({ format: "jwk" }), kid: "k1", use: "sig", alg: "RS256" }] };
+const b64 = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
+function mintToken(claims: object, key = issuerKeys.privateKey, kid = "k1") {
+  const head = `${b64({ alg: "RS256", typ: "JWT", kid })}.${b64(claims)}`;
+  return `${head}.${sign("sha256", Buffer.from(head), key).toString("base64url")}`;
+}
+
+// What the local token endpoint answers for the next code exchange, and what it was asked.
+let nextToken: (nonce: string) => string;
+const tokenRequests: URLSearchParams[] = [];
+const issuerFetch: typeof fetch = async (input, init) => {
+  const url = String(input);
+  if (url === BANKID.jwksUrl) return Response.json(jwks);
+  if (url === `${BANKID.issuer}/token`) {
+    const body = new URLSearchParams(String(init?.body));
+    tokenRequests.push(body);
+    return Response.json({ access_token: "at", token_type: "Bearer", id_token: nextToken(body.get("code")!) });
+  }
+  return new Response("not found", { status: 404 });
+};
+const bankId = (environment: "sandbox" | "production" = "production") =>
+  new BankIdIdentityProvider({ ...BANKID, environment, fetch: issuerFetch });
+
+// Starts a production login with the adapter; the code the issuer sends back carries the nonce
+// so the local token endpoint can put it in the ID token.
+async function bankIdLogin(userId: string, provider = bankId()) {
+  const started = await startVerification(userId, "production", "cs", provider);
+  if (!started.ok) throw new Error(started.code);
+  const url = new URL(started.url);
+  return { state: url.searchParams.get("state")!, nonce: url.searchParams.get("nonce")!, url };
+}
+const now = () => Math.floor(Date.now() / 1000);
+const claimsFor = (nonce: string, over: object = {}) => ({
+  iss: BANKID.issuer,
+  aud: BANKID.clientId,
+  sub: "bankid-subject-1",
+  nonce,
+  iat: now(),
+  exp: now() + 300,
+  ...over,
+});
+
+describe("T04 production: Bank iD adapter (E01)", () => {
+  it("a valid token → VERIFIED, stamped production; the login goes to Bank iD with the env scopes", async () => {
+    const user = f.Z.user.id;
+    await db.identityVerification.deleteMany({ where: { userId: user } });
+    const { state, nonce, url } = await bankIdLogin(user);
+    expect(`${url.origin}${url.pathname}`).toBe(`${BANKID.issuer}/auth`);
+    expect(url.searchParams.get("scope")).toBe(BANKID.scopes);
+    expect(url.searchParams.get("client_id")).toBe(BANKID.clientId);
+    expect(url.searchParams.get("redirect_uri")).toBe(BANKID.redirectUri);
+    expect(url.searchParams.get("response_type")).toBe("code");
+
+    nextToken = () => mintToken(claimsFor(nonce));
+    expect(await completeVerification(user, { state, code: "code-1" }, "production", bankId())).toEqual({ ok: true, status: "VERIFIED" });
+    expect(tokenRequests.at(-1)?.get("code")).toBe("code-1");
+    expect(await identityStatus(user)).toMatchObject({ status: "VERIFIED", environment: "production" });
+    const row = await db.identityVerification.findFirstOrThrow({ where: { userId: user, status: "VERIFIED" } });
+    expect(row).toMatchObject({ provider: "bankid", environment: "production", subjectRef: "bankid-subject-1" });
+  });
+
+  const refusedCases: [string, (nonce: string) => string, string][] = [
+    ["a wrong iss", (n) => mintToken(claimsFor(n, { iss: "https://evil.example" })), "BAD_ISSUER"],
+    ["a wrong aud", (n) => mintToken(claimsFor(n, { aud: "someone-else" })), "BAD_AUDIENCE"],
+    ["a token from the Bank iD sandbox issuer", (n) => mintToken(claimsFor(n, { iss: "https://oidc.sandbox.bankid.cz/" })), "BAD_ISSUER"],
+    ["a token from Debtoria's sandbox issuer (its own key)", (n) => mintToken(claimsFor(n, { iss: SANDBOX_ISSUER, aud: SANDBOX_CLIENT_ID }), otherKeys.privateKey, "sandbox"), "BAD_SIGNATURE"],
+    ["an expired token", (n) => mintToken(claimsFor(n, { iat: now() - 3600, exp: now() - 60 })), "EXPIRED"],
+    ["a token signed by a key not in the JWKS", (n) => mintToken(claimsFor(n), otherKeys.privateKey), "BAD_SIGNATURE"],
+  ];
+  it.each(refusedCases)("refuses %s in production: no flag, an audit row with the reason", async (_, token, reason) => {
+    const user = f.Y.user.id;
+    await db.identityVerification.deleteMany({ where: { userId: user } });
+    const { state, nonce } = await bankIdLogin(user);
+    nextToken = () => token(nonce);
+    expect(await completeVerification(user, { state, code: "c" }, "production", bankId())).toEqual({ ok: false, code: reason });
+    expect(await flags(user)).toBe(0);
+    expect((await identityStatus(user)).status).toBe("IN_PROGRESS");
+    expect((await refusals(user)).at(-1)).toMatchObject({ reason, environment: "production" });
+  });
+
+  it("refuses a replayed nonce (a valid token from an earlier login) and a replayed callback", async () => {
+    const user = f.X.user.id;
+    await db.identityVerification.deleteMany({ where: { userId: user } });
+    const first = await bankIdLogin(user);
+    const firstToken = mintToken(claimsFor(first.nonce));
+    nextToken = () => firstToken;
+    expect(await completeVerification(user, { state: first.state, code: "c1" }, "production", bankId())).toEqual({ ok: true, status: "VERIFIED" });
+    expect(await completeVerification(user, { state: first.state, code: "c1" }, "production", bankId())).toEqual({ ok: false, code: "ALREADY_USED" });
+
+    // A VERIFIED person cannot start another login (§6); reset to replay the old token into a new login.
+    await db.identityVerification.deleteMany({ where: { userId: user } });
+    const second = await bankIdLogin(user);
+    expect(await completeVerification(user, { state: second.state, code: "c2" }, "production", bankId())).toEqual({ ok: false, code: "NONCE_MISMATCH" });
+    expect(await flags(user)).toBe(0);
+  });
+
+  it("refuses an answer from an adapter set up for the sandbox when the app runs in production", async () => {
+    const user = f.L.user.id;
+    await db.identityVerification.deleteMany({ where: { userId: user } });
+    const sandboxBankId = bankId("sandbox");
+    expect(await startVerification(user, "production", "cs", sandboxBankId)).toEqual({ ok: false, code: "PROVIDER_UNAVAILABLE" });
+    const { state, nonce } = await bankIdLogin(user);
+    nextToken = () => mintToken(claimsFor(nonce));
+    expect(await completeVerification(user, { state, code: "c" }, "production", sandboxBankId)).toEqual({ ok: false, code: "ENVIRONMENT_MISMATCH" });
+    expect(await flags(user)).toBe(0);
+  });
+
+  it("PROVIDER_IDENTITY picks the provider: sandbox issuer by default, nothing in production, Bank iD when set", async () => {
+    try {
+      expect(identityProvider()).toBe(fakeBankId);
+      appEnv.APP_ENV = "production";
+      expect(identityProvider()).toBeNull();
+      appEnv.PROVIDER_IDENTITY = "bankid";
+      const p = identityProvider();
+      expect(p).toBeInstanceOf(BankIdIdentityProvider);
+      expect(p?.environment).toBe("production");
+
+      // The start route sends a production login to Bank iD's authorization endpoint.
+      const user = f.Z.user.id;
+      await db.identityVerification.deleteMany({ where: { userId: user } });
+      await signIn(user);
+      const res = await startRoute(new Request("https://app.test/api/identity/start", { method: "POST", body: new URLSearchParams({ locale: "cs" }) }));
+      expect(res.status).toBe(303);
+      const to = new URL(res.headers.get("location")!);
+      expect(`${to.origin}${to.pathname}`).toBe("https://oidc.bankid.test/auth");
+      expect(to.searchParams.get("redirect_uri")).toBe("https://app.test/api/identity/callback");
+      expect(await db.identityVerification.count({ where: { userId: user, provider: "bankid", environment: "production" } })).toBe(1);
+    } finally {
+      appEnv.APP_ENV = "sandbox";
+      appEnv.PROVIDER_IDENTITY = "sandbox";
+    }
+  });
+
+  it("Bank iD down → OUTAGE, the login stays IN_PROGRESS", async () => {
+    const user = f.C.user.id;
+    await db.identityVerification.deleteMany({ where: { userId: user } });
+    const { state } = await bankIdLogin(user);
+    const down = new BankIdIdentityProvider({ ...BANKID, environment: "production", fetch: async () => new Response("", { status: 503 }) });
+    expect(await completeVerification(user, { state, code: "c" }, "production", down)).toEqual({ ok: false, code: "OUTAGE" });
+    expect((await identityStatus(user)).status).toBe("IN_PROGRESS");
   });
 });

@@ -462,7 +462,8 @@
       "outbox": "Odchozí e-maily",
       "attorneys": "Advokáti",
       "completion": "Dokončení prodeje",
-      "security": "Zabezpečení"
+      "security": "Zabezpečení",
+      "readiness": "Připravenost"
     },
     "dashboard": {
       "title": "Fronty",
@@ -807,6 +808,39 @@
       "verify": "Ověřit a dokončit",
       "refused": "Nelze dokončit: {code}",
       "done": "Prodej je dokončen, vlastník se změnil."
+    },
+    "readiness": {
+      "title": "Připravenost produkce",
+      "intro": "Co v produkci ještě chybí nebo je ZKUŠEBNÍ, po modulech. Akce v produkci (konečné potvrzení dohody, objednávky, předplatné) se odmítnou se stejným seznamem.",
+      "refused": "Odmítnuto: {code}",
+      "ready": "Připraveno",
+      "blocked": "Chybí {n}",
+      "module": {
+        "manage": "SPRAVOVAT",
+        "collect": "VYMÁHAT",
+        "sell": "PRODAT"
+      },
+      "kind": {
+        "module": "Modul zapnutý",
+        "config": "Nastavení",
+        "feeSchedule": "Sazebník poplatků",
+        "plan": "Tarif",
+        "template": "Vzor schválený advokátem",
+        "provider": "Poskytovatel"
+      },
+      "state": {
+        "MISSING": "chybí",
+        "TEST": "ZKUŠEBNÍ",
+        "OFF": "vypnuto"
+      },
+      "prodat": {
+        "title": "PRODAT v produkci",
+        "off": "Vypnuto, dokud advokát neposoudí roli Debtorie podle AML (O16).",
+        "on": "Zapnuto.",
+        "reason": "Důvod (zapíše se do auditu)",
+        "turnOn": "Zapnout PRODAT",
+        "turnOff": "Vypnout PRODAT"
+      }
     }
   },
   "debtor": {

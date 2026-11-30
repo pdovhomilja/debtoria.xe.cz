@@ -27,6 +27,7 @@ jobs:
       DATABASE_URL: postgresql://debtoria:debtoria@localhost:5432/debtoria_test
     steps:
       - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils # T09 flattener
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

@@ -30,7 +30,8 @@ RUN pnpm exec esbuild prisma/seed.ts --bundle --platform=node --format=cjs \
     --outfile=/app/seed.cjs
 
 FROM node:26.13.1-slim AS runner
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+# poppler-utils: pdftoppm flattens redacted uploads to page images (lib/providers/flattener.ts).
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates poppler-utils && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
 # Prisma CLI (pinned to the app's version) so `migrate deploy` works offline at boot.

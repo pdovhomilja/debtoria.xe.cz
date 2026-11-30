@@ -299,11 +299,11 @@ deals stay as they were, without fees, and picking one answers `CASE_COMMITTED`.
 After agreement comes the handover, U3 (A18, `lib/services/handover.ts`, migration `handover`). The
 final click starts it (`runHandover`), and the deal goes `AGREED → HANDING_OVER` with one `Handover`
 row. The steps run in order: COLLECT has the package, the contract signature and the fee invoice;
-SELL adds the purchase price and the completion evidence. Each step can safely run again under the
+SELL adds the purchase price, the completion evidence and the debtor notice. Each step can safely run again under the
 same IDs. The package is snapshotted once into `HandoverPackage`, and it is refused when
 `Config.d3.revealPartiesAt = NEVER`. While `Config.d2.contractSignature = SANDBOX_QES`, the contract
-step signs the contract of the agreed version in the sandbox (the SELL assignment contract comes with
-its own ticket; COLLECT, see below). The fee invoice
+step signs the contract of the agreed version in the sandbox (SELL: the assignment contract, see sale
+completion below; COLLECT, see below). The fee invoice
 goes through the `BillingProvider` port with `FeeCharge.id` as the idempotency key. Its refs are
 kept in the step (`FeeCharge` is append-only), and the in-memory sandbox fake is the default until
 B03. SELL creates the `PurchasePriceRecord` and waits until both sides confirm it (when
@@ -316,6 +316,25 @@ granted only in the transaction that marks the last step done. COLLECT gets
 (`ownerOrgId`, `origin = PURCHASED`, buyer `OWNER`, seller `ARCHIVE_READONLY`, earlier `OWNER`
 rights revoked, `activeDealId` cleared). Then the deal is `HANDED_OVER`. Audit rows:
 `handover.start`, `handover.step`, `handover.blocked` (reason = the error) and `handover.done`.
+
+Sale completion (D03, migration `assignment_notice`). On SELL the contract step generates the
+assignment contract from the agreed `DealVersion` (`GeneratedDocument` type `ASSIGNMENT_CONTRACT`,
+template `lib/templates/assignment-contract.ts`: assignor, assignee, case, balance, price, package
+size, version hash) and runs the same sandbox QES ceremony as the mandate (signer roles `assignor`,
+`assignee`, then `platform`; unsigned → `ASSIGNMENT_NOT_SIGNED`). Each side's owner confirms the
+recorded price once on the deal screen ("Potvrdit kupní cenu", `confirmPurchasePrice`, policy
+`deal.approve`, audit `handover.price.confirm`); the second confirmation moves the handover on. Either
+side's owner then uploads the completion evidence (`uploadCompletionEvidence`: PDF/PNG/JPEG up to
+10 MB, an `OWNER_ONLY` version `completion-evidence` tagged with the deal in `inputsSnapshot`, audit
+`handover.completion.upload`). An upload alone changes nothing. Support verifies one evidence on
+`/admin/dokonceni` (`verifyCompletion`, SUPPORT/ADMIN only; the file opens through
+`/admin/dokonceni/[versionId]/evidence`): `PurchasePriceRecord.evidenceDocVersionId` is set once, the
+version gets `reviewedById/reviewedAt`, audit `handover.completion.verify`, and the handover runs on.
+The last step generates the debtor notice of assignment for the new owner (`ASSIGNMENT_NOTICE`,
+`lib/templates/assignment-notice.ts`); in its transaction the case moves to the buyer as above. The
+buyer opens the notice from the deal screen and sends it itself; the app never sends it. The case keeps
+its ID and balance, the sale adds no fee beyond the agreement's `FeeCharge`, and the purchase price
+exists only in `PurchasePriceRecord` (never a `FeeCharge` or debtor `Payment`).
 
 Agency handover (C03, migration `agency_mandate`). On COLLECT the package step re-checks the D4 entry
 rule and records what let the agency in (`ref.entry = STAGE | CLIENT_INSTRUCTION`, so the client's

@@ -21,6 +21,8 @@ const envSchema = z.object({
   PROVIDER_EMAIL: z.enum(["outbox", "smtp"]).default("outbox"),
   SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
+  // Bounce webhook (E02): the provider's signing secret (whsec_…); unset = /api/email/bounce accepts nothing.
+  EMAIL_WEBHOOK_SECRET: z.string().optional(),
   // Scheduler (B11): the secret the cron task sends in x-cron-secret; unset = /api/cron/tick runs nothing.
   CRON_SECRET: z.string().min(16).optional(),
   // Person verification (E01): the sandbox issuer by default; "bankid" needs the Bank iD client below.

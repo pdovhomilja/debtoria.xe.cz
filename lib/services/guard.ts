@@ -75,7 +75,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
           select: { granteeOrgId: true, scopeDocVersionIds: true },
         })
       : [];
-  // B14: versions the client shared in this person's legal orders on the document's case, while the
+  // B14: versions the client shared in this person's legal orders (and the version the attorney issued, B15) on the document's case, while the
   // order's ATTORNEY right is unrevoked and support still holds the attorney VERIFIED. Read on every call.
   const attorneyRights =
     target.kind === "document"
@@ -87,7 +87,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
   const attorneyOrders = attorneyRights.length
     ? await db.legalOrder.findMany({
         where: { id: { in: attorneyRights.map((r) => r.sourceLegalOrderId!) }, attorneyUserId: userId, attorney: { deletedAt: null, attorneyProfile: { status: "VERIFIED" } } },
-        select: { id: true, sharedDocVersionIds: true },
+        select: { id: true, sharedDocVersionIds: true, issuedDocVersionId: true },
       })
     : [];
   const actor: Actor = {
@@ -99,7 +99,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     supportCaseIds,
     grants: grants.map((g) => ({ granteeOrgId: g.granteeOrgId, docVersionIds: g.scopeDocVersionIds })),
     mandateOrgIds: mandates.map((m) => m.orgId),
-    attorneyShares: attorneyOrders.map((o) => ({ orgId: attorneyRights.find((r) => r.sourceLegalOrderId === o.id)!.orgId, docVersionIds: o.sharedDocVersionIds })),
+    attorneyShares: attorneyOrders.map((o) => ({ orgId: attorneyRights.find((r) => r.sourceLegalOrderId === o.id)!.orgId, docVersionIds: [...o.sharedDocVersionIds, ...(o.issuedDocVersionId ? [o.issuedDocVersionId] : [])] })),
   };
   const resource: Resource =
     target.kind === "case"

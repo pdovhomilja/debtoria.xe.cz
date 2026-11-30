@@ -533,3 +533,146 @@ describe("T35 attorney order (B14)", () => {
     expect(cols.map((c) => c.column_name).filter((c) => /fee|charge|commission|provize/i.test(c))).toEqual([]);
   });
 });
+
+// ---------- issued pre-suit letter and lawsuit (B15) ----------
+
+const { issueDocument } = await import("@/lib/services/legal-orders");
+const { sendPresuit, sendReminder } = await import("@/lib/services/dispatch");
+
+// F1 at PRESUIT_DRAFTED with the debtor's e-mail on record, the working pre-suit draft, and an attorney
+// who accepted the client's REVIEW_PRESUIT order of that draft.
+async function presuitCase() {
+  const caseId = await statutoryF1();
+  await db.debtor.update({ where: { id: (await db.case.findUniqueOrThrow({ where: { id: caseId } })).debtorId }, data: { email: "dluznik@t35.test" } });
+  await sentStandIn(caseId, "REMINDED");
+  const draft = await generateCaseDocument(f.A.user.id, caseId, "PRESUIT_DRAFT", "sandbox", ASOF);
+  if (!draft.ok) throw new Error(draft.code);
+  const l = await attorney();
+  const r = await orderLegalReview(f.A.user.id, caseId, { attorneyUserId: l.user.id, scope: "REVIEW_PRESUIT", docVersionIds: [draft.id] }, "sandbox");
+  if (!r.ok) throw new Error(r.code);
+  await respondToOrder(l.user.id, r.orderId, { decision: "ACCEPT", conflictFree: true }, "sandbox");
+  return { caseId, draftId: draft.id, l, orderId: r.orderId };
+}
+const issuedPdf = (label: string) => ({ type: "application/pdf", bytes: syntheticInvoicePdf(label) });
+
+describe("T35 the attorney issues, the owner sends only the issued pre-suit letter (B15)", () => {
+  it("sending the working pre-suit draft → NOT_ISSUED; nothing sent, stage unchanged", async () => {
+    const { caseId, draftId } = await presuitCase();
+    expect(await sendPresuit(f.A.user.id, draftId, "k-draft", "sandbox")).toEqual({ ok: false, code: "NOT_ISSUED" });
+    expect(await db.dispatch.count({ where: { documentVersion: { caseId } } })).toBe(0);
+    expect(await stage(caseId)).toBe("PRESUIT_DRAFTED");
+  });
+
+  it("after the attorney issues it: one Dispatch with the issued bytes, stage PRESUIT_SENT, and the card shows sent + 7 days", async () => {
+    const { caseId, l, orderId } = await presuitCase();
+    const issued = await issueDocument(l.user.id, orderId, issuedPdf("VYZVA-VYDANA"), "sandbox");
+    if (!issued.ok) throw new Error(issued.code);
+    const v = await db.documentVersion.findUniqueOrThrow({ where: { id: issued.id } });
+    expect(v).toMatchObject({ caseId, docType: "presuit-issued", origin: "ISSUED_BY_ATTORNEY", authorUserId: l.user.id, authorRole: "ATTORNEY" });
+    expect(await db.legalOrder.findUniqueOrThrow({ where: { id: orderId } })).toMatchObject({ status: "ISSUED", issuedDocVersionId: issued.id });
+    expect(await db.auditLog.count({ where: { action: "legalOrder.issued", entityId: orderId, actorId: l.user.id } })).toBe(1);
+
+    const sentAt = new Date();
+    const r = await sendPresuit(f.A.user.id, issued.id, "k-issued", "sandbox");
+    expect(r).toMatchObject({ ok: true });
+    const dispatches = await db.dispatch.findMany({ where: { documentVersion: { caseId } } });
+    expect(dispatches).toHaveLength(1);
+    expect(dispatches[0]).toMatchObject({ documentVersionId: issued.id, status: "ACCEPTED", recipient: "dluznik@t35.test", contentSha256: v.sha256 });
+    expect(await stage(caseId)).toBe("PRESUIT_SENT");
+    expect(await sendPresuit(f.A.user.id, issued.id, "k-issued", "sandbox")).toMatchObject({ ok: true, replay: true });
+    expect(await db.dispatch.count({ where: { documentVersion: { caseId } } })).toBe(1);
+
+    // The Dokumenty tab: "Vydáno advokátem" on the version, and the earliest filing day = sent day + 7.
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { default: DocumentsPage } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/dokumenty/page");
+    await signIn(f.A.user.id);
+    const html = nbsp(renderToStaticMarkup(await DocumentsPage({ params: Promise.resolve({ locale: "cs", id: caseId }), searchParams: Promise.resolve({}) } as never)));
+    expect(html).toContain("Vydáno advokátem");
+    const due = new Date(`${(await import("@/lib/domain/presuit")).pragueDay(sentAt)}T12:00:00Z`);
+    due.setUTCDate(due.getUTCDate() + 7);
+    expect(html).toContain(`Nejdříve lze podat: ${due.getUTCDate()}. ${due.getUTCMonth() + 1}. ${due.getUTCFullYear()}`);
+  });
+
+  it("the issued lawsuit exists for download by the client and the attorney; nothing sends it, and no filing action exists in the API", async () => {
+    const { caseId, draftId } = await lawsuitCase();
+    const l = await attorney();
+    const orderId = await order(caseId, l.user.id, [draftId]);
+    expect(await issueDocument(l.user.id, orderId, issuedPdf("ZALOBA"), "sandbox")).toEqual({ ok: false, code: "WRONG_STATUS", status: "REQUESTED" });
+    await respondToOrder(l.user.id, orderId, { decision: "ACCEPT", conflictFree: true }, "sandbox");
+    const issued = await issueDocument(l.user.id, orderId, issuedPdf("ZALOBA"), "sandbox");
+    if (!issued.ok) throw new Error(issued.code);
+    expect(await db.documentVersion.findUniqueOrThrow({ where: { id: issued.id } })).toMatchObject({ docType: "lawsuit-issued", origin: "ISSUED_BY_ATTORNEY" });
+    expect(await download(f.A.user.id, issued.id)).toBe(200);
+    expect(await download(l.user.id, issued.id)).toBe(200);
+    expect(await download(f.B.user.id, issued.id)).toBe(403);
+
+    expect(await sendPresuit(f.A.user.id, issued.id, "k-law-1", "sandbox")).toEqual({ ok: false, code: "NOT_SENDABLE" });
+    expect(await sendReminder(f.A.user.id, issued.id, "k-law-2", "sandbox")).toEqual({ ok: false, code: "NOT_SENDABLE" });
+    expect(await db.dispatch.count({ where: { documentVersion: { caseId } } })).toBe(0);
+    expect(await stage(caseId)).toBe("LAWSUIT_DRAFTED");
+
+    // No route or service export files, submits or sends a lawsuit to a court (issue-only, spec §11).
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const files = (readdirSync("app", { recursive: true }) as string[]).filter((p) => /route\.ts$|actions\.ts$/.test(p)).map((p) => `app/${p}`);
+    files.push(...(readdirSync("lib/services") as string[]).map((p) => `lib/services/${p}`));
+    expect(files.length).toBeGreaterThan(20);
+    const exported = files.flatMap((p) => [...readFileSync(p, "utf8").matchAll(/export (?:async )?function (\w+)/g)].map((m) => `${p}#${m[1]}`));
+    expect(exported.filter((e) => /fil(e|ing)Lawsuit|lawsuit.*(send|submit|file)|(send|submit|file).*lawsuit|court|isds|podat|podani/i.test(e))).toEqual([]);
+    expect(files.filter((p) => /lawsuit|zaloba|filing|podani|soud/i.test(p))).toEqual([]);
+  });
+
+  it("only the order's attorney issues, only a PDF, and a second issue supersedes the first (only the newest sends)", async () => {
+    const { caseId, l, orderId } = await presuitCase();
+    const other = await attorney();
+    for (const u of [other.user.id, f.A.user.id]) expect(await issueDocument(u, orderId, issuedPdf("X"), "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await issueDocument(l.user.id, orderId, { type: "image/png", bytes: Buffer.from("png") }, "sandbox")).toEqual({ ok: false, code: "BAD_FILE" });
+    expect(await db.documentVersion.count({ where: { caseId, origin: "ISSUED_BY_ATTORNEY" } })).toBe(0);
+    const first = await issueDocument(l.user.id, orderId, issuedPdf("V1"), "sandbox");
+    if (!first.ok) throw new Error(first.code);
+    expect(await issueDocument(l.user.id, orderId, issuedPdf("V2"), "sandbox")).toEqual({ ok: false, code: "WRONG_STATUS", status: "ISSUED" });
+
+    const l2 = await attorney();
+    const second = await orderLegalReview(f.A.user.id, caseId, { attorneyUserId: l2.user.id, scope: "REVIEW_PRESUIT", docVersionIds: [first.id] }, "sandbox");
+    if (!second.ok) throw new Error(second.code);
+    await respondToOrder(l2.user.id, second.orderId, { decision: "ACCEPT", conflictFree: true }, "sandbox");
+    const newer = await issueDocument(l2.user.id, second.orderId, issuedPdf("V2"), "sandbox");
+    if (!newer.ok) throw new Error(newer.code);
+    expect(await sendPresuit(f.A.user.id, first.id, "k-old", "sandbox")).toEqual({ ok: false, code: "NOT_SENDABLE" });
+    expect(await sendPresuit(f.A_w.user.id, newer.id, "k-worker", "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await sendPresuit(f.A.user.id, newer.id, "k-new", "sandbox")).toMatchObject({ ok: true });
+  });
+
+  it("screens: the attorney's order page offers the issued upload once accepted and lists the issued version; the client's tabs show it as Vydáno advokátem with the send button only for it", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { default: OrderPage } = await import("@/app/[locale]/attorney/zakazky/[id]/page");
+    const { default: CardTab } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/advokat/page");
+    const { default: DocumentsPage } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/dokumenty/page");
+    const { caseId, draftId, l, orderId } = await presuitCase();
+    const orderHtml = async () => {
+      await signIn(l.user.id);
+      return renderToStaticMarkup(await OrderPage({ params: Promise.resolve({ locale: "cs", id: orderId }), searchParams: Promise.resolve({}) } as never));
+    };
+    const card = async (Page: (props: never) => Promise<React.ReactElement>) => {
+      await signIn(f.A.user.id);
+      return nbsp(renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "cs", id: caseId }), searchParams: Promise.resolve({}) } as never)));
+    };
+
+    expect(await orderHtml()).toContain('name="file"');
+    expect(await card(DocumentsPage)).not.toContain("Odeslat předžalobní výzvu"); // the working draft has no send button
+    const issued = await issueDocument(l.user.id, orderId, issuedPdf("VYZVA"), "sandbox");
+    if (!issued.ok) throw new Error(issued.code);
+
+    const after = await orderHtml();
+    expect(after).toContain(`/api/doc/${issued.id}`);
+    expect(after).not.toContain('name="file"');
+    const tab = await card(CardTab);
+    expect(tab).toContain("Vydáno advokátem");
+    expect(tab).toContain(`/api/doc/${issued.id}`);
+    expect(tab).toContain(l.profile.firmName);
+    const docs = await card(DocumentsPage);
+    expect(docs).toContain("Odeslat předžalobní výzvu");
+    expect(docs).toMatch(new RegExp(`name="versionId"[^>]*value="${issued.id}"|value="${issued.id}"[^>]*name="versionId"`));
+    expect(docs).not.toMatch(new RegExp(`name="versionId"[^>]*value="${draftId}"`));
+  });
+});
+

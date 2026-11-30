@@ -1,4 +1,4 @@
-import type { AppEnvironment } from "@prisma/client";
+import type { AppEnvironment, ManageStage } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx } from "@/lib/audit";
 import { sha256hex } from "@/lib/ids";
@@ -6,40 +6,75 @@ import { storage } from "@/lib/providers/storage";
 import { emailProvider } from "@/lib/providers";
 import type { EmailProvider } from "@/lib/providers/types";
 import { guard, type GuardFailure } from "@/lib/services/guard";
-import { earliestFilingDate } from "@/lib/domain/presuit";
+import { ISSUED_DOC_TYPES, earliestFilingDate } from "@/lib/domain/presuit";
 import { assertManageTransition, manageTransitions } from "@/lib/domain/manage-stage";
 
 type SendResult =
   | { ok: true; dispatchId: string; replay?: true }
   | GuardFailure
-  | { ok: false; code: "NOT_SENDABLE" } // not the current reminder version of the case
+  | { ok: false; code: "NOT_SENDABLE" } // not the current sendable version of its kind on the case
+  | { ok: false; code: "NOT_ISSUED" } // a pre-suit version the attorney did not issue (working draft, B15)
   | { ok: false; code: "NO_RECIPIENT" } // the debtor has no e-mail address on record
   | { ok: false; code: "DISPUTED" } // a dispute stops debtor messages until resumed (spec §6)
   | { ok: false; code: "WRONG_STAGE" }
   | { ok: false; code: "SENDING" } // a repeat of a click whose send is still running
   | { ok: false; code: "SEND_FAILED" };
 
+// What each owner's click sends: the version's docType, the stage the case moves to once the provider
+// accepts it, and the e-mail wording. `audit` prefixes the queued/sent/failed audit actions.
+type Sendable = { docType: string; to: ManageStage; audit: string; subject: string; text: (ref: string) => string; file: string };
+const REMINDER: Sendable = {
+  docType: "reminder",
+  to: "REMINDED",
+  audit: "reminder",
+  subject: "Upomínka",
+  text: (ref) => `Dobrý den,\n\nv příloze zasíláme upomínku k pohledávce ${ref}. Pravost dokumentu ověříte QR kódem v dokumentu.\n`,
+  file: "upominka",
+};
+// § 142a OSŘ: only the version the attorney issued in a legal order (spec O12, B15).
+const PRESUIT: Sendable = {
+  docType: ISSUED_DOC_TYPES.REVIEW_PRESUIT,
+  to: "PRESUIT_SENT",
+  audit: "presuit",
+  subject: "Předžalobní výzva",
+  text: (ref) => `Dobrý den,\n\nv příloze zasíláme předžalobní výzvu podle § 142a občanského soudního řádu k pohledávce ${ref}.\n`,
+  file: "predzalobni-vyzva",
+};
+
 // "Odeslat upomínku" (B09): only the owner's click sends. The click's idempotency key is the Dispatch
 // key: the first call writes a QUEUED row (with its audit row) under the Case lock, a repeat (double
 // click) sends nothing and reports that row's outcome: SENDING while QUEUED, SEND_FAILED if it failed. The e-mail carries the stored bytes of the version, so contentSha256 is the hash of
 // what went out and equals DocumentVersion.sha256. The provider runs outside the transaction; its
 // message ID makes the row ACCEPTED and moves the case ACTIVE → REMINDED.
-export async function sendReminder(
+export function sendReminder(userId: string | null, versionId: string, idempotencyKey: string, environment: AppEnvironment, email: EmailProvider = emailProvider()): Promise<SendResult> {
+  return sendVersion(REMINDER, userId, versionId, idempotencyKey, environment, email);
+}
+
+// "Odeslat předžalobní výzvu" (B15): the same click and evidence as the reminder, for the current
+// attorney-issued pre-suit version only; the working draft → NOT_ISSUED. Moves PRESUIT_DRAFTED → PRESUIT_SENT;
+// the card then shows the earliest filing day (caseDispatches). The lawsuit has no send: issue-only.
+export function sendPresuit(userId: string | null, versionId: string, idempotencyKey: string, environment: AppEnvironment, email: EmailProvider = emailProvider()): Promise<SendResult> {
+  return sendVersion(PRESUIT, userId, versionId, idempotencyKey, environment, email);
+}
+
+async function sendVersion(
+  kind: Sendable,
   userId: string | null,
   versionId: string,
   idempotencyKey: string,
   environment: AppEnvironment,
-  email: EmailProvider = emailProvider(),
+  email: EmailProvider,
 ): Promise<SendResult> {
   const v = await db.documentVersion.findFirst({
     where: { id: versionId, case: { deletedAt: null } },
-    select: { caseId: true, docType: true, objectKey: true, supersededAt: true },
+    select: { caseId: true, docType: true, origin: true, objectKey: true, supersededAt: true },
   });
   if (!v) return { ok: false, code: "NOT_FOUND" };
   const allowed = await guard(userId, "dispatch.send", { kind: "case", caseId: v.caseId });
   if (!allowed.ok) return allowed;
   const { actor, acting } = allowed;
-  if (v.docType !== "reminder" || v.supersededAt) return { ok: false, code: "NOT_SENDABLE" };
+  if (kind === PRESUIT && v.docType.startsWith("presuit") && v.origin !== "ISSUED_BY_ATTORNEY") return { ok: false, code: "NOT_ISSUED" };
+  if (v.docType !== kind.docType || v.supersededAt) return { ok: false, code: "NOT_SENDABLE" };
   const file = await storage.get(v.objectKey);
 
   const queued = await db.$transaction(async (tx) => {
@@ -53,8 +88,8 @@ export async function sendReminder(
     }
     const c = await tx.case.findUniqueOrThrow({ where: { id: v.caseId }, select: { reference: true, manageStage: true, disputeState: true, debtor: { select: { email: true } } } });
     if (c.disputeState === "DISPUTED") return { ok: false as const, code: "DISPUTED" as const };
-    // Sendable where the case is REMINDED already or the stage machine allows the move to REMINDED.
-    if (c.manageStage !== "REMINDED" && !manageTransitions[c.manageStage].includes("REMINDED")) return { ok: false as const, code: "WRONG_STAGE" as const };
+    // Sendable where the case is at the target stage already or the stage machine allows the move there.
+    if (c.manageStage !== kind.to && !manageTransitions[c.manageStage].includes(kind.to)) return { ok: false as const, code: "WRONG_STAGE" as const };
     if (!c.debtor.email) return { ok: false as const, code: "NO_RECIPIENT" as const };
     const row = await tx.dispatch.create({
       data: { documentVersionId: versionId, channel: "EMAIL", recipient: c.debtor.email, contentSha256: sha256hex(file.content), status: "QUEUED", idempotencyKey },
@@ -62,7 +97,7 @@ export async function sendReminder(
     });
     await auditTx(tx, {
       actorId: actor.userId,
-      action: "reminder.queued",
+      action: `${kind.audit}.queued`,
       entityType: "Dispatch",
       entityId: row.id,
       environment,
@@ -78,9 +113,9 @@ export async function sendReminder(
   try {
     ({ providerRef } = await email.send({
       to: queued.recipient,
-      subject: `Upomínka ${queued.reference}`,
-      text: `Dobrý den,\n\nv příloze zasíláme upomínku k pohledávce ${queued.reference}. Pravost dokumentu ověříte QR kódem v dokumentu.\n`,
-      attachments: [{ filename: `upominka-${queued.reference}.${ext}`, content: file.content, contentType: file.contentType }],
+      subject: `${kind.subject} ${queued.reference}`,
+      text: kind.text(queued.reference),
+      attachments: [{ filename: `${kind.file}-${queued.reference}.${ext}`, content: file.content, contentType: file.contentType }],
       idempotencyKey,
     }));
   } catch (e) {
@@ -91,18 +126,18 @@ export async function sendReminder(
   await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM "Case" WHERE id = ${v.caseId} FOR UPDATE`;
     const c = await tx.case.findUniqueOrThrow({ where: { id: v.caseId }, select: { manageStage: true } });
-    const reminded = providerRef !== null && c.manageStage !== "REMINDED";
-    if (reminded) assertManageTransition(c.manageStage, "REMINDED");
+    const moved = providerRef !== null && c.manageStage !== kind.to;
+    if (moved) assertManageTransition(c.manageStage, kind.to);
     await tx.dispatch.update({ where: { id: queued.dispatchId }, data: providerRef ? { status: "ACCEPTED", providerRef } : { status: "FAILED" } });
-    if (reminded) await tx.case.update({ where: { id: v.caseId }, data: { manageStage: "REMINDED" } });
+    if (moved) await tx.case.update({ where: { id: v.caseId }, data: { manageStage: kind.to } });
     await auditTx(tx, {
       actorId: actor.userId,
-      action: providerRef ? "reminder.sent" : "reminder.failed",
+      action: `${kind.audit}.${providerRef ? "sent" : "failed"}`,
       entityType: "Dispatch",
       entityId: queued.dispatchId,
       environment,
       ...acting,
-      metadata: { caseId: v.caseId, documentVersionId: versionId, provider: email.name, ...(reminded && { manageStage: "REMINDED" }) },
+      metadata: { caseId: v.caseId, documentVersionId: versionId, provider: email.name, ...(moved && { manageStage: kind.to }) },
     });
   });
   return providerRef ? { ok: true, dispatchId: queued.dispatchId } : { ok: false, code: "SEND_FAILED" };

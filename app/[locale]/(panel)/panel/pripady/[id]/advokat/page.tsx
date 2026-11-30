@@ -83,6 +83,14 @@ export default async function CaseAttorneyPage({ params, searchParams }: PagePro
                     <td className="font-mono text-xs">{o.sharedDocVersionIds.map(docName).join(", ")}</td>
                     <td>
                       <Badge>{tr(`status.${o.status}`)}</Badge>
+                      {o.issuedDocVersionId ? (
+                        <a href={`/api/doc/${o.issuedDocVersionId}`} className="mt-2 block text-sm underline hover:text-accent">
+                          {tr("issued", {
+                            firm: o.attorney.attorneyProfile?.firmName ?? "",
+                            date: fmtDate(versions.find((v) => v.id === o.issuedDocVersionId)?.createdAt ?? new Date(), locale),
+                          })}
+                        </a>
+                      ) : null}
                       {o.infoRequest ? <span className="mt-2 block text-sm">{tr("question", { text: o.infoRequest })}</span> : null}
                       {o.infoReply ? <span className="mt-1 block text-sm text-ink/70">{tr("reply", { text: o.infoReply })}</span> : null}
                       {o.status === "NEEDS_INFO" && canOrder ? (

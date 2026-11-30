@@ -7,7 +7,7 @@ import { env } from "@/lib/env";
 import { guard } from "@/lib/services/guard";
 import { uploadDocumentVersion } from "@/lib/services/documents";
 import { uploadRedactedVersion } from "@/lib/services/redaction";
-import { sendReminder } from "@/lib/services/dispatch";
+import { sendPresuit, sendReminder } from "@/lib/services/dispatch";
 import { activateReminders, resumeAfterDispute } from "@/lib/services/reminders";
 
 // Upload on the case card's Dokumenty tab: a new OWNER_ONLY DocumentVersion (A08).
@@ -67,6 +67,20 @@ export async function sendReminderAction(formData: FormData): Promise<void> {
   if (!allowed.ok) back(allowed.code);
 
   const result = await sendReminder(user.id, String(formData.get("versionId") ?? ""), String(formData.get("idempotencyKey") ?? "") || randomUUID(), env.APP_ENV);
+  back(result.ok ? "SENT" : result.code);
+}
+
+// "Odeslat předžalobní výzvu" (B15): the owner's click sends the current attorney-issued pre-suit letter.
+export async function sendPresuitAction(formData: FormData): Promise<void> {
+  const { user } = await requireCreditorOrg();
+  const locale = String(formData.get("locale") ?? "cs");
+  const caseId = String(formData.get("caseId") ?? "");
+  const back = (code: string) => redirect(`/${locale}/panel/pripady/${caseId}/dokumenty?presuit=${code}`);
+
+  const allowed = await guard(user.id, "dispatch.send", { kind: "case", caseId });
+  if (!allowed.ok) back(allowed.code);
+
+  const result = await sendPresuit(user.id, String(formData.get("versionId") ?? ""), String(formData.get("idempotencyKey") ?? "") || randomUUID(), env.APP_ENV);
   back(result.ok ? "SENT" : result.code);
 }
 

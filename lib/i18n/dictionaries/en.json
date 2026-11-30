@@ -164,7 +164,9 @@
         "delivery": "Delivery proof",
         "comms": "Correspondence",
         "iou": "IOU / acknowledgement of debt",
-        "other": "Other"
+        "other": "Other",
+        "presuit-issued": "Pre-suit letter (issued by attorney)",
+        "lawsuit-issued": "Lawsuit (issued by attorney)"
       },
       "uploadFile": "File (max 10 MB)",
       "uploadButton": "Upload",
@@ -1169,6 +1171,22 @@
             "NOT_DISPUTED": "The case is not disputed.",
             "FORBIDDEN": "Only the firm's owner can do this."
           }
+        },
+        "presuit": {
+          "note": "The pre-suit letter issued by the attorney goes by e-mail to the debtor's address on the case, exactly as uploaded. The send is recorded as evidence and the earliest day to file a lawsuit is shown (sent + 7 days). The app never files the lawsuit.",
+          "submit": "Send pre-suit letter",
+          "result": {
+            "SENT": "Pre-suit letter sent.",
+            "NOT_ISSUED": "Only the attorney-issued version can be sent, not the working draft.",
+            "NOT_SENDABLE": "Only the current issued pre-suit letter can be sent.",
+            "NO_RECIPIENT": "The debtor has no e-mail on record.",
+            "DISPUTED": "The debtor disputes the claim: sending is paused until you resolve the dispute.",
+            "WRONG_STAGE": "The pre-suit letter is not sent at this stage of the case.",
+            "SENDING": "The letter is being sent. Refresh the page in a moment.",
+            "SEND_FAILED": "Sending failed, try again.",
+            "NOT_FOUND": "Document not found.",
+            "FORBIDDEN": "Only the firm's owner can send the pre-suit letter."
+          }
         }
       },
       "payments": {
@@ -1311,7 +1329,8 @@
           "IDENTITY_REQUIRED": "Verify your identity first.",
           "REPRESENTATION_REQUIRED": "Support must first verify that you may act for the firm.",
           "FORBIDDEN": "You are not allowed to do this."
-        }
+        },
+        "issued": "Issued by attorney {firm}, {date}"
       }
     },
     "offers": {
@@ -1693,7 +1712,7 @@
     "conflict": "I declare that I have no conflict of interest in this order.",
     "accept": "Accept the order",
     "decline": "Decline",
-    "ask": "Ask for more information",
+    "ask": "Return with comments",
     "profile": {
       "PENDING": "Awaiting verification by support",
       "VERIFIED": "Verified attorney",
@@ -1707,7 +1726,12 @@
       "CONFLICT_NOT_DECLARED": "The order cannot be accepted without the conflict declaration.",
       "WRONG_STATUS": "The order is in another state.",
       "NOT_FOUND": "Order not found.",
-      "INVALID": "Invalid input."
-    }
+      "INVALID": "Invalid input.",
+      "ISSUED": "The issued version is uploaded and visible to the client.",
+      "BAD_FILE": "Upload a PDF of at most 10 MB."
+    },
+    "issueTitle": "Issue the document",
+    "issueNote": "Upload the issued version as a PDF (your name and date, no working-draft label). The client sees it as “Issued by attorney”. Comments without issuing go back through “Return with comments”.",
+    "issue": "Upload issued version"
   }
 }

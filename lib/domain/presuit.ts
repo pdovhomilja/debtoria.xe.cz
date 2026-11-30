@@ -10,3 +10,7 @@ export function earliestFilingDate(sentAt: Date): string {
   day.setUTCDate(day.getUTCDate() + 7);
   return day.toISOString().slice(0, 10);
 }
+
+// docType of the version an attorney issues in a legal order (B15), by the order's scope. Only the
+// issued pre-suit letter can be sent; the issued lawsuit is the client's download, never filed by the app.
+export const ISSUED_DOC_TYPES = { REVIEW_PRESUIT: "presuit-issued", REVIEW_LAWSUIT: "lawsuit-issued" } as const;

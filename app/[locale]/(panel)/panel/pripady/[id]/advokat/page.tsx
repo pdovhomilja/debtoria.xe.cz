@@ -9,7 +9,7 @@ import { CardShell, openCard } from "../card-shell";
 import { BUTTON, FIELD } from "../../../spravovat/novy/form";
 import { answerInfoRequestAction, orderLegalReviewAction } from "./actions";
 
-const RESULTS = ["ORDERED", "ANSWERED", "INVALID", "ATTORNEY_NOT_VERIFIED", "NO_DOCUMENTS", "DOCUMENT_NOT_IN_CASE", "ORDER_OPEN", "WRONG_STATUS", "IDENTITY_REQUIRED", "REPRESENTATION_REQUIRED"];
+const RESULTS = ["ORDERED", "ANSWERED", "INVALID", "ATTORNEY_NOT_VERIFIED", "NO_DOCUMENTS", "DOCUMENT_NOT_IN_CASE", "ORDER_OPEN", "WRONG_STATUS", "IDENTITY_REQUIRED", "REPRESENTATION_REQUIRED", "MFA_REQUIRED"];
 
 // Advokát (B14): the case's legal orders, and for the acting person the order form: a verified
 // attorney, the review asked for and exactly the documents the attorney may read. The attorney's price

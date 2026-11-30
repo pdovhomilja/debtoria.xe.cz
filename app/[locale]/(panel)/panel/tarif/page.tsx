@@ -13,7 +13,7 @@ import { checkoutAction, portalAction, startTrialAction } from "./actions";
 
 const BUTTON =
   "inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
-const RESULTS = ["TRIAL_STARTED", "PAID", "TRIAL_USED", "NO_SELF_CHECKOUT", "PLAN_NOT_APPROVED", "BILLING_UNAVAILABLE", "NOT_FOUND", "IDENTITY_REQUIRED", "REPRESENTATION_REQUIRED", "CHECKOUT_PENDING", "PORTAL_UNAVAILABLE"];
+const RESULTS = ["TRIAL_STARTED", "PAID", "TRIAL_USED", "NO_SELF_CHECKOUT", "PLAN_NOT_APPROVED", "BILLING_UNAVAILABLE", "NOT_FOUND", "IDENTITY_REQUIRED", "REPRESENTATION_REQUIRED", "MFA_REQUIRED", "CHECKOUT_PENDING", "PORTAL_UNAVAILABLE"];
 
 // Plan picker (B02): the Plan rows of this environment, the firm's plan, status and slots used this
 // month. Monthly or annual; a trial once per firm; payment through the billing provider's checkout.

@@ -14,7 +14,8 @@
       "panel": "Panel",
       "identity": "Verification",
       "tariff": "Plan",
-      "packages": "Packages"
+      "packages": "Packages",
+      "security": "Security"
     },
     "actions": {
       "save": "Save",
@@ -460,7 +461,8 @@
       "repoRates": "Repo rates",
       "outbox": "Outbox",
       "attorneys": "Attorneys",
-      "completion": "Sale completion"
+      "completion": "Sale completion",
+      "security": "Security"
     },
     "dashboard": {
       "title": "Queues",
@@ -1358,7 +1360,8 @@
           "WRONG_STATUS": "The order is in another state.",
           "IDENTITY_REQUIRED": "Verify your identity first.",
           "REPRESENTATION_REQUIRED": "Support must first verify that you may act for the firm.",
-          "FORBIDDEN": "You are not allowed to do this."
+          "FORBIDDEN": "You are not allowed to do this.",
+          "MFA_REQUIRED": "Turn on two-step verification under Security first."
         },
         "issued": "Issued by attorney {firm}, {date}"
       },
@@ -1383,7 +1386,9 @@
         "refused": {
           "EVIDENCE_LEVEL": "This evidence label cannot be chosen for the case.",
           "other": "This action cannot be done ({code})."
-        }
+        },
+        "mfaRequired": "Turn on two-step verification under Security first.",
+        "mfaLink": "Security"
       }
     },
     "offers": {
@@ -1717,7 +1722,8 @@
         "REPRESENTATION_REQUIRED": "Only a person with a verified representation of the firm can order a plan.",
         "FORBIDDEN": "You are not allowed to do this.",
         "CHECKOUT_PENDING": "We are confirming the payment. The plan becomes active as soon as the payment gateway confirms it.",
-        "PORTAL_UNAVAILABLE": "Payment management is unavailable right now, please try again later."
+        "PORTAL_UNAVAILABLE": "Payment management is unavailable right now, please try again later.",
+        "MFA_REQUIRED": "Turn on two-step verification under Security first."
       }
     },
     "packages": {
@@ -1749,7 +1755,8 @@
         "FORBIDDEN": "You are not allowed to do this.",
         "PACKAGE_REQUIRED": "An automatic SMS needs a package.",
         "PACKAGE_EXHAUSTED": "The package is used up; automatic SMS are not sent.",
-        "PACKAGE_EXPIRED": "The package has expired; automatic SMS are not sent."
+        "PACKAGE_EXPIRED": "The package has expired; automatic SMS are not sent.",
+        "MFA_REQUIRED": "Turn on two-step verification under Security first."
       }
     },
     "proposals": {
@@ -1867,5 +1874,28 @@
     "issueTitle": "Issue the document",
     "issueNote": "Upload the issued version as a PDF (your name and date, no working-draft label). The client sees it as “Issued by attorney”. Comments without issuing go back through “Return with comments”.",
     "issue": "Upload issued version"
+  },
+  "mfa": {
+    "title": "Security",
+    "intro": "Two-step verification (TOTP) protects what you do for your firm: without it you cannot publish an offer, order, approve a deal or grant access. Support needs it for every support action.",
+    "on": "Two-step verification is on",
+    "off": "Two-step verification is off",
+    "recoveryLeft": "Recovery codes left: {count}",
+    "start": "Turn on two-step verification",
+    "scan": "Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…) and type the six-digit code.",
+    "manual": "Or enter the key by hand:",
+    "code": "Code",
+    "confirm": "Confirm and turn on",
+    "enabled": "Two-step verification is on.",
+    "recoveryIntro": "Keep these recovery codes somewhere safe. Each works once, instead of a code from the app. You will not see them again.",
+    "loginTitle": "Verification code",
+    "loginIntro": "Enter the six-digit code from your authenticator app, or one of your recovery codes.",
+    "verify": "Sign in",
+    "result": {
+      "INVALID_CODE": "The code does not match.",
+      "RATE_LIMITED": "Too many wrong codes. Try again in 15 minutes.",
+      "NOT_STARTED": "Turn on two-step verification first.",
+      "ALREADY_ENABLED": "Two-step verification is already on."
+    }
   }
 }

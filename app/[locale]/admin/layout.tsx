@@ -26,6 +26,7 @@ const NAV = [
   ["/audit", "audit"],
   ["/config", "config"],
   ["/gdpr", "gdpr"],
+  ["/zabezpeceni", "security"],
 ] as const;
 
 export default async function AdminLayout({

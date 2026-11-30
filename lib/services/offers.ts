@@ -2,6 +2,7 @@ import { Prisma, type AppEnvironment, type DealType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { withAudit } from "@/lib/audit";
 import { moduleEnabled, type PanelModule } from "@/lib/config";
+import { assertOfferTransition } from "@/lib/domain/offer-machine";
 import { buildOfferSummary, projectOffer, type OfferView } from "@/lib/domain/offer-projection";
 import { guard, guardAudited, type GuardFailure } from "@/lib/services/guard";
 
@@ -24,8 +25,10 @@ export async function publishOffer(
   if (!allowed.ok) return allowed;
   if (!(await moduleEnabled(MODULE[type], environment))) return DISABLED;
 
-  const open = await db.offer.findFirst({ where: { caseId, type, status: { not: "CLOSED" } }, select: { id: true, status: true } });
+  const findOpen = () => db.offer.findFirst({ where: { caseId, type, status: { not: "CLOSED" } }, select: { id: true, status: true } });
+  const open = await findOpen();
   if (open?.status === "PUBLISHED") return { ok: true, offerId: open.id };
+  if (open) assertOfferTransition(open.status, "PUBLISHED");
 
   const kase = await db.case.findUniqueOrThrow({
     where: { id: caseId },
@@ -54,28 +57,45 @@ export async function publishOffer(
   );
   const data = { summary, evidenceLevel, status: "PUBLISHED" as const, publishedById: userId!, publishedAt: now };
 
-  return withAudit(async (tx) => {
-    const offer = open
-      ? await tx.offer.update({ where: { id: open.id, status: "DRAFT" }, data, select: { id: true } })
-      : await tx.offer.create({ data: { caseId, type, ...data }, select: { id: true } });
-    return {
-      result: { ok: true as const, offerId: offer.id },
-      audit: { actorId: userId!, action: `offer.publish${type === "SELL" ? "Sell" : "Collect"}`, entityType: "Offer", entityId: offer.id, environment, ...allowed.acting },
-    };
-  });
+  try {
+    return await withAudit(async (tx) => {
+      const offer = open
+        ? await tx.offer.update({ where: { id: open.id, status: "DRAFT" }, data, select: { id: true } })
+        : await tx.offer.create({ data: { caseId, type, ...data }, select: { id: true } });
+      return {
+        result: { ok: true as const, offerId: offer.id },
+        audit: { actorId: userId!, action: `offer.publish${type === "SELL" ? "Sell" : "Collect"}`, entityType: "Offer", entityId: offer.id, environment, ...allowed.acting },
+      };
+    });
+  } catch (e) {
+    // A concurrent publish got there first: P2002 on Offer_one_open_per_case_type (create) or
+    // P2025 when the draft was already published (update). Return the offer it published.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2002" || e.code === "P2025")) {
+      const winner = await findOpen();
+      if (winner?.status === "PUBLISHED") return { ok: true, offerId: winner.id };
+    }
+    throw e;
+  }
 }
 
-// PUBLISHED → CLOSED (or DRAFT → CLOSED), by the case owner. Closing twice is a no-op.
+// PUBLISHED → CLOSED (or DRAFT → CLOSED), by the case owner. Closing twice, or concurrently, is a no-op.
 export async function closeOffer(userId: string | null, offerId: string, environment: AppEnvironment): Promise<Refused | { ok: true }> {
   const offer = await db.offer.findUnique({ where: { id: offerId }, select: { caseId: true, status: true } });
   if (!offer) return userId ? NOT_FOUND : { ok: false, code: "UNAUTHENTICATED" };
   const allowed = await guardAudited(userId, "offer.close", { kind: "case", caseId: offer.caseId }, environment);
   if (!allowed.ok) return allowed;
   if (offer.status === "CLOSED") return { ok: true };
-  return withAudit(async (tx) => {
-    await tx.offer.update({ where: { id: offerId, status: { not: "CLOSED" } }, data: { status: "CLOSED", closedAt: new Date() } });
-    return { result: { ok: true as const }, audit: { actorId: userId!, action: "offer.close", entityType: "Offer", entityId: offerId, environment, ...allowed.acting } };
-  });
+  assertOfferTransition(offer.status, "CLOSED");
+  try {
+    return await withAudit(async (tx) => {
+      await tx.offer.update({ where: { id: offerId, status: { not: "CLOSED" } }, data: { status: "CLOSED", closedAt: new Date() } });
+      return { result: { ok: true as const }, audit: { actorId: userId!, action: "offer.close", entityType: "Offer", entityId: offerId, environment, ...allowed.acting } };
+    });
+  } catch (e) {
+    // A concurrent close got there first (P2025): closing twice is a no-op.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return { ok: true };
+    throw e;
+  }
 }
 
 const PUBLISHED = (type?: DealType) => ({ status: "PUBLISHED" as const, case: { deletedAt: null }, ...(type && { type }) });

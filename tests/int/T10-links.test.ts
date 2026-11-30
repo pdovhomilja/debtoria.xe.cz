@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { createFixtures, type Fixtures } from "./fixtures";
 
@@ -26,6 +26,9 @@ vi.mock("next/headers", () => ({
 const { uploadDocumentVersion } = await import("@/lib/services/documents");
 const { GET: getDoc } = await import("@/app/api/doc/[id]/route");
 const { openSupportAccess } = await import("@/lib/services/support-access");
+const { grantAssessment, acceptAssessment, revokeAssessment } = await import("@/lib/services/access-grants");
+const { suspendIdentity } = await import("@/lib/services/identity");
+const { ASSESSMENT_TERMS } = await import("@/lib/domain/visibility");
 
 async function signIn(userId: string | null) {
   sessionCookie = userId ? (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000) } })).id : undefined;
@@ -148,5 +151,70 @@ describe("T10 links: support break-glass on /api/doc/[id]", () => {
     await db.supportAccess.updateMany({ where: { supportUserId: f.S.user.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     await signIn(f.S.user.id);
     expect((await download(versionId)).status).toBe(403);
+  });
+});
+
+describe("T10 links: a U1 grant's document URL is checked on every request", () => {
+  const DAY = 86_400_000;
+  let channelId: string;
+  let V1: string;
+
+  // A shares V1 with B under a grant in force (A13).
+  async function grantV1ToB() {
+    const g = await grantAssessment(f.A.user.id, f.A.org.id, channelId, { purpose: "posouzení", docVersionIds: [V1], debtorFields: [], validUntil: new Date(Date.now() + 2 * DAY) }, "sandbox");
+    if (!g.ok) throw new Error(g.code);
+    expect(await acceptAssessment(f.B.user.id, f.B.org.id, g.grantId, ASSESSMENT_TERMS.version, "sandbox")).toEqual({ ok: true });
+    return g.grantId;
+  }
+
+  beforeAll(async () => {
+    await db.config.create({ data: { key: "d3", environment: "sandbox", status: "TEST", value: { u1MaxDays: 14, revealPartiesAt: "U2_CONFIRMATION", handoverPackage: "LISTED_DOCS_ONLY" } } });
+    const offer = await db.offer.create({ data: { caseId, type: "SELL", status: "PUBLISHED", summary: {}, evidenceLevel: "CLAIMED", publishedById: f.A.user.id, publishedAt: new Date() } });
+    channelId = (await db.channel.create({ data: { offerId: offer.id, counterpartyOrgId: f.B.org.id } })).id;
+    V1 = (
+      await db.documentVersion.create({
+        data: { caseId, docType: "invoice-redacted", version: 1, authorUserId: f.A.user.id, authorRole: "OWNER", purpose: "test", visibility: "SHARED_REDACTED", origin: "REDACTED_FLATTENED", objectKey: "case/t10/u1.pdf", sha256: "0".repeat(64) },
+      })
+    ).id;
+    bucket.set("case/t10/u1.pdf", { content: PDF, contentType: "application/pdf" });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("B's copied V1 URL opened by C → 403, anonymously → 401; B itself → 200", async () => {
+    await grantV1ToB();
+    await signIn(f.B.user.id);
+    expect((await download(V1)).status).toBe(200);
+    await signIn(f.C.user.id);
+    expect((await download(V1)).status).toBe(403);
+    await signIn(null);
+    expect((await download(V1)).status).toBe(401);
+  });
+
+  it("with the clock past validUntil, B's old URL → 403", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 3 * DAY);
+    await signIn(f.B.user.id);
+    expect((await download(V1)).status).toBe(403);
+  });
+
+  it("after A revokes, B's old URL → 403 on the very next request", async () => {
+    await db.accessGrant.deleteMany();
+    const grantId = await grantV1ToB();
+    await signIn(f.B.user.id);
+    expect((await download(V1)).status).toBe(200);
+    expect(await revokeAssessment(f.A.user.id, f.A.org.id, grantId, "konec jednání", "sandbox")).toEqual({ ok: true });
+    expect((await download(V1)).status).toBe(403);
+    expect(await db.auditLog.count({ where: { action: "assessment.revoked", entityId: grantId, reason: "konec jednání" } })).toBe(1);
+  });
+
+  it("T06 part: after support suspends B's identity, B's next read → 403", async () => {
+    await grantV1ToB();
+    await signIn(f.B.user.id);
+    expect((await download(V1)).status).toBe(200);
+    expect(await suspendIdentity(f.S.user.id, f.B.user.id, "podezření na zneužití", "sandbox")).toEqual({ ok: true });
+    expect((await download(V1)).status).toBe(403);
   });
 });

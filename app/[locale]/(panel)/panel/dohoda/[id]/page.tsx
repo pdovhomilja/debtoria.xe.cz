@@ -9,7 +9,7 @@ import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
 import { proposableDocuments, readConfirmation } from "@/lib/services/deals";
 import { Badge, Card } from "@/components/ui";
-import { approveDealAction, proposeTermsAction } from "./actions";
+import { approveDealAction, endDealAction, proposeTermsAction } from "./actions";
 
 const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
 const FIELD = "rounded-[5px] border border-rule bg-transparent p-2 text-sm outline-none focus:border-accent";
@@ -30,6 +30,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
   const tr = (key: string, vars: Record<string, string | number> = {}) => t(dict, `panel.deal.${key}`, vars, locale);
   const docLabel = (d: { docType: string; version: number }) => `${d.docType} v${d.version}`;
   const open = s.status === "NEGOTIATING" || s.status === "AWAITING_COUNTERPARTY";
+  const lapsed = s.status === "REJECTED" || s.status === "WITHDRAWN" || s.status === "EXPIRED";
   const hidden = (
     <>
       <input type="hidden" name="locale" value={locale} />
@@ -53,6 +54,11 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
       {typeof refused === "string" ? (
         <Card className="border-signal-yellow">
           <p className="text-sm">{tr(refused === "STALE_VERSION" ? "stale" : "refused", { code: refused })}</p>
+        </Card>
+      ) : null}
+      {lapsed ? (
+        <Card className="border-signal-yellow">
+          <p className="text-sm">{tr("closed", { status: tr(`status.${s.status}`) })}</p>
         </Card>
       ) : null}
 
@@ -107,6 +113,22 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
               </form>
             ) : null}
           </div>
+        </Card>
+      ) : null}
+
+      {open ? (
+        <Card>
+          {/* Before agreement either side may reject; withdrawing is the current version's proposer's (A17). */}
+          <form action={endDealAction} className="flex flex-wrap items-center gap-3 text-sm">
+            {hidden}
+            <span className="text-ink/70">{tr("end")}</span>
+            <button type="submit" name="to" value="REJECTED" className={BUTTON}>
+              {tr("reject")}
+            </button>
+            <button type="submit" name="to" value="WITHDRAWN" className={BUTTON}>
+              {tr("withdraw")}
+            </button>
+          </form>
         </Card>
       ) : null}
 

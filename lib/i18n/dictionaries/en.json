@@ -617,7 +617,13 @@
       "viewPayload": "View payload",
       "pageOf": "Page {page} of {totalPages}",
       "prev": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "exportTitle": "Case audit export",
+      "exportCaseId": "Case ID",
+      "exportReason": "Reason (inspection, authority request…)",
+      "exportCsv": "CSV",
+      "exportJson": "JSON",
+      "exportHint": "IDs and hashes of the case's whole chain only. Every export is audited with its reason."
     },
     "config": {
       "title": "Pricing configuration",

@@ -605,7 +605,13 @@
       "viewPayload": "Zobraziť dáta",
       "pageOf": "Strana {page} z {totalPages}",
       "prev": "Predchádzajúca",
-      "next": "Ďalšia"
+      "next": "Ďalšia",
+      "exportTitle": "Export auditu prípadu",
+      "exportCaseId": "ID prípadu",
+      "exportReason": "Dôvod (kontrola, žiadosť orgánu…)",
+      "exportCsv": "CSV",
+      "exportJson": "JSON",
+      "exportHint": "Len ID a hashe celého reťazca prípadu. Každý export sa zapíše do auditu s dôvodom."
     },
     "config": {
       "title": "Nastavenie cenníka",

@@ -336,6 +336,13 @@ buyer opens the notice from the deal screen and sends it itself; the app never s
 its ID and balance, the sale adds no fee beyond the agreement's `FeeCharge`, and the purchase price
 exists only in `PurchasePriceRecord` (never a `FeeCharge` or debtor `Payment`).
 
+Bought claim (D04, T30). The buyer finds the case in its SPRAVOVAT list with the same ID, balance and
+documents (the package versions, the contract and the notice). A bought case uses no slot of the buyer
+(O4): activating a `PURCHASED` case that the seller sold while `DRAFT` moves it to `ACTIVE` without a
+`CaseSlot` and without the monthly limit (`slotId: null`, audit metadata `origin: PURCHASED`); a case
+the seller had activated keeps the seller's slot. The buyer can publish a new COLLECT offer like any
+owner; the only new `FeeCharge` comes with the new agreed deal.
+
 Agency handover (C03, migration `agency_mandate`). On COLLECT the package step re-checks the D4 entry
 rule and records what let the agency in (`ref.entry = STAGE | CLIENT_INSTRUCTION`, so the client's
 instruction is in the `handover.step` audit row). The contract step generates the mandate contract

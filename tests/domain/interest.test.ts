@@ -118,3 +118,15 @@ describe("§ 3 NV 351/2013: 1 200 Kč per item, only between businesses and only
     expect(unticked.ok && unticked.balance.costs).toBe(0);
   });
 });
+
+describe("balance after payments (§ 1932)", () => {
+  it("T26 vector: interest NONE, payment 50 000 → principal 350 000,00", () => {
+    const r = calculateInterest({ ...f1, mode: "NONE", payments: [{ paidOn: "2026-11-20", amount: 5_000_000 }] });
+    expect(r.ok && r.balance).toEqual({ costs: 0, lateInterest: 0, interest: 0, principal: 35_000_000, total: 35_000_000, overpaid: 0 });
+  });
+
+  it("the sum above everything owed is overpaid", () => {
+    const r = calculateInterest({ ...f1, mode: "NONE", payments: [{ paidOn: "2026-11-20", amount: 40_000_001 }] });
+    expect(r.ok && [r.balance.total, r.balance.overpaid]).toEqual([0, 1]);
+  });
+});

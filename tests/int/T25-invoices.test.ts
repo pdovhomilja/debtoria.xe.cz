@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
 import { db } from "@/lib/db";
 import { fmtMoney } from "@/lib/i18n/format";
 import { F1, syntheticInvoicePdf } from "@/prisma/f1";
@@ -10,10 +11,21 @@ vi.mock("@/lib/providers/storage", () => ({
   storage: { put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }) },
 }));
 vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox", APP_URL: "https://debtoria.test" } }));
+vi.mock("server-only", () => ({}));
+let sessionCookie: string | undefined;
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
+}));
 
 const { createClaimCase, addClaimItem, confirmClaimItem, updateClaimItem, activateCase } = await import("@/lib/services/claims");
 const { loadCaseCard } = await import("@/lib/services/case-read");
 const { publishOffer } = await import("@/lib/services/offers");
+const { default: ItemsStepPage } = await import("@/app/[locale]/(panel)/panel/spravovat/novy/[id]/page");
+
+async function renderItemsStep(userId: string, id: string, searchParams: Record<string, string>): Promise<string> {
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  return renderToStaticMarkup(await ItemsStepPage({ params: Promise.resolve({ locale: "cs", id }), searchParams: Promise.resolve(searchParams) }));
+}
 
 const pdf = (sourceId: string) => ({ name: `${sourceId}.pdf`, type: "application/pdf", bytes: syntheticInvoicePdf(sourceId) });
 
@@ -80,6 +92,12 @@ describe("T25 four invoices into one case, re-import, one slot", () => {
     const existing = await db.claimItem.findFirstOrThrow({ where: { sourceId: inv.sourceId } });
     expect(again).toEqual({ ok: false, code: "DUPLICATE", existing: { itemId: existing.id, caseId, reference } });
     expect(await counts()).toEqual(before);
+
+    // The wizard says where the invoice already is and offers the update form, filled with its values.
+    const html = await renderItemsStep(f.A.user.id, caseId, { dup: existing.id });
+    expect(html).toContain(`je už evidována v případu ${reference}`);
+    expect(html).toMatch(new RegExp(`name="itemId"[^>]*value="${existing.id}"|value="${existing.id}"[^>]*name="itemId"`));
+    expect(html).toContain("Opravit a potvrdit");
 
     // The offered update changes the item in place.
     expect(await updateClaimItem(f.A.user.id, existing.id, { ...inv, principal: "100000.00", description: "opraveno" }, "sandbox")).toEqual({ ok: true });

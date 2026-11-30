@@ -272,3 +272,27 @@ export async function activateCase(
     return { ok: true as const, slotId: slot.id };
   });
 }
+
+// The values of one item for the update form offered on a duplicate; the same guard as editing it.
+export async function readClaimItem(
+  userId: string | null,
+  itemId: string,
+): Promise<{ ok: true; value: ClaimItemInput & { id: string; caseId: string; reference: string } } | GuardFailure> {
+  const { allowed } = await guardItem(userId, itemId);
+  if (!allowed.ok) return allowed;
+  const i = await db.claimItem.findUniqueOrThrow({ where: { id: itemId }, include: { case: { select: { reference: true } } } });
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  return {
+    ok: true,
+    value: {
+      id: i.id,
+      caseId: i.caseId,
+      reference: i.case.reference,
+      sourceId: i.sourceId,
+      principal: i.principal.toFixed(2),
+      issueDate: i.issueDate ? day(i.issueDate) : undefined,
+      dueDate: day(i.dueDate),
+      description: i.description ?? undefined,
+    },
+  };
+}

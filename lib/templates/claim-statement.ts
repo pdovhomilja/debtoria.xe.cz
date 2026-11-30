@@ -23,6 +23,8 @@ export type DocumentInputs = {
   balance: Balance; // haléře
   // The case's current document versions (not superseded, other types) at generation time (B08).
   caseFile: { id: string; docType: string; version: number; origin: "GENERATED" | "UPLOADED" | "REDACTED_FLATTENED" | "ISSUED_BY_ATTORNEY"; createdAt: string }[];
+  // What went out to the debtor: accepted dispatches of the case's documents, oldest first (B09).
+  dispatches: { documentVersionId: string; docType: string; channel: "EMAIL" | "SMS"; recipient: string; contentSha256: string; at: string }[];
 };
 
 const MODE: Record<InterestMode, string> = {

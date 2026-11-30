@@ -29,6 +29,9 @@ export function evidenceList(inputs: DocumentInputs): { title: string; body: str
   const docs = inputs.caseFile
     .map((f, n) => `<tr><td>${n + 1}</td><td>${escapeHtml(LABEL[f.docType] ?? f.docType)}</td><td>${f.version}</td><td>${ORIGIN[f.origin]}</td><td>${date(f.createdAt.slice(0, 10))}</td><td>${escapeHtml(f.id)}</td></tr>`)
     .join("\n");
+  const sent = inputs.dispatches
+    .map((d) => `<tr><td>${date(d.at.slice(0, 10))}</td><td>${escapeHtml(LABEL[d.docType] ?? d.docType)}</td><td>${escapeHtml(d.documentVersionId)}</td><td>${d.channel === "EMAIL" ? "e-mail" : "SMS"}</td><td>${escapeHtml(d.recipient)}</td><td>${d.contentSha256}</td></tr>`)
+    .join("\n");
 
   const body = `<h1>Soupis důkazů</h1>
 <p>Případ: <strong>${escapeHtml(inputs.reference)}</strong>, stav ke dni ${date(inputs.asOf)}</p>
@@ -42,6 +45,6 @@ ${balanceTable(inputs)}
 <h2>Doklady ve spisu</h2>
 ${docs ? `<table>\n<tr><th>#</th><th>Doklad</th><th>Verze</th><th>Původ</th><th>Datum</th><th>ID verze</th></tr>\n${docs}\n</table>` : "<p>Žádné doklady.</p>"}
 <h2>Odeslání</h2>
-<p>Záznamy o odeslání: žádné</p>`;
+${sent ? `<table>\n<tr><th>Datum</th><th>Doklad</th><th>ID verze</th><th>Kanál</th><th>Příjemce</th><th>SHA-256 odeslaného obsahu</th></tr>\n${sent}\n</table>` : "<p>Záznamy o odeslání: žádné</p>"}`;
   return { title: `Soupis důkazů ${inputs.reference}`, body };
 }

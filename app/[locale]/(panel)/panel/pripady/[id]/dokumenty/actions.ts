@@ -1,11 +1,13 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
 import { guard } from "@/lib/services/guard";
 import { uploadDocumentVersion } from "@/lib/services/documents";
 import { uploadRedactedVersion } from "@/lib/services/redaction";
+import { sendReminder } from "@/lib/services/dispatch";
 
 // Upload on the case card's Dokumenty tab: a new OWNER_ONLY DocumentVersion (A08).
 export async function uploadDocumentAction(formData: FormData): Promise<void> {
@@ -50,4 +52,19 @@ export async function uploadRedactedAction(formData: FormData): Promise<void> {
     env.APP_ENV,
   );
   back(result.ok ? "REDACTED" : result.code);
+}
+
+// "Odeslat upomínku" (B09): the owner's click sends the current reminder to the debtor's e-mail.
+// The idempotency key comes from the rendered form, so a double click sends once.
+export async function sendReminderAction(formData: FormData): Promise<void> {
+  const { user } = await requireCreditorOrg();
+  const locale = String(formData.get("locale") ?? "cs");
+  const caseId = String(formData.get("caseId") ?? "");
+  const back = (code: string) => redirect(`/${locale}/panel/pripady/${caseId}/dokumenty?send=${code}`);
+
+  const allowed = await guard(user.id, "dispatch.send", { kind: "case", caseId });
+  if (!allowed.ok) back(allowed.code);
+
+  const result = await sendReminder(user.id, String(formData.get("versionId") ?? ""), String(formData.get("idempotencyKey") ?? "") || randomUUID(), env.APP_ENV);
+  back(result.ok ? "SENT" : result.code);
 }

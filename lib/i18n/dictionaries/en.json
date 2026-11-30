@@ -437,7 +437,8 @@
       "moderation": "Moderation",
       "redaction": "Redaction",
       "cancellations": "Cancellations",
-      "repoRates": "Repo rates"
+      "repoRates": "Repo rates",
+      "outbox": "Outbox"
     },
     "dashboard": {
       "title": "Queues",
@@ -744,6 +745,15 @@
         "INVALID": "The date must be 1 January or 1 July, the rate a number and the source an http(s) address.",
         "FORBIDDEN": "You are not allowed to do this."
       }
+    },
+    "outbox": {
+      "title": "Outbox (sandbox)",
+      "intro": "Messages the app would have sent by e-mail. In the sandbox (PROVIDER_EMAIL=outbox) nothing leaves the server; the message lands here. The attachment stays with the case document; its SHA-256 is shown.",
+      "empty": "No messages yet.",
+      "createdAt": "Created",
+      "to": "Recipient",
+      "message": "Message",
+      "attachments": "Attachments"
     }
   },
   "debtor": {
@@ -1086,6 +1096,33 @@
           "PENDING": "redacted · awaiting check",
           "APPROVED": "redacted · approved for sharing",
           "REJECTED": "redacted · rejected"
+        },
+        "send": {
+          "title": "Sending to the debtor",
+          "note": "The reminder goes by e-mail to the debtor address stored on the case, attached exactly as stored. The send is recorded as evidence (recipient, content hash, message ID). Only the firm's owner sends, and only with this click.",
+          "submit": "Send reminder",
+          "none": "Generate a reminder first.",
+          "at": "Sent",
+          "recipient": "Recipient",
+          "status": "Status",
+          "earliestFiling": "Earliest filing: {date}",
+          "statusLabel": {
+            "QUEUED": "Queued",
+            "ACCEPTED": "Accepted",
+            "FAILED": "Failed",
+            "DELIVERED": "Delivered",
+            "BOUNCED": "Bounced"
+          },
+          "result": {
+            "SENT": "Reminder sent.",
+            "NOT_SENDABLE": "Only the current reminder version can be sent.",
+            "NO_RECIPIENT": "The debtor has no e-mail address on record.",
+            "DISPUTED": "The debtor disputes the claim: sending is paused until the dispute is resolved.",
+            "WRONG_STAGE": "A reminder is not sent at this stage of the case.",
+            "SEND_FAILED": "Sending failed, try again.",
+            "NOT_FOUND": "Document not found.",
+            "FORBIDDEN": "Only the firm's owner can send a reminder."
+          }
         }
       },
       "payments": {
@@ -1409,6 +1446,7 @@
       "debtorName": "Name / company name",
       "country": "Country",
       "vatId": "Company ID / VAT ID",
+      "email": "Debtor e-mail (for sending reminders)",
       "street": "Street and number",
       "city": "City",
       "zip": "Postcode",

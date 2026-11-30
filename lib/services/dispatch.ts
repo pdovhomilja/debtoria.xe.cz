@@ -1,0 +1,110 @@
+import type { AppEnvironment } from "@prisma/client";
+import { db } from "@/lib/db";
+import { auditTx } from "@/lib/audit";
+import { sha256hex } from "@/lib/ids";
+import { storage } from "@/lib/providers/storage";
+import { emailProvider } from "@/lib/providers";
+import type { EmailProvider } from "@/lib/providers/types";
+import { guard, type GuardFailure } from "@/lib/services/guard";
+import { earliestFilingDate } from "@/lib/domain/presuit";
+
+type SendResult =
+  | { ok: true; dispatchId: string; replay?: true }
+  | GuardFailure
+  | { ok: false; code: "NOT_SENDABLE" } // not the current reminder version of the case
+  | { ok: false; code: "NO_RECIPIENT" } // the debtor has no e-mail address on record
+  | { ok: false; code: "DISPUTED" } // a dispute stops debtor messages until resumed (spec §6)
+  | { ok: false; code: "WRONG_STAGE" }
+  | { ok: false; code: "SEND_FAILED" };
+
+// "Odeslat upomínku" (B09): only the owner's click sends. The click's idempotency key is the Dispatch
+// key: the first call writes a QUEUED row under the Case lock, a repeat (double click) returns that row
+// and sends nothing. The e-mail carries the stored bytes of the version, so contentSha256 is the hash of
+// what went out and equals DocumentVersion.sha256. The provider runs outside the transaction; its
+// message ID makes the row ACCEPTED and moves the case ACTIVE → REMINDED.
+export async function sendReminder(
+  userId: string | null,
+  versionId: string,
+  idempotencyKey: string,
+  environment: AppEnvironment,
+  email: EmailProvider = emailProvider(),
+): Promise<SendResult> {
+  const v = await db.documentVersion.findFirst({
+    where: { id: versionId, case: { deletedAt: null } },
+    select: { caseId: true, docType: true, objectKey: true, supersededAt: true },
+  });
+  if (!v) return { ok: false, code: "NOT_FOUND" };
+  const allowed = await guard(userId, "dispatch.send", { kind: "case", caseId: v.caseId });
+  if (!allowed.ok) return allowed;
+  const { actor, acting } = allowed;
+  if (v.docType !== "reminder" || v.supersededAt) return { ok: false, code: "NOT_SENDABLE" };
+  const file = await storage.get(v.objectKey);
+
+  const queued = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "Case" WHERE id = ${v.caseId} FOR UPDATE`;
+    const seen = await tx.dispatch.findUnique({ where: { idempotencyKey }, select: { id: true, documentVersionId: true } });
+    if (seen) return seen.documentVersionId === versionId ? { ok: true as const, dispatchId: seen.id, replay: true as const } : { ok: false as const, code: "NOT_FOUND" as const };
+    const c = await tx.case.findUniqueOrThrow({ where: { id: v.caseId }, select: { reference: true, manageStage: true, disputeState: true, debtor: { select: { email: true } } } });
+    if (c.disputeState === "DISPUTED") return { ok: false as const, code: "DISPUTED" as const };
+    if (c.manageStage !== "ACTIVE" && c.manageStage !== "REMINDED") return { ok: false as const, code: "WRONG_STAGE" as const };
+    if (!c.debtor.email) return { ok: false as const, code: "NO_RECIPIENT" as const };
+    const row = await tx.dispatch.create({
+      data: { documentVersionId: versionId, channel: "EMAIL", recipient: c.debtor.email, contentSha256: sha256hex(file.content), status: "QUEUED", idempotencyKey },
+      select: { id: true },
+    });
+    return { ok: true as const, dispatchId: row.id, reference: c.reference, recipient: c.debtor.email };
+  });
+  if (!queued.ok || "replay" in queued) return queued;
+
+  const ext = v.objectKey.slice(v.objectKey.lastIndexOf(".") + 1);
+  let providerRef: string | null = null;
+  try {
+    ({ providerRef } = await email.send({
+      to: queued.recipient,
+      subject: `Upomínka ${queued.reference}`,
+      text: `Dobrý den,\n\nv příloze zasíláme upomínku k pohledávce ${queued.reference}. Pravost dokumentu ověříte QR kódem v dokumentu.\n`,
+      attachments: [{ filename: `upominka-${queued.reference}.${ext}`, content: file.content, contentType: file.contentType }],
+      idempotencyKey,
+    }));
+  } catch (e) {
+    console.error(`[dispatch] ${email.name} send failed for ${queued.dispatchId}: ${(e as Error).message}`);
+  }
+
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "Case" WHERE id = ${v.caseId} FOR UPDATE`;
+    const c = await tx.case.findUniqueOrThrow({ where: { id: v.caseId }, select: { manageStage: true } });
+    const reminded = providerRef !== null && c.manageStage === "ACTIVE";
+    await tx.dispatch.update({ where: { id: queued.dispatchId }, data: providerRef ? { status: "ACCEPTED", providerRef } : { status: "FAILED" } });
+    if (reminded) await tx.case.update({ where: { id: v.caseId }, data: { manageStage: "REMINDED" } });
+    await auditTx(tx, {
+      actorId: actor.userId,
+      action: providerRef ? "reminder.sent" : "reminder.failed",
+      entityType: "Dispatch",
+      entityId: queued.dispatchId,
+      environment,
+      ...acting,
+      metadata: { caseId: v.caseId, documentVersionId: versionId, provider: email.name, ...(reminded && { manageStage: "REMINDED" }) },
+    });
+  });
+  return providerRef ? { ok: true, dispatchId: queued.dispatchId } : { ok: false, code: "SEND_FAILED" };
+}
+
+// The sandbox outbox (/admin/outbox): newest first. The page checks the support role.
+export function listOutbox() {
+  return db.outboxEmail.findMany({ orderBy: { createdAt: "desc" }, take: 200 });
+}
+
+export type OutboxAttachment = { filename: string; contentType: string; size: number; sha256: string };
+
+// Dispatches of a case's documents for its Dokumenty tab, newest first; anyone who may read the case.
+export async function caseDispatches(userId: string | null, caseId: string) {
+  const allowed = await guard(userId, "case.read", { kind: "case", caseId });
+  if (!allowed.ok) return [];
+  const rows = await db.dispatch.findMany({
+    where: { documentVersion: { caseId } },
+    orderBy: { at: "desc" },
+    select: { id: true, channel: true, recipient: true, status: true, contentSha256: true, at: true, documentVersion: { select: { id: true, docType: true, version: true } } },
+  });
+  // § 142a: a sent pre-suit demand shows the earliest filing day (B15 sends it).
+  return rows.map((d) => ({ ...d, earliestFiling: d.documentVersion.docType.startsWith("presuit") && d.status !== "FAILED" && d.status !== "QUEUED" ? earliestFilingDate(d.at) : null }));
+}

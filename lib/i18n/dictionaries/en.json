@@ -1122,6 +1122,33 @@
             "NOT_FOUND": "Document not found.",
             "FORBIDDEN": "Only the firm's owner can send a reminder."
           }
+        },
+        "auto": {
+          "title": "Automatic reminders (SMS)",
+          "note": "Once switched on, the debtor gets three SMS reminders: now, after 7 and after 14 days, paid from the firm's SMS package. Before each message the balance, any dispute and the package are checked again: a paid claim cancels the messages, a partial payment lowers the amount in the next one, and a dispute pauses them until you resume with a reason.",
+          "activate": "Switch on automatic reminders",
+          "runAt": "Scheduled for",
+          "reason": "Reason for resuming after the dispute",
+          "resume": "Resume",
+          "status": {
+            "PENDING": "Scheduled",
+            "RUNNING": "Sending",
+            "DONE": "Sent",
+            "CANCELLED": "Cancelled (paid or closed)",
+            "PAUSED": "Paused by a dispute",
+            "FAILED": "Not sent"
+          },
+          "result": {
+            "ACTIVATED": "Automatic reminders are on.",
+            "RESUMED": "Sending has resumed.",
+            "NOT_SENDABLE": "Generate a reminder first.",
+            "NO_RECIPIENT": "The debtor has no phone number on record.",
+            "DISPUTED": "The debtor disputes the claim: resume with a reason first.",
+            "PACKAGE_REQUIRED": "The firm has no valid SMS package with messages left (Packages).",
+            "INVALID": "Enter a reason (500 characters at most).",
+            "NOT_DISPUTED": "The case is not disputed.",
+            "FORBIDDEN": "Only the firm's owner can do this."
+          }
         }
       },
       "payments": {

@@ -8,6 +8,7 @@ import { guard } from "@/lib/services/guard";
 import { uploadDocumentVersion } from "@/lib/services/documents";
 import { uploadRedactedVersion } from "@/lib/services/redaction";
 import { sendReminder } from "@/lib/services/dispatch";
+import { activateReminders, resumeAfterDispute } from "@/lib/services/reminders";
 
 // Upload on the case card's Dokumenty tab: a new OWNER_ONLY DocumentVersion (A08).
 export async function uploadDocumentAction(formData: FormData): Promise<void> {
@@ -67,4 +68,32 @@ export async function sendReminderAction(formData: FormData): Promise<void> {
 
   const result = await sendReminder(user.id, String(formData.get("versionId") ?? ""), String(formData.get("idempotencyKey") ?? "") || randomUUID(), env.APP_ENV);
   back(result.ok ? "SENT" : result.code);
+}
+
+// "Zapnout automatické upomínky" (B11): the owner's instruction for the paid SMS sequence.
+export async function activateRemindersAction(formData: FormData): Promise<void> {
+  const { user } = await requireCreditorOrg();
+  const locale = String(formData.get("locale") ?? "cs");
+  const caseId = String(formData.get("caseId") ?? "");
+  const back = (code: string) => redirect(`/${locale}/panel/pripady/${caseId}/dokumenty?auto=${code}`);
+
+  const allowed = await guard(user.id, "dispatch.send", { kind: "case", caseId });
+  if (!allowed.ok) back(allowed.code);
+
+  const result = await activateReminders(user.id, caseId, env.APP_ENV);
+  back(result.ok ? "ACTIVATED" : result.code);
+}
+
+// "Obnovit" after a dispute (B11, spec §6): the owner resumes with a reason.
+export async function resumeAfterDisputeAction(formData: FormData): Promise<void> {
+  const { user } = await requireCreditorOrg();
+  const locale = String(formData.get("locale") ?? "cs");
+  const caseId = String(formData.get("caseId") ?? "");
+  const back = (code: string) => redirect(`/${locale}/panel/pripady/${caseId}/dokumenty?auto=${code}`);
+
+  const allowed = await guard(user.id, "dispute.resume", { kind: "case", caseId });
+  if (!allowed.ok) back(allowed.code);
+
+  const result = await resumeAfterDispute(user.id, caseId, String(formData.get("reason") ?? ""), env.APP_ENV);
+  back(result.ok ? "RESUMED" : result.code);
 }

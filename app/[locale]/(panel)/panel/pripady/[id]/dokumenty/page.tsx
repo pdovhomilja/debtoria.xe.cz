@@ -3,25 +3,29 @@ import { t } from "@/lib/i18n/t";
 import { fmtDate } from "@/lib/i18n/format";
 import { UPLOAD_KINDS } from "@/lib/services/documents";
 import { caseDispatches } from "@/lib/services/dispatch";
+import { caseReminderJobs } from "@/lib/services/reminders";
 import { requireCreditorOrg } from "@/lib/authz";
 import { Card, Table } from "@/components/ui";
 import { CardShell, openCard } from "../card-shell";
-import { sendReminderAction, uploadDocumentAction, uploadRedactedAction } from "./actions";
+import { activateRemindersAction, resumeAfterDisputeAction, sendReminderAction, uploadDocumentAction, uploadRedactedAction } from "./actions";
 
 const UPLOAD_RESULTS = ["UPLOADED", "BAD_FILE"];
 const REDACT_RESULTS = ["REDACTED", "BAD_FILE", "NOT_FOUND"];
 const SEND_RESULTS = ["SENT", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "WRONG_STAGE", "SENDING", "SEND_FAILED", "NOT_FOUND"];
+const AUTO_RESULTS = ["ACTIVATED", "RESUMED", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "PACKAGE_REQUIRED", "INVALID", "NOT_DISPUTED"];
 const BUTTON =
   "inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
 
 export default async function CaseDocumentsPage({ params, searchParams }: PageProps<"/[locale]/panel/pripady/[id]/dokumenty">) {
   const { locale, dict, card } = await openCard(params);
-  const { upload, redact, send } = await searchParams;
+  const { upload, redact, send, auto } = await searchParams;
   const uploadKey = typeof upload === "string" ? (UPLOAD_RESULTS.includes(upload) ? upload : "FORBIDDEN") : null;
   const redactKey = typeof redact === "string" ? (REDACT_RESULTS.includes(redact) ? redact : "FORBIDDEN") : null;
+  const autoKey = typeof auto === "string" ? (AUTO_RESULTS.includes(auto) ? auto : "FORBIDDEN") : null;
   const sendKey = typeof send === "string" ? (SEND_RESULTS.includes(send) ? send : "FORBIDDEN") : null;
   const { user } = await requireCreditorOrg();
   const dispatches = await caseDispatches(user.id, card.overview.id);
+  const jobs = await caseReminderJobs(user.id, card.overview.id);
   // The newest reminder version is the current one; older ones are superseded and cannot be sent.
   const reminder = card.documents.filter((d) => d.source === "version" && d.name === "reminder").at(-1);
   const originals = card.documents.filter((d) => d.source === "version" && d.share === "ORIGINAL");
@@ -130,6 +134,60 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
                 </tbody>
               </Table>
             </div>
+          ) : null}
+        </section>
+        <section className="flex flex-col gap-3 border-t border-rule pt-6">
+          <h2 className="font-display text-xl font-medium">{t(dict, "panel.card.documents.auto.title", {}, locale)}</h2>
+          {autoKey ? (
+            <Card className={autoKey === "ACTIVATED" || autoKey === "RESUMED" ? "border-signal-green" : "border-signal"}>
+              <p className="text-sm" role="status">
+                {t(dict, `panel.card.documents.auto.result.${autoKey}`, {}, locale)}
+              </p>
+            </Card>
+          ) : null}
+          <p className="max-w-2xl text-sm text-ink/70">{t(dict, "panel.card.documents.auto.note", {}, locale)}</p>
+          {jobs.length === 0 ? (
+            <form action={activateRemindersAction}>
+              <input type="hidden" name="locale" value={locale} />
+              <input type="hidden" name="caseId" value={card.overview.id} />
+              <button type="submit" className={BUTTON}>
+                <span>{t(dict, "panel.card.documents.auto.activate", {}, locale)}</span>
+                <span aria-hidden>→</span>
+              </button>
+            </form>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <thead>
+                  <tr>
+                    <th>{t(dict, "panel.card.documents.auto.runAt", {}, locale)}</th>
+                    <th>{t(dict, "panel.card.documents.send.status", {}, locale)}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {jobs.map((j) => (
+                    <tr key={j.id}>
+                      <td className="font-mono">{fmtDate(j.runAt, locale)}</td>
+                      <td>{t(dict, `panel.card.documents.auto.status.${j.status}`, {}, locale)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </div>
+          )}
+          {card.overview.disputeState === "DISPUTED" ? (
+            <form action={resumeAfterDisputeAction} className="flex flex-col gap-3">
+              <input type="hidden" name="locale" value={locale} />
+              <input type="hidden" name="caseId" value={card.overview.id} />
+              <label className="flex flex-col gap-2 text-sm">
+                {t(dict, "panel.card.documents.auto.reason", {}, locale)}
+                <textarea name="reason" required maxLength={500} rows={2} className="max-w-2xl border border-ink bg-paper px-3 py-2 text-sm" />
+              </label>
+              <button type="submit" className={BUTTON}>
+                <span>{t(dict, "panel.card.documents.auto.resume", {}, locale)}</span>
+                <span aria-hidden>→</span>
+              </button>
+            </form>
           ) : null}
         </section>
         <form action={uploadDocumentAction} className="flex flex-col gap-3 border-t border-rule pt-6">

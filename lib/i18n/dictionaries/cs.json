@@ -1123,6 +1123,33 @@
             "NOT_FOUND": "Dokument nebyl nalezen.",
             "FORBIDDEN": "Upomínku může odeslat jen vlastník firmy."
           }
+        },
+        "auto": {
+          "title": "Automatické upomínky (SMS)",
+          "note": "Po zapnutí odejdou dlužníkovi tři SMS upomínky: hned, za 7 a za 14 dní. Platí se z SMS balíčku firmy. Před každou zprávou se znovu ověří zůstatek, spor i balíček: zaplacená pohledávka zprávy zruší, částečná platba sníží částku v další zprávě a spor je pozastaví, dokud odesílání neobnovíte s důvodem.",
+          "activate": "Zapnout automatické upomínky",
+          "runAt": "Naplánováno na",
+          "reason": "Důvod obnovení po sporu",
+          "resume": "Obnovit",
+          "status": {
+            "PENDING": "Naplánováno",
+            "RUNNING": "Odesílá se",
+            "DONE": "Odesláno",
+            "CANCELLED": "Zrušeno (zaplaceno nebo uzavřeno)",
+            "PAUSED": "Pozastaveno sporem",
+            "FAILED": "Neodesláno"
+          },
+          "result": {
+            "ACTIVATED": "Automatické upomínky jsou zapnuté.",
+            "RESUMED": "Odesílání je obnovené.",
+            "NOT_SENDABLE": "Nejdřív vygenerujte upomínku.",
+            "NO_RECIPIENT": "Dlužník nemá uložené telefonní číslo.",
+            "DISPUTED": "Dlužník pohledávku rozporuje: nejdřív odesílání obnovte s důvodem.",
+            "PACKAGE_REQUIRED": "Firma nemá platný SMS balíček s volnými zprávami (Balíčky).",
+            "INVALID": "Vyplňte důvod (nejvýš 500 znaků).",
+            "NOT_DISPUTED": "Případ není ve sporu.",
+            "FORBIDDEN": "Tohle může jen vlastník firmy."
+          }
         }
       },
       "payments": {

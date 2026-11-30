@@ -19,6 +19,7 @@ enum UserRole {
   AGENCY_MEMBER
   ADMIN
   SUPPORT
+  ATTORNEY // B14: an attorney who takes legal orders; verified by support through AttorneyProfile
 }
 
 // A member's role in their org (A04). OWNER = the firm's acting side; WORKER = staff who
@@ -240,6 +241,8 @@ model User {
   confirmedOrders Order[]
   feeCorrections  FeeCorrection[]
   publishedOffers Offer[]
+  attorneyProfile AttorneyProfile?
+  legalOrders     LegalOrder[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   deletedAt     DateTime?
@@ -480,6 +483,7 @@ model Case {
   debtorRequests DebtorRequest[]
   debtorOtps     DebtorOtp[]
   jobs           Job[]
+  legalOrders    LegalOrder[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   deletedAt      DateTime?
@@ -1594,4 +1598,66 @@ model Job {
 
   @@index([status, runAt])
   @@index([caseId])
+}
+
+// ---------- Attorney module (v1 B14) ----------
+
+enum AttorneyStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+// Support checks the ČAK number by hand and verifies or rejects the profile. Only VERIFIED attorneys
+// appear in the client's list.
+model AttorneyProfile {
+  id           String         @id @default(cuid())
+  userId       String         @unique
+  user         User           @relation(fields: [userId], references: [id])
+  cakNumber    String
+  firmName     String
+  status       AttorneyStatus @default(PENDING)
+  verifiedById String?
+  verifiedAt   DateTime?
+  createdAt    DateTime       @default(now())
+}
+
+enum LegalOrderScope {
+  REVIEW_PRESUIT
+  REVIEW_LAWSUIT
+}
+
+enum LegalOrderStatus {
+  REQUESTED
+  ACCEPTED
+  DECLINED
+  NEEDS_INFO
+  ISSUED
+  CLOSED
+}
+
+// The client orders an attorney directly; the attorney bills the client outside the platform
+// (attorneyPriceNote is the attorney's own text). No fee, charge or commission is recorded here.
+// The attorney reads exactly sharedDocVersionIds while the order's ATTORNEY CaseRight is unrevoked.
+model LegalOrder {
+  id                  String           @id @default(cuid())
+  caseId              String
+  case                Case             @relation(fields: [caseId], references: [id])
+  clientOrgId         String
+  attorneyUserId      String
+  attorney            User             @relation(fields: [attorneyUserId], references: [id])
+  scope               LegalOrderScope
+  status              LegalOrderStatus @default(REQUESTED)
+  sharedDocVersionIds String[]
+  conflictDeclaredAt  DateTime?
+  attorneyPriceNote   String?
+  infoRequest         String?
+  infoReply           String?
+  issuedDocVersionId  String?
+  createdById         String
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  @@index([caseId])
+  @@index([attorneyUserId])
 }

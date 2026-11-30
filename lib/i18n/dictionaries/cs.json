@@ -1120,6 +1120,7 @@
             "NO_RECIPIENT": "Dlužník nemá uložený e-mail.",
             "DISPUTED": "Dlužník pohledávku rozporuje: odesílání je pozastavené, dokud spor neukončíte.",
             "WRONG_STAGE": "V tomto stavu případu se upomínka neodesílá.",
+            "SENDING": "Upomínka se právě odesílá. Za chvíli obnovte stránku.",
             "SEND_FAILED": "Odeslání selhalo, zkuste to znovu.",
             "NOT_FOUND": "Dokument nebyl nalezen.",
             "FORBIDDEN": "Upomínku může odeslat jen vlastník firmy."

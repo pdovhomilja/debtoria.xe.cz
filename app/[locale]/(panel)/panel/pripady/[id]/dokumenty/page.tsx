@@ -10,7 +10,7 @@ import { sendReminderAction, uploadDocumentAction, uploadRedactedAction } from "
 
 const UPLOAD_RESULTS = ["UPLOADED", "BAD_FILE"];
 const REDACT_RESULTS = ["REDACTED", "BAD_FILE", "NOT_FOUND"];
-const SEND_RESULTS = ["SENT", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "WRONG_STAGE", "SEND_FAILED", "NOT_FOUND"];
+const SEND_RESULTS = ["SENT", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "WRONG_STAGE", "SENDING", "SEND_FAILED", "NOT_FOUND"];
 const BUTTON =
   "inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
 

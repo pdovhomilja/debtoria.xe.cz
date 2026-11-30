@@ -99,8 +99,9 @@ describe("Odeslat upomínku: once per click (B09)", () => {
     const caseId = await f1Case();
     const versionId = await reminderOn(caseId);
     const results = await Promise.all(Array.from({ length: 10 }, () => sendReminder(f.A.user.id, versionId, "double-click", "sandbox")));
-    expect(results.every((r) => r.ok)).toBe(true);
-    expect(new Set(results.map((r) => (r.ok ? r.dispatchId : null))).size).toBe(1);
+    // One call sends; the repeats get the same Dispatch once it is ACCEPTED, or SENDING while it is QUEUED.
+    expect(results.every((r) => r.ok || r.code === "SENDING")).toBe(true);
+    expect(new Set(results.flatMap((r) => (r.ok ? [r.dispatchId] : []))).size).toBe(1);
     expect(await db.dispatch.count({ where: { documentVersionId: versionId } })).toBe(1);
     expect(await db.outboxEmail.count({ where: { idempotencyKey: "double-click" } })).toBe(1);
     expect(await db.auditLog.count({ where: { action: "reminder.sent", metadata: { path: ["documentVersionId"], equals: versionId } } })).toBe(1);
@@ -169,7 +170,53 @@ describe("Odeslat upomínku: refusals send nothing (B09)", () => {
   });
 });
 
+describe("Odeslat upomínku: a repeated click reports the first send's outcome (B09 review)", () => {
+  it("a repeat after a failed send → SEND_FAILED, nothing sent again", async () => {
+    const caseId = await f1Case();
+    const versionId = await reminderOn(caseId);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await sendReminder(f.A.user.id, versionId, "fail-then-repeat", "sandbox", { name: "down", send: async () => Promise.reject(new Error("x")) });
+    expect(await sendReminder(f.A.user.id, versionId, "fail-then-repeat", "sandbox")).toEqual({ ok: false, code: "SEND_FAILED" });
+    expect(await db.outboxEmail.count({ where: { idempotencyKey: "fail-then-repeat" } })).toBe(0);
+    expect(await stage(caseId)).toBe("ACTIVE");
+  });
+
+  it("a repeat while the first send is still running → SENDING; the QUEUED Dispatch already has its audit row", async () => {
+    const caseId = await f1Case();
+    const versionId = await reminderOn(caseId);
+    let repeat: unknown;
+    let queuedAudits = -1;
+    const slow = {
+      name: "slow",
+      send: async () => {
+        const d = await db.dispatch.findUniqueOrThrow({ where: { idempotencyKey: "in-flight" } });
+        queuedAudits = await db.auditLog.count({ where: { action: "reminder.queued", entityId: d.id, actingForOrgId: f.A.org.id } });
+        repeat = await sendReminder(f.A.user.id, versionId, "in-flight", "sandbox");
+        return { providerRef: "slow-1" };
+      },
+    };
+    expect(await sendReminder(f.A.user.id, versionId, "in-flight", "sandbox", slow)).toMatchObject({ ok: true });
+    expect(repeat).toEqual({ ok: false, code: "SENDING" });
+    expect(queuedAudits).toBe(1);
+    expect(await sendReminder(f.A.user.id, versionId, "in-flight", "sandbox")).toMatchObject({ ok: true, replay: true });
+  });
+});
+
 describe("dispatch evidence in the evidence list (B08 → B09)", () => {
+  it("a dispatch is dated by its Prague day (00:30 Prague = 23:30 UTC the day before)", async () => {
+    const caseId = await f1Case();
+    const versionId = await reminderOn(caseId);
+    const sent = await sendReminder(f.A.user.id, versionId, "prague-day", "sandbox");
+    if (!sent.ok) throw new Error(sent.code);
+    await db.dispatch.update({ where: { id: sent.dispatchId }, data: { at: new Date("2026-11-29T23:30:00Z") } });
+    const list = await generateCaseDocument(f.A.user.id, caseId, "EVIDENCE_LIST", "sandbox", ASOF);
+    if (!list.ok) throw new Error(list.code);
+    const v = await db.documentVersion.findUniqueOrThrow({ where: { id: list.id } });
+    const html = bucket.get(v.objectKey)!.content.toString("utf8");
+    expect(html).toMatch(new RegExp(`<tr><td>30\\.\\s?11\\.\\s?2026</td><td>Upomínka</td><td>${versionId}</td>`));
+  });
+
+
   it("the evidence list records the sent reminder: date, recipient, version and content hash; failed sends are not evidence", async () => {
     const caseId = await f1Case();
     const versionId = await reminderOn(caseId);

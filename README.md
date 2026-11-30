@@ -485,7 +485,8 @@ change:
   any other server works the same way. "Odeslat upomínku" on the case's Dokumenty tab (owner only)
   sends the current reminder version as an attachment and writes a `Dispatch` (recipient, sha256 of
   the bytes sent = the version's sha256, provider message ID, the click's idempotency key: a double
-  click sends once); ACTIVE → REMINDED. A dispatched pre-suit demand shows "Nejdříve lze podat"
+  click sends once and the repeat reports the first send: SENDING while queued, SEND_FAILED if it
+  failed); ACTIVE → REMINDED through the stage machine. A dispatched pre-suit demand shows "Nejdříve lze podat"
   (sent + 7 days, § 142a OSŘ; `lib/domain/presuit.ts`). `tests/int/dispatch.test.ts` tests the SMTP
   adapter only when `SMTP_TEST_URL` and `MAILPIT_API` are set (CI starts mailpit; locally
   `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.34.0`). Notifications (`notify()`) still

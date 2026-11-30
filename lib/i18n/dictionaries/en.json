@@ -1119,6 +1119,7 @@
             "NO_RECIPIENT": "The debtor has no e-mail address on record.",
             "DISPUTED": "The debtor disputes the claim: sending is paused until the dispute is resolved.",
             "WRONG_STAGE": "A reminder is not sent at this stage of the case.",
+            "SENDING": "The reminder is being sent. Refresh the page in a moment.",
             "SEND_FAILED": "Sending failed, try again.",
             "NOT_FOUND": "Document not found.",
             "FORBIDDEN": "Only the firm's owner can send a reminder."

@@ -1,6 +1,7 @@
 import { escapeHtml } from "./escape";
 import { date, methodLine, type DocumentInputs } from "./claim-statement";
 import { balanceTable, invoiceRows } from "./presuit-draft";
+import { pragueDay } from "@/lib/domain/presuit";
 
 // Soupis důkazů (B08, spec §11, kind WORKING_DRAFT): the claim items with the calculation, every current
 // document of the case (uploaded evidence and generated drafts, by version ID) and the dispatch records.
@@ -30,7 +31,7 @@ export function evidenceList(inputs: DocumentInputs): { title: string; body: str
     .map((f, n) => `<tr><td>${n + 1}</td><td>${escapeHtml(LABEL[f.docType] ?? f.docType)}</td><td>${f.version}</td><td>${ORIGIN[f.origin]}</td><td>${date(f.createdAt.slice(0, 10))}</td><td>${escapeHtml(f.id)}</td></tr>`)
     .join("\n");
   const sent = inputs.dispatches
-    .map((d) => `<tr><td>${date(d.at.slice(0, 10))}</td><td>${escapeHtml(LABEL[d.docType] ?? d.docType)}</td><td>${escapeHtml(d.documentVersionId)}</td><td>${d.channel === "EMAIL" ? "e-mail" : "SMS"}</td><td>${escapeHtml(d.recipient)}</td><td>${d.contentSha256}</td></tr>`)
+    .map((d) => `<tr><td>${date(pragueDay(new Date(d.at)))}</td><td>${escapeHtml(LABEL[d.docType] ?? d.docType)}</td><td>${escapeHtml(d.documentVersionId)}</td><td>${d.channel === "EMAIL" ? "e-mail" : "SMS"}</td><td>${escapeHtml(d.recipient)}</td><td>${d.contentSha256}</td></tr>`)
     .join("\n");
 
   const body = `<h1>Soupis důkazů</h1>

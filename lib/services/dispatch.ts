@@ -7,6 +7,7 @@ import { emailProvider } from "@/lib/providers";
 import type { EmailProvider } from "@/lib/providers/types";
 import { guard, type GuardFailure } from "@/lib/services/guard";
 import { earliestFilingDate } from "@/lib/domain/presuit";
+import { assertManageTransition, manageTransitions } from "@/lib/domain/manage-stage";
 
 type SendResult =
   | { ok: true; dispatchId: string; replay?: true }
@@ -15,11 +16,12 @@ type SendResult =
   | { ok: false; code: "NO_RECIPIENT" } // the debtor has no e-mail address on record
   | { ok: false; code: "DISPUTED" } // a dispute stops debtor messages until resumed (spec §6)
   | { ok: false; code: "WRONG_STAGE" }
+  | { ok: false; code: "SENDING" } // a repeat of a click whose send is still running
   | { ok: false; code: "SEND_FAILED" };
 
 // "Odeslat upomínku" (B09): only the owner's click sends. The click's idempotency key is the Dispatch
-// key: the first call writes a QUEUED row under the Case lock, a repeat (double click) returns that row
-// and sends nothing. The e-mail carries the stored bytes of the version, so contentSha256 is the hash of
+// key: the first call writes a QUEUED row (with its audit row) under the Case lock, a repeat (double
+// click) sends nothing and reports that row's outcome: SENDING while QUEUED, SEND_FAILED if it failed. The e-mail carries the stored bytes of the version, so contentSha256 is the hash of
 // what went out and equals DocumentVersion.sha256. The provider runs outside the transaction; its
 // message ID makes the row ACCEPTED and moves the case ACTIVE → REMINDED.
 export async function sendReminder(
@@ -42,15 +44,30 @@ export async function sendReminder(
 
   const queued = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM "Case" WHERE id = ${v.caseId} FOR UPDATE`;
-    const seen = await tx.dispatch.findUnique({ where: { idempotencyKey }, select: { id: true, documentVersionId: true } });
-    if (seen) return seen.documentVersionId === versionId ? { ok: true as const, dispatchId: seen.id, replay: true as const } : { ok: false as const, code: "NOT_FOUND" as const };
+    const seen = await tx.dispatch.findUnique({ where: { idempotencyKey }, select: { id: true, documentVersionId: true, status: true } });
+    if (seen) {
+      if (seen.documentVersionId !== versionId) return { ok: false as const, code: "NOT_FOUND" as const };
+      if (seen.status === "QUEUED") return { ok: false as const, code: "SENDING" as const };
+      if (seen.status === "FAILED") return { ok: false as const, code: "SEND_FAILED" as const };
+      return { ok: true as const, dispatchId: seen.id, replay: true as const };
+    }
     const c = await tx.case.findUniqueOrThrow({ where: { id: v.caseId }, select: { reference: true, manageStage: true, disputeState: true, debtor: { select: { email: true } } } });
     if (c.disputeState === "DISPUTED") return { ok: false as const, code: "DISPUTED" as const };
-    if (c.manageStage !== "ACTIVE" && c.manageStage !== "REMINDED") return { ok: false as const, code: "WRONG_STAGE" as const };
+    // Sendable where the case is REMINDED already or the stage machine allows the move to REMINDED.
+    if (c.manageStage !== "REMINDED" && !manageTransitions[c.manageStage].includes("REMINDED")) return { ok: false as const, code: "WRONG_STAGE" as const };
     if (!c.debtor.email) return { ok: false as const, code: "NO_RECIPIENT" as const };
     const row = await tx.dispatch.create({
       data: { documentVersionId: versionId, channel: "EMAIL", recipient: c.debtor.email, contentSha256: sha256hex(file.content), status: "QUEUED", idempotencyKey },
       select: { id: true },
+    });
+    await auditTx(tx, {
+      actorId: actor.userId,
+      action: "reminder.queued",
+      entityType: "Dispatch",
+      entityId: row.id,
+      environment,
+      ...acting,
+      metadata: { caseId: v.caseId, documentVersionId: versionId, provider: email.name },
     });
     return { ok: true as const, dispatchId: row.id, reference: c.reference, recipient: c.debtor.email };
   });
@@ -67,13 +84,15 @@ export async function sendReminder(
       idempotencyKey,
     }));
   } catch (e) {
-    console.error(`[dispatch] ${email.name} send failed for ${queued.dispatchId}: ${(e as Error).message}`);
+    // No error message: SMTP errors often quote the recipient address (logs stay PII-free, docs/11).
+    console.error(`[dispatch] ${email.name} send failed for ${queued.dispatchId}: ${(e as Error).name}`);
   }
 
   await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM "Case" WHERE id = ${v.caseId} FOR UPDATE`;
     const c = await tx.case.findUniqueOrThrow({ where: { id: v.caseId }, select: { manageStage: true } });
-    const reminded = providerRef !== null && c.manageStage === "ACTIVE";
+    const reminded = providerRef !== null && c.manageStage !== "REMINDED";
+    if (reminded) assertManageTransition(c.manageStage, "REMINDED");
     await tx.dispatch.update({ where: { id: queued.dispatchId }, data: providerRef ? { status: "ACCEPTED", providerRef } : { status: "FAILED" } });
     if (reminded) await tx.case.update({ where: { id: v.caseId }, data: { manageStage: "REMINDED" } });
     await auditTx(tx, {

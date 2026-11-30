@@ -152,8 +152,20 @@ references. Logged-in panel users see published offers at `/panel/vymahat/nabidk
 `/panel/prodat/nabidky` (a visitor gets the login page); both follow the `modules` switch of their
 section. "Mám zájem" (owner of the interested firm, not a worker, not on its own offer) opens one
 `Channel` per offer and firm; repeated or concurrent clicks return the same channel and nothing
-chargeable is created. Messages in the channel arrive with A12. There is no publish button yet:
+chargeable is created and the button leads to the channel. There is no publish button yet:
 "Hledat agenturu" (C01) and "Prodat" (D01) on the case card call `publishOffer`.
+
+Channel messages (A12, `lib/services/channels.ts`, page `/panel/kanal/[id]`): until U1 (an
+`AccessGrant` both sides signed, not revoked, not expired; A13 adds the flow that creates it) only
+structured messages from `lib/domain/message-kinds.ts` are accepted: request assessment, propose
+terms (price and/or commission, CZK/EUR), accept, decline, or a question from a fixed list. No free
+text or files. After U1, free text and `SHARED_REDACTED` versions of the offer's case go to
+`moderation=PENDING`; only the author sees them until support approves at `/admin/moderace`, and a
+rejected message is never delivered. The contact detector (e-mail, phone, IČ, URL) only puts a
+message higher in that queue. The receiving firm's owners get "Nová zpráva v Debtorii" and a link,
+in-app and by e-mail, and nothing else. Another firm's message or attachment answers 404;
+`/panel/kanal/export` holds only the caller's own channels. Messages and moderation never create a
+`FeeCharge` or `PackageUsage`.
 
 ## Demo accounts
 

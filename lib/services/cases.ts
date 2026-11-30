@@ -9,6 +9,8 @@ import { storage } from "@/lib/providers/storage";
 import { assertTransition } from "@/lib/domain/case-machine";
 import { generateDocument } from "@/lib/services/documents";
 import { startSigning } from "@/lib/services/signing";
+import { visibleTo } from "@/lib/services/channels";
+import { upTo } from "@/lib/domain/visibility";
 import type { MandateInputs } from "@/lib/templates/mandate";
 import type { Locale } from "@/lib/i18n/locales";
 
@@ -423,4 +425,40 @@ export async function getCaseForCreditor(caseId: string, orgId: string): Promise
     throw new Error("Case not found");
   }
   return kase as CaseDetail;
+}
+
+// D05: the seller's archive of a sold case. An OWNER of the firm holding the ARCHIVE_READONLY right
+// reads the case's history up to the completion (the right's grantedAt): events, payments, its own
+// document versions (list only) and the messages of the channels it had. Nothing after the
+// completion, nothing the buyer adds. Anyone else: NOT_FOUND.
+export async function readArchive(userId: string | null, caseId: string) {
+  const right = userId
+    ? await db.caseRight.findFirst({
+        where: { caseId, kind: "ARCHIVE_READONLY", revokedAt: null, case: { deletedAt: null }, org: { memberships: { some: { userId, role: "OWNER", user: { deletedAt: null } } } } },
+        orderBy: { grantedAt: "desc" },
+        select: { orgId: true, grantedAt: true },
+      })
+    : null;
+  if (!right) return { ok: false as const, code: "NOT_FOUND" as const };
+  const until = right.grantedAt;
+  const members = await db.membership.findMany({ where: { organizationId: right.orgId }, select: { userId: true } });
+  const kase = await db.case.findUniqueOrThrow({
+    where: { id: caseId },
+    select: {
+      reference: true,
+      events: { where: upTo(until), select: { id: true, type: true, fromState: true, toState: true, createdAt: true }, orderBy: { createdAt: "asc" } },
+      payments: { where: upTo(until), select: { id: true, amount: true, currency: true, status: true, receivedAt: true, createdAt: true }, orderBy: { createdAt: "asc" } },
+      versions: {
+        where: { ...upTo(until), authorUserId: { in: members.map((m) => m.userId) } },
+        select: { id: true, docType: true, version: true, createdAt: true },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+  const messages = await db.message.findMany({
+    where: { ...upTo(until), ...visibleTo(right.orgId), channel: { ...upTo(until), offer: { caseId } } },
+    select: { id: true, channelId: true, authorOrgId: true, kind: true, structuredType: true, values: true, body: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
+  });
+  return { ok: true as const, value: { reference: kase.reference, until, events: kase.events, payments: kase.payments, versions: kase.versions, messages } };
 }

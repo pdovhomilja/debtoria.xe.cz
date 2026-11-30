@@ -2,10 +2,10 @@ import type { AppEnvironment, MessageKind, ModerationStatus, Prisma } from "@pri
 import { db } from "@/lib/db";
 import { withAudit } from "@/lib/audit";
 import { detectContact, parseStructured } from "@/lib/domain/message-kinds";
-import { guard, type Acting, type GuardFailure } from "@/lib/services/guard";
+import { guard, purchasedAt, type Acting, type GuardFailure } from "@/lib/services/guard";
 import { isSupport } from "@/lib/services/support";
 import { notifyChannelMessage } from "@/lib/services/notify";
-import { SHAREABLE_REDACTED, inForceWhere } from "@/lib/domain/visibility";
+import { SHAREABLE_REDACTED, buyerSeesChannel, inForceWhere } from "@/lib/domain/visibility";
 
 // Channels (spec §7, A12): one per offer and counterparty firm. Before U1 only structured messages
 // (lib/domain/message-kinds.ts). After U1, free text and SHARED_REDACTED files wait for support;
@@ -71,7 +71,7 @@ export async function assessmentOpen(offerId: string, counterpartyOrgId: string,
 }
 
 // A message reaches a firm when it needs no moderation or support approved it; its author always sees it.
-const visibleTo = (orgId: string): Prisma.MessageWhereInput => ({ OR: [{ moderation: { in: ["NOT_NEEDED", "APPROVED"] } }, { authorOrgId: orgId }] });
+export const visibleTo = (orgId: string): Prisma.MessageWhereInput => ({ OR: [{ moderation: { in: ["NOT_NEEDED", "APPROVED"] } }, { authorOrgId: orgId }] });
 
 const MESSAGE_SELECT = {
   id: true,
@@ -227,14 +227,25 @@ export async function exportChannels(
   if (!allowed.ok) return allowed;
   const rows = await db.channel.findMany({
     where: { OR: [{ counterpartyOrgId: orgId }, { offer: { case: { ownerOrgId: orgId } } }], offer: { case: { deletedAt: null } } },
-    select: { id: true, offerId: true, messages: { where: visibleTo(orgId), select: MESSAGE_SELECT, orderBy: { createdAt: "asc" } } },
+    select: {
+      id: true,
+      offerId: true,
+      counterpartyOrgId: true,
+      createdAt: true,
+      offer: { select: { caseId: true } },
+      messages: { where: visibleTo(orgId), select: MESSAGE_SELECT, orderBy: { createdAt: "asc" } },
+    },
     orderBy: { createdAt: "asc" },
   });
+  // D05: of a bought case's channels opened before the purchase, the buyer exports only its own.
+  const bought = new Map<string, Date | null>();
+  for (const c of rows) if (!bought.has(c.offer.caseId)) bought.set(c.offer.caseId, await purchasedAt(c.offer.caseId, orgId));
+  const seen = rows.filter((c) => buyerSeesChannel(c, orgId, bought.get(c.offer.caseId)!));
   await withAudit(async (tx) => {
     await tx.exportLog.create({ data: { userId: userId!, orgId, kind: "channel.export" } });
     return { result: undefined, audit: { actorId: userId!, action: "channel.export", entityType: "Organization", entityId: orgId, environment, ...allowed.acting } };
   });
-  return { ok: true, channels: rows.map((c) => ({ id: c.id, offerId: c.offerId, messages: c.messages.map((m) => view(m, orgId)) })) };
+  return { ok: true, channels: seen.map((c) => ({ id: c.id, offerId: c.offerId, messages: c.messages.map((m) => view(m, orgId)) })) };
 }
 
 // Support's queue at /admin/moderace: contact-looking messages first, then oldest first.

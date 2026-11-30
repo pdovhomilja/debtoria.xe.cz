@@ -15,7 +15,9 @@ vi.mock("next/headers", () => ({
 
 const { createClaimCase, addClaimItem, confirmClaimItem, activateCase } = await import("@/lib/services/claims");
 const { recordPayment, setAllocationMode, readBalance } = await import("@/lib/services/debtor-payments");
+const { saveRepoRate, setInterestSettings, readInterest } = await import("@/lib/services/interest");
 const { default: PaymentsPage } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/platby/page");
+const { default: RepoRatesPage } = await import("@/app/[locale]/admin/repo-sazby/page");
 
 let f: Fixtures;
 
@@ -183,5 +185,118 @@ describe("T34 part: who records, allocation mode (B04)", () => {
     const workerHtml = await render(f.A_w.user.id);
     expect(workerHtml).toContain("350 000,00 Kč");
     expect(workerHtml).not.toMatch(/name="externalRef"/);
+  });
+});
+
+// Invented repo rates, labelled TEST (spec §10: no real rate is seeded without its source).
+const H1 = { validFrom: "2026-01-01", ratePct: "3.50", sourceUrl: "https://example.test/TEST-repo-H1-2026" };
+const H2 = { validFrom: "2026-07-01", ratePct: "4.00", sourceUrl: "https://example.test/TEST-repo-H2-2026" };
+const ASOF = "2026-11-30";
+
+async function interestOf(caseId: string, asOf = ASOF) {
+  const r = await readInterest(f.A.user.id, caseId, asOf);
+  if (!r.ok) throw new Error(r.code);
+  return r.value;
+}
+
+describe("T26 late interest (B05)", () => {
+  beforeAll(async () => {
+    await db.repoRate.deleteMany();
+  });
+
+  it("support enters repo rates with their source (audited); others are refused; only 1. 1. or 1. 7.", async () => {
+    expect(await saveRepoRate(f.A.user.id, H1, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await saveRepoRate(f.S.user.id, { ...H1, validFrom: "2026-02-01" }, "sandbox")).toEqual({ ok: false, code: "INVALID" });
+    expect(await saveRepoRate(f.S.user.id, { ...H1, sourceUrl: "not a url" }, "sandbox")).toEqual({ ok: false, code: "INVALID" });
+    expect(await saveRepoRate(f.S.user.id, H1, "sandbox")).toEqual({ ok: true });
+    expect(await db.repoRate.count()).toBe(1);
+    expect(await db.auditLog.count({ where: { action: "repoRate.save", actorId: f.S.user.id } })).toBe(1);
+  });
+
+  it("F1 statutory, 1. 7. row missing → items 2–4 MISSING_REPO_RATE, the balance has no number", async () => {
+    const caseId = await f1Case();
+    expect(await setInterestSettings(f.A.user.id, caseId, { mode: "STATUTORY", recoveryCosts: false }, "sandbox")).toEqual({ ok: true });
+    const v = await interestOf(caseId);
+    expect(v.result).toMatchObject({ ok: false, code: "MISSING_REPO_RATE", dates: ["2026-07-01"] });
+    expect(v.result.items.map((i) => i.missingRate)).toEqual([null, "2026-07-01", "2026-07-01", "2026-07-01"]);
+    expect(await readBalance(f.A.user.id, caseId)).toEqual({ ok: false, code: "MISSING_REPO_RATE", dates: ["2026-07-01"] });
+  });
+
+  it("F1 statutory with both rows: item 1 uses the H1 rate, items 2–4 the H2 rate", async () => {
+    expect(await saveRepoRate(f.S.user.id, H2, "sandbox")).toEqual({ ok: true });
+    const caseId = await f1Case();
+    await setInterestSettings(f.A.user.id, caseId, { mode: "STATUTORY", recoveryCosts: false }, "sandbox");
+    const v = await interestOf(caseId);
+    if (!v.result.ok) throw new Error(v.result.code);
+    expect(v.result.items.map((i) => [i.rate?.validFrom, i.rate?.ratePct, i.rate?.source])).toEqual([
+      ["2026-01-01", "11.50", H1.sourceUrl],
+      ["2026-07-01", "12.00", H2.sourceUrl],
+      ["2026-07-01", "12.00", H2.sourceUrl],
+      ["2026-07-01", "12.00", H2.sourceUrl],
+    ]);
+    // 4 852,05 + 4 142,47 + 2 991,78 + 2 071,23 to 30. 11. 2026 (worked by hand).
+    expect(v.result.balance.lateInterest).toBe(1_405_753);
+  });
+
+  it("a partial payment changes the segment of the oldest item", async () => {
+    const caseId = await f1Case();
+    await setInterestSettings(f.A.user.id, caseId, { mode: "STATUTORY", recoveryCosts: false }, "sandbox");
+    await recordPayment(f.A.user.id, caseId, { paidOn: "2026-08-31", amount: "50000.00", externalRef: "SEG-1" }, "sandbox");
+    const v = await interestOf(caseId);
+    if (!v.result.ok) throw new Error(v.result.code);
+    const seg = v.result.items[0].segments;
+    expect(seg.map((s) => [s.from, s.to, s.days])).toEqual([["2026-06-30", "2026-08-31", 63], ["2026-09-01", "2026-11-30", 91]]);
+    expect(seg[1].principal).toBeLessThan(seg[0].principal);
+  });
+
+  it("§ 3 1 200 Kč per item when ticked for BUSINESS; off for CONSUMER", async () => {
+    const business = await f1Case("BUSINESS");
+    const consumer = await f1Case("CONSUMER");
+    for (const id of [business, consumer]) await setInterestSettings(f.A.user.id, id, { mode: "NONE", recoveryCosts: true }, "sandbox");
+    expect((await interestOf(business)).result).toMatchObject({ ok: true, balance: { costs: 480_000 } });
+    expect((await interestOf(consumer)).result).toMatchObject({ ok: true, balance: { costs: 0 } });
+  });
+
+  it("settings: CONTRACTUAL needs a rate and its source; a worker is refused; the change is audited", async () => {
+    const caseId = await f1Case();
+    expect(await setInterestSettings(f.A.user.id, caseId, { mode: "CONTRACTUAL", ratePct: "", source: "", recoveryCosts: false }, "sandbox")).toEqual({ ok: false, code: "INVALID" });
+    await db.caseAssignment.create({ data: { caseId, userId: f.A_w.user.id } });
+    expect(await setInterestSettings(f.A_w.user.id, caseId, { mode: "NONE", recoveryCosts: false }, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await setInterestSettings(f.B.user.id, caseId, { mode: "NONE", recoveryCosts: false }, "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await setInterestSettings(f.A.user.id, caseId, { mode: "CONTRACTUAL", ratePct: "10.00", source: "smlouva čl. 5", recoveryCosts: false }, "sandbox")).toEqual({ ok: true });
+    const v = await interestOf(caseId);
+    expect(v.result.items[0].rate).toMatchObject({ ratePct: "10.00", source: "smlouva čl. 5" });
+    expect(await db.auditLog.count({ where: { action: "interest.settings", entityId: caseId } })).toBe(1);
+  });
+
+  it("Platby tab shows the rate, its source, the days and the formula; a missing rate is named", async () => {
+    const caseId = await f1Case();
+    await setInterestSettings(f.A.user.id, caseId, { mode: "STATUTORY", recoveryCosts: false }, "sandbox");
+    sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    const render = async () =>
+      renderToStaticMarkup(await PaymentsPage({ params: Promise.resolve({ locale: "cs", id: caseId }), searchParams: Promise.resolve({}) })).replace(/\s/g, " ");
+    const html = await render();
+    expect(html).toContain("11,50 %");
+    expect(html).toContain(H1.sourceUrl);
+    expect(html).toContain("/ 365");
+    expect(html).toMatch(/100 000,00 Kč × 11,50 % × \d+ \/ 365/);
+
+    await db.repoRate.delete({ where: { validFrom: new Date("2026-07-01") } });
+    const missing = await render();
+    expect(missing).toContain("chybí sazba ČNB k 1. 7. 2026");
+    expect(missing).not.toContain("Zbývá uhradit");
+    await db.repoRate.create({ data: { ...H2, validFrom: new Date(H2.validFrom), enteredById: f.S.user.id } });
+  });
+
+  it("/admin/repo-sazby lists the rows with their source and the form; non-support is redirected", async () => {
+    const render = async (userId: string) => {
+      sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+      return renderToStaticMarkup(await RepoRatesPage({ params: Promise.resolve({ locale: "cs" }), searchParams: Promise.resolve({}) })).replace(/\s/g, " ");
+    };
+    const html = await render(f.S.user.id);
+    expect(html).toContain(H2.sourceUrl);
+    expect(html).toContain("4,00 %");
+    expect(html).toMatch(/<input(?=[^>]*name="sourceUrl")/);
+    await expect(render(f.A.user.id)).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") });
   });
 });

@@ -436,7 +436,8 @@
       "ledgers": "Ledgers",
       "moderation": "Moderation",
       "redaction": "Redaction",
-      "cancellations": "Cancellations"
+      "cancellations": "Cancellations",
+      "repoRates": "Repo rates"
     },
     "dashboard": {
       "title": "Queues",
@@ -728,6 +729,21 @@
       "decisionReason": "Reason for the decision",
       "cancel": "Cancel the deal",
       "reject": "Reject the request"
+    },
+    "repoRates": {
+      "title": "ČNB repo rates",
+      "intro": "The ČNB two-week repo rate valid on 1 January and 1 July (source: ČNB repo rate history). Without a row for the half-year, statutory interest is not calculated. Enter only a verified rate with its source.",
+      "validFrom": "Valid from",
+      "ratePct": "Rate (%)",
+      "sourceUrl": "Source (URL)",
+      "enteredAt": "Entered",
+      "empty": "No rate yet.",
+      "submit": "Save rate",
+      "result": {
+        "SAVED": "Rate saved.",
+        "INVALID": "The date must be 1 January or 1 July, the rate a number and the source an http(s) address.",
+        "FORBIDDEN": "You are not allowed to do this."
+      }
     }
   },
   "debtor": {
@@ -1086,7 +1102,6 @@
           "FAILED": "Failed"
         },
         "externalRef": "Bank reference",
-        "interestPending": "Interest and costs are not calculated yet; the balance is principal after payments only.",
         "balance": {
           "principal": "Principal",
           "lateInterest": "Late interest",
@@ -1115,7 +1130,39 @@
           "DUPLICATE": "A payment with this bank reference is already recorded.",
           "INVALID": "Check the date, amount and reference (and the reason for principal only).",
           "CASE_CLOSED": "The case is closed; no more payments can be recorded.",
-          "FORBIDDEN": "You are not allowed to do this."
+          "FORBIDDEN": "You are not allowed to do this.",
+          "INTEREST_SET": "Interest settings saved."
+        },
+        "interest": {
+          "title": "Late interest and costs",
+          "mode": {
+            "label": "Interest",
+            "NONE": "No interest",
+            "STATUTORY": "Statutory late interest (Gov. Reg. 351/2013: ČNB repo rate on the first day of the half-year the delay began in, + 8 pp)",
+            "CONTRACTUAL": "Contractual rate"
+          },
+          "asOf": "Calculated as of {date}, year = {basis} days, rounded to 0.01 only at the end.",
+          "item": "Item",
+          "principal": "Principal",
+          "delayFrom": "In delay from",
+          "days": "Days",
+          "rate": "Yearly rate",
+          "source": "source",
+          "formula": "Calculation",
+          "amount": "Interest",
+          "costs": "§ 3 Reg.",
+          "repo": "repo {repo} + 8 pp",
+          "missing": "ČNB rate missing for {date}",
+          "missingBalance": "The balance cannot be calculated: the ČNB rate for {dates} is missing. Support enters it with its source.",
+          "notDue": "not in delay",
+          "choice": "You choose the rate, the debtor type and § 3; Debtoria only calculates and shows the method.",
+          "settings": {
+            "title": "Interest settings",
+            "ratePct": "Contractual yearly rate (%)",
+            "source": "Source of the contractual rate (e.g. contract art. 5)",
+            "recoveryCosts": "Between businesses: CZK 1,200 per claim (§ 3 Gov. Reg. 351/2013)",
+            "submit": "Save interest settings"
+          }
         }
       },
       "history": {

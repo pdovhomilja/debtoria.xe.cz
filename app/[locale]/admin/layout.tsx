@@ -17,6 +17,7 @@ const NAV = [
   ["/payments", "payments"],
   ["/ucetnictvi", "ledgers"],
   ["/storna", "cancellations"],
+  ["/repo-sazby", "repoRates"],
   ["/disputes", "disputes"],
   ["/analytics", "analytics"],
   ["/audit", "audit"],

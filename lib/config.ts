@@ -9,6 +9,12 @@ const schemas = {
     allowOnClientInstruction: z.boolean(),
     manualAgencyCheck: z.boolean(),
   }),
+  // D3 disclosure (spec §9): longest U1 grant, when the parties are revealed, what the handover holds.
+  d3: z.object({
+    u1MaxDays: z.number().int().positive(),
+    revealPartiesAt: z.enum(["U2_CONFIRMATION", "NEVER"]),
+    handoverPackage: z.enum(["LISTED_DOCS_ONLY"]),
+  }),
   // Panel sections SPRAVOVAT / VYMÁHAT / PRODAT; off = "Připravujeme" and FEATURE_DISABLED.
   modules: z.object({ manage: z.boolean(), collect: z.boolean(), sell: z.boolean() }),
 };

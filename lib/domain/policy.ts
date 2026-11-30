@@ -10,6 +10,7 @@ export type Actor = {
   identity: IdentityStatus; // current Bank iD status of the person
   representedOrgIds: string[]; // firms support has VERIFIED this person may act for (A06)
   supportCaseIds?: string[]; // cases a live support account holds an unexpired SupportAccess for (A08)
+  grants?: { granteeOrgId: string; docVersionIds: string[] }[]; // U1 grants in force for the person's firms (A13)
 };
 
 export type Action =
@@ -25,11 +26,20 @@ export type Action =
   | "offer.view"
   | "offer.interest"
   | "channel.message" // read and write in a channel (A12); U1 and moderation rules live in lib/services/channels.ts
+  | "assessment.grant" // grant or revoke U1 on the owner's case (A13)
+  | "assessment.accept" // accept U1 terms for the grantee firm (A13)
   | "representation.submit";
 
 // Actions that bind the firm: only a person with a VERIFIED identity ("who") and a VERIFIED
 // representation of that firm ("for whom") may take them (spec §7, T02, T06).
-const BINDING: ReadonlySet<Action> = new Set(["deal.approve", "order.place", "offer.publishSell", "offer.placeBinding"]);
+const BINDING: ReadonlySet<Action> = new Set([
+  "deal.approve",
+  "order.place",
+  "offer.publishSell",
+  "offer.placeBinding",
+  "assessment.grant",
+  "assessment.accept",
+]);
 
 // What a WORKER may do, on assigned cases only.
 const WORKER_ACTIONS: ReadonlySet<Action> = new Set(["case.read", "document.read", "document.upload", "channel.message"]);
@@ -41,7 +51,8 @@ export type Resource =
 
 // NOT_FOUND for another firm's case, so a probe cannot tell whether the case exists.
 // breakGlass: allowed only through a SupportAccess row; the caller audits the read.
-export type Decision = { ok: true; breakGlass?: true } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" };
+// viaGrantOrgId: a document read by a firm outside the case under a U1 grant in force (A13).
+export type Decision = { ok: true; breakGlass?: true; viaGrantOrgId?: string } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" };
 
 const ALLOW: Decision = { ok: true };
 const FORBIDDEN: Decision = { ok: false, code: "FORBIDDEN" };
@@ -55,6 +66,14 @@ export function can(actor: Actor, action: Action, resource: Resource): Decision 
   if (!role) {
     if (action === "document.read" && resource.kind === "document" && actor.supportCaseIds?.includes(resource.caseId)) {
       return { ok: true, breakGlass: true };
+    }
+    // U1: an OWNER of a firm holding a grant in force whose scope names this version, with a VERIFIED
+    // identity (the counterparty side of a channel is its firm's owner, as for channel.message).
+    if (action === "document.read" && resource.kind === "document" && actor.identity === "VERIFIED") {
+      const g = actor.grants?.find(
+        (x) => x.docVersionIds.includes(resource.documentVersionId) && actor.memberships.some((m) => m.orgId === x.granteeOrgId && m.role === "OWNER"),
+      );
+      if (g) return { ok: true, viaGrantOrgId: g.granteeOrgId };
     }
     return resource.kind === "org" ? FORBIDDEN : NOT_FOUND;
   }

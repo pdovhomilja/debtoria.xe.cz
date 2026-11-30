@@ -156,7 +156,7 @@ chargeable is created and the button leads to the channel. There is no publish b
 "Hledat agenturu" (C01) and "Prodat" (D01) on the case card call `publishOffer`.
 
 Channel messages (A12, `lib/services/channels.ts`, page `/panel/kanal/[id]`): until U1 (an
-`AccessGrant` both sides signed, not revoked, not expired; A13 adds the flow that creates it) only
+`AccessGrant` both sides signed, not revoked, not expired) only
 structured messages from `lib/domain/message-kinds.ts` are accepted: request assessment, propose
 terms (price and/or commission, CZK/EUR), accept, decline, or a question from a fixed list. No free
 text or files. After U1, free text and `SHARED_REDACTED` versions of the offer's case go to
@@ -166,6 +166,21 @@ message higher in that queue. The receiving firm's owners get "Nová zpráva v D
 in-app and by e-mail, and nothing else. Another firm's message or attachment answers 404;
 `/panel/kanal/export` holds only the caller's own channels. Messages and moderation never create a
 `FeeCharge` or `PackageUsage`.
+
+Assessment grant U1 (A13, `lib/services/access-grants.ts`, rules in `lib/domain/visibility.ts`, the
+"Posouzení (U1)" card on `/panel/kanal/[id]`): the counterparty asks with the structured "Požádat o
+posouzení". The owner's acting person (identity and representation verified) grants a purpose,
+current `SHARED_REDACTED` versions of the case, debtor fields (name, IČ, address; never e-mail or
+phone) and a number of days up to `Config.d3.u1MaxDays` (default 14, migration `config_d3`; in
+production a TEST row refuses with `CONFIG_NOT_APPROVED`). Each grant also generates a "Výpis pro
+posouzení" (`assessment-sheet`: claim amount, due date and the granted debtor fields) and puts it into
+the scope. The counterparty's acting person accepts the terms text of the shown version
+(`ASSESSMENT_TERMS`, now `u1-terms@1`; an outdated version is refused). A grant is in force only while
+both sides signed, it is not revoked and `validUntil` has not passed, and the reader is a
+`VERIFIED` owner of the grantee firm; this is checked on every read in the channel card and in
+`/api/doc/[id]` (`guard()` loads the grants), so a revoke, expiry or suspended identity refuses the
+next request with no scheduler. The audit rows `assessment.granted/accepted/revoked` hold the scope
+and the end. Grants never create a `FeeCharge`.
 
 ## Demo accounts
 

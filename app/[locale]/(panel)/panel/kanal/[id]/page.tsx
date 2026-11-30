@@ -7,7 +7,10 @@ import { requireCreditorOrg } from "@/lib/authz";
 import { listMessages, shareableAttachments, type MessageView } from "@/lib/services/channels";
 import { QUESTIONS } from "@/lib/domain/message-kinds";
 import { Badge, Card } from "@/components/ui";
+import { env } from "@/lib/env";
+import { assessmentMaxDays, grantableDocuments, readAssessment } from "@/lib/services/access-grants";
 import { sendFreeAction, sendStructuredAction } from "./actions";
+import { Assessment } from "./assessment";
 
 const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
 const FIELD = "rounded-[5px] border border-rule bg-transparent p-2 text-sm outline-none focus:border-accent";
@@ -51,6 +54,10 @@ export default async function ChannelPage({ params, searchParams }: PageProps<"/
   const result = await listMessages(user.id, org.id, id);
   if (!result.ok) notFound();
   const files = result.assessment ? await shareableAttachments(user.id, org.id, id) : [];
+  const u1 = await readAssessment(user.id, org.id, id);
+  if (!u1.ok) notFound();
+  const maxDays = u1.side === "OWNER" ? await assessmentMaxDays(env.APP_ENV) : null;
+  const grantable = maxDays ? await grantableDocuments(user.id, org.id, id) : [];
   const refused = (await searchParams).refused;
   const tr = (key: string, vars: Record<string, string | number> = {}) => t(dict, `panel.channel.${key}`, vars, locale);
   const hidden = (
@@ -162,6 +169,7 @@ export default async function ChannelPage({ params, searchParams }: PageProps<"/
           ) : null}
         </div>
       </Card>
+      <Assessment side={u1.side} grants={u1.grants} inForce={u1.inForce} documents={grantable} maxDays={maxDays ?? 0} dict={dict} locale={locale} hidden={hidden} />
       <a href={`/${locale}/panel/kanal/export`} className="text-[13px] underline hover:text-accent">
         {tr("export")}
       </a>

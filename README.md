@@ -310,6 +310,22 @@ the limit → `CASE_LIMIT_REACHED`, in READ_ONLY → `READ_ONLY`, no plan row �
 `DRAFT` and the wizard links to the plan picker. Archiving or closing a case never frees its slot.
 READ_ONLY blocks activation only; reading, messaging and notifications keep working.
 
+Stripe billing (B03, `lib/providers/stripe-billing.ts`). `PROVIDER_BILLING=stripe` (default `fake`)
+switches billing to Stripe and needs `STRIPE_SECRET_KEY` (test mode only: an `sk_live_` key is refused
+for now) and `STRIPE_WEBHOOK_SECRET`. Price IDs come from `Plan.stripePriceIds`
+(`{ "MONTH": "price_…", "YEAR": "price_…" }`); a plan without one answers `BILLING_UNAVAILABLE`. "Zaplatit"
+opens a Stripe Checkout session (subscription with metadata `orgId`, `planCode`, `period`) and returns to
+`/panel/tarif?result=CHECKOUT_PENDING`; nothing changes until Stripe calls the webhook. A firm with a
+Stripe subscription gets "Spravovat platby a faktury" (customer portal). Fee invoices: one Stripe invoice
+per `FeeCharge` (metadata `feeChargeId`, idempotency keys derived from its ID, sent for payment in 14
+days; VAT only in the metadata until the billing entity is decided, spec O15). Webhook endpoint
+`POST /api/billing/webhook` (Stripe API version `2026-11-18.endive`, events `invoice.paid` and
+`customer.subscription.deleted`): signature checked (bad or older than 5 min → 400), test-mode events
+refused in production and live events in sandbox (`ENVIRONMENT_MISMATCH`, 400), each event ID applied once
+(`ProviderEvent`). A paid subscription invoice sets the firm ACTIVE until the billed period's end
+(`subscription.paid`), a paid fee invoice records one `FeePayment` (`fee.paid`), a deleted subscription
+sets `CANCELED` (`subscription.canceled`).
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).
@@ -393,6 +409,8 @@ change:
 - `IdentityProvider` / `ScreeningProvider` → a real KYC/KYB + AML/sanctions screening vendor.
 - `PspProvider` → a real payment service provider (or escrow provider, if the money-flow model
   changes from direct-to-agency-plus-commission-invoicing).
+- `BillingProvider` → selected by `PROVIDER_BILLING` (not by country): the fake by default, Stripe
+  with `PROVIDER_BILLING=stripe` (`billingProvider()`, see Stripe billing above).
 - `EmailProvider` → a transactional email provider.
 - `DocumentRenderer` → currently renders HTML documents; swap/extend for real PDF/A generation.
 - `Storage` (`lib/providers/storage.ts`) already talks to real MinIO/S3 — point it at a

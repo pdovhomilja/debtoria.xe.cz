@@ -55,6 +55,7 @@ app — ships in **EN, DE, CZ, SK, PL, HU, RU, UA** from day one.
 | 11 | [Security & infrastructure](./11-security-and-infra.md) | Threat model, data protection, backups, observability |
 | 12 | [What you may have forgotten + risks](./12-forgotten-and-risks.md) | Proactive gaps, open questions, risk register |
 | 13 | [Roadmap & MVP](./13-roadmap-and-mvp.md) | Phased plan, MVP scope, milestones |
+| 14 | [Production e-mail](./14-production-email.md) | SMTP env, SPF/DKIM checklist, bounce webhook |
 
 ## 4. Executive summary
 

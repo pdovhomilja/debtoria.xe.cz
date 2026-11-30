@@ -669,7 +669,10 @@ change:
   (sent + 7 days, § 142a OSŘ; `lib/domain/presuit.ts`). `tests/int/dispatch.test.ts` tests the SMTP
   adapter only when `SMTP_TEST_URL` and `MAILPIT_API` are set (CI starts mailpit; locally
   `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.34.0`). Notifications (`notify()`) still
-  use the fake only (`NotificationEmailProvider`).
+  use the fake only (`NotificationEmailProvider`). Bounces (E02): the provider's webhook
+  `POST /api/email/bounce` (Resend format, Standard Webhooks signature with `EMAIL_WEBHOOK_SECRET`;
+  unset → 503) sets the matching Dispatch to BOUNCED ("Nedoručeno" on the card); a bounce never
+  counts as delivery. Production setup and the SPF/DKIM checklist: `docs/14-production-email.md`.
 - `SmsProvider` (automatic SMS to debtors, B12) → the sandbox fake only (`lib/providers/fakes/sms.ts`,
   delivery receipts replayable); no SMS provider is chosen for v1, so production SMS is off
   (`SMS_OFF`). SMS is paid automation: a firm on a paid plan orders a package on `/panel/balicky`

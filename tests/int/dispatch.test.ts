@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { db } from "@/lib/db";
 import { F1 } from "@/prisma/f1";
@@ -14,7 +16,9 @@ vi.mock("@/lib/providers/storage", () => ({
     get: async (key: string) => bucket.get(key)!,
   },
 }));
-vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox", APP_URL: "https://debtoria.test", PROVIDER_EMAIL: "outbox" } }));
+// EMAIL_WEBHOOK_SECRET: a made-up Standard Webhooks secret (whsec_ + base64 key) for the bounce webhook tests (E02).
+const WEBHOOK_SECRET = vi.hoisted(() => "whsec_" + Buffer.from("debtoria-e02-test-signing-key-32b").toString("base64"));
+vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox", APP_URL: "https://debtoria.test", PROVIDER_EMAIL: "outbox", EMAIL_WEBHOOK_SECRET: WEBHOOK_SECRET } }));
 vi.mock("server-only", () => ({}));
 let sessionCookie: string | undefined;
 vi.mock("next/headers", () => ({
@@ -26,6 +30,7 @@ const { generateCaseDocument } = await import("@/lib/services/documents");
 const { sendReminder } = await import("@/lib/services/dispatch");
 const { default: OutboxPage } = await import("@/app/[locale]/admin/outbox/page");
 const { default: DocumentsPage } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/dokumenty/page");
+const { POST: bounceWebhook } = await import("@/app/api/email/bounce/route");
 
 async function signIn(userId: string) {
   sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
@@ -286,6 +291,117 @@ describe("screens (B09)", () => {
     await signIn(f.A.user.id);
     const html = renderToStaticMarkup(await DocumentsPage({ params: Promise.resolve({ locale: "cs", id: caseId }), searchParams: Promise.resolve({}) }));
     expect(html.replace(/\s/g, " ")).toContain("Nejdříve lze podat: 7. 12. 2026");
+  });
+});
+
+// Bounces (E02): the provider's webhook (Resend format, signed the Standard Webhooks / Svix way) finds the
+// Dispatch by its providerRef (the SMTP Message-ID). The fixture is Resend's documented email.bounced payload.
+const bounceFixture = JSON.parse(readFileSync("tests/fixtures/resend/email-bounced.json", "utf8"));
+
+function signedWebhook(event: unknown, { secret = WEBHOOK_SECRET, at = Date.now() } = {}): Request {
+  const body = JSON.stringify(event);
+  const id = `msg_${Math.random().toString(36).slice(2)}`;
+  const ts = String(Math.floor(at / 1000));
+  const key = Buffer.from(secret.slice("whsec_".length), "base64");
+  const sig = createHmac("sha256", key).update(`${id}.${ts}.${body}`).digest("base64");
+  return new Request("https://debtoria.test/api/email/bounce", {
+    method: "POST",
+    headers: { "content-type": "application/json", "svix-id": id, "svix-timestamp": ts, "svix-signature": `v1,${sig}` },
+    body,
+  });
+}
+
+const eventFor = (providerRef: string, type = "email.bounced") => ({ ...bounceFixture, type, data: { ...bounceFixture.data, message_id: providerRef } });
+
+async function sentReminder(key: string) {
+  const caseId = await f1Case();
+  const versionId = await reminderOn(caseId);
+  const sent = await sendReminder(f.A.user.id, versionId, key, "sandbox");
+  if (!sent.ok) throw new Error(sent.code);
+  return { caseId, versionId, dispatch: await db.dispatch.findUniqueOrThrow({ where: { id: sent.dispatchId } }) };
+}
+
+describe("bounces (E02)", () => {
+  it("a bounce fixture → BOUNCED on the right Dispatch only, one audit row, and the card shows \"Nedoručeno\"", async () => {
+    const hit = await sentReminder("bounce-hit");
+    const other = await sentReminder("bounce-other");
+
+    const res = await bounceWebhook(signedWebhook(eventFor(hit.dispatch.providerRef!)));
+    expect(res.status).toBe(200);
+
+    expect((await db.dispatch.findUniqueOrThrow({ where: { id: hit.dispatch.id } })).status).toBe("BOUNCED");
+    expect((await db.dispatch.findUniqueOrThrow({ where: { id: other.dispatch.id } })).status).toBe("ACCEPTED");
+    expect(await db.auditLog.count({ where: { action: "email.bounced", entityId: hit.dispatch.id } })).toBe(1);
+
+    await signIn(f.A.user.id);
+    const html = renderToStaticMarkup(await DocumentsPage({ params: Promise.resolve({ locale: "cs", id: hit.caseId }), searchParams: Promise.resolve({}) }));
+    expect(html).toContain("Nedoručeno");
+    expect(html).not.toContain("Přijato");
+  });
+
+  it("a wrong secret, a stale timestamp or a changed body → 401 and nothing changes; a repeat and an unknown Message-ID change nothing", async () => {
+    const { dispatch } = await sentReminder("bounce-refused");
+    const event = eventFor(dispatch.providerRef!);
+    expect((await bounceWebhook(signedWebhook(event, { secret: "whsec_" + Buffer.from("someone-else").toString("base64") }))).status).toBe(401);
+    expect((await bounceWebhook(signedWebhook(event, { at: Date.now() - 10 * 60_000 }))).status).toBe(401);
+    const tampered = signedWebhook(eventFor("<other@debtoria.test>"));
+    const forged = new Request(tampered.url, { method: "POST", headers: tampered.headers, body: JSON.stringify(event) });
+    expect((await bounceWebhook(forged)).status).toBe(401);
+    expect((await db.dispatch.findUniqueOrThrow({ where: { id: dispatch.id } })).status).toBe("ACCEPTED");
+
+    expect((await bounceWebhook(signedWebhook(event))).status).toBe(200);
+    expect((await bounceWebhook(signedWebhook(event))).status).toBe(200); // the provider retries
+    expect(await db.auditLog.count({ where: { action: "email.bounced", entityId: dispatch.id } })).toBe(1);
+
+    const before = await db.dispatch.findMany({ orderBy: { id: "asc" }, select: { id: true, status: true } });
+    const unknown = await bounceWebhook(signedWebhook(eventFor("<not-ours@elsewhere.example>")));
+    expect(unknown.status).toBe(200);
+    expect(await unknown.json()).toMatchObject({ matched: false });
+    const delivered = await bounceWebhook(signedWebhook(eventFor(dispatch.providerRef!, "email.delivered")));
+    expect(await delivered.json()).toMatchObject({ ignored: true });
+    expect(await db.dispatch.findMany({ orderBy: { id: "asc" }, select: { id: true, status: true } })).toEqual(before);
+  });
+
+  it("a complaint → BOUNCED too; a delivered e-mail that bounces later → BOUNCED; a FAILED one stays FAILED", async () => {
+    const complained = await sentReminder("complaint-1");
+    await bounceWebhook(signedWebhook(eventFor(complained.dispatch.providerRef!, "email.complained")));
+    expect((await db.dispatch.findUniqueOrThrow({ where: { id: complained.dispatch.id } })).status).toBe("BOUNCED");
+
+    const late = await sentReminder("late-bounce");
+    await db.dispatch.update({ where: { id: late.dispatch.id }, data: { status: "DELIVERED" } });
+    await bounceWebhook(signedWebhook(eventFor(late.dispatch.providerRef!)));
+    expect((await db.dispatch.findUniqueOrThrow({ where: { id: late.dispatch.id } })).status).toBe("BOUNCED");
+
+    const failed = await sentReminder("failed-then-bounce");
+    await db.dispatch.update({ where: { id: failed.dispatch.id }, data: { status: "FAILED" } });
+    await bounceWebhook(signedWebhook(eventFor(failed.dispatch.providerRef!)));
+    expect((await db.dispatch.findUniqueOrThrow({ where: { id: failed.dispatch.id } })).status).toBe("FAILED");
+  });
+
+  it("a bounce never counts as delivery: not in the evidence list, no debtor link, no § 142a filing day", async () => {
+    const { caseId, versionId, dispatch } = await sentReminder("bounce-evidence");
+    await bounceWebhook(signedWebhook(eventFor(dispatch.providerRef!)));
+    const list = await generateCaseDocument(f.A.user.id, caseId, "EVIDENCE_LIST", "sandbox", ASOF);
+    if (!list.ok) throw new Error(list.code);
+    const v = await db.documentVersion.findUniqueOrThrow({ where: { id: list.id } });
+    expect(bucket.get(v.objectKey)!.content.toString("utf8")).not.toContain(dispatch.contentSha256);
+    const { SENT_TO_DEBTOR } = await import("@/lib/services/document-links");
+    expect(await db.documentVersion.count({ where: { id: versionId, ...SENT_TO_DEBTOR } })).toBe(0);
+
+    // A bounced pre-suit demand gives no earliest filing day (B15 sends it, a row stands in here).
+    const presuitCase = await f1Case();
+    await db.case.update({ where: { id: presuitCase }, data: { manageStage: "REMINDED" } });
+    const presuit = await generateCaseDocument(f.A.user.id, presuitCase, "PRESUIT_DRAFT", "sandbox", ASOF);
+    if (!presuit.ok) throw new Error(presuit.code);
+    const pv = await db.documentVersion.findUniqueOrThrow({ where: { id: presuit.id } });
+    await db.dispatch.create({
+      data: { documentVersionId: pv.id, channel: "EMAIL", recipient: DEBTOR_EMAIL, contentSha256: pv.sha256, status: "ACCEPTED", providerRef: "<presuit-bounce@debtoria.test>", idempotencyKey: "presuit-bounce" },
+    });
+    await bounceWebhook(signedWebhook(eventFor("<presuit-bounce@debtoria.test>")));
+    await signIn(f.A.user.id);
+    const html = renderToStaticMarkup(await DocumentsPage({ params: Promise.resolve({ locale: "cs", id: presuitCase }), searchParams: Promise.resolve({}) }));
+    expect(html).toContain("Nedoručeno");
+    expect(html).not.toContain("Nejdříve lze podat");
   });
 });
 

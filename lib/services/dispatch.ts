@@ -143,6 +143,19 @@ async function sendVersion(
   return providerRef ? { ok: true, dispatchId: queued.dispatchId } : { ok: false, code: "SEND_FAILED" };
 }
 
+// A bounce or complaint from the e-mail provider (E02): the accepted (or already delivered) e-mail with
+// this Message-ID becomes BOUNCED. A bounce never counts as delivery: BOUNCED is not evidence, opens no
+// debtor link and shows no filing day. Unknown IDs and repeats change nothing.
+export async function recordEmailBounce(messageId: string, kind: "bounce" | "complaint", environment: AppEnvironment): Promise<{ matched: boolean }> {
+  return db.$transaction(async (tx) => {
+    const d = await tx.dispatch.findFirst({ where: { channel: "EMAIL", providerRef: messageId }, select: { id: true } });
+    if (!d) return { matched: false };
+    const changed = await tx.dispatch.updateMany({ where: { id: d.id, status: { in: ["ACCEPTED", "DELIVERED"] } }, data: { status: "BOUNCED" } });
+    if (changed.count === 1) await auditTx(tx, { action: "email.bounced", entityType: "Dispatch", entityId: d.id, environment, metadata: { kind } });
+    return { matched: true };
+  });
+}
+
 // The sandbox outbox (/admin/outbox): newest first. The page checks the support role.
 export function listOutbox() {
   return db.outboxEmail.findMany({ orderBy: { createdAt: "desc" }, take: 200 });
@@ -159,6 +172,6 @@ export async function caseDispatches(userId: string | null, caseId: string) {
     orderBy: { at: "desc" },
     select: { id: true, channel: true, recipient: true, status: true, contentSha256: true, at: true, documentVersion: { select: { id: true, docType: true, version: true } } },
   });
-  // § 142a: a sent pre-suit demand shows the earliest filing day (B15 sends it).
-  return rows.map((d) => ({ ...d, earliestFiling: d.documentVersion.docType.startsWith("presuit") && d.status !== "FAILED" && d.status !== "QUEUED" ? earliestFilingDate(d.at) : null }));
+  // § 142a: a sent pre-suit demand shows the earliest filing day (B15 sends it); a bounced one does not (E02).
+  return rows.map((d) => ({ ...d, earliestFiling: d.documentVersion.docType.startsWith("presuit") && (d.status === "ACCEPTED" || d.status === "DELIVERED") ? earliestFilingDate(d.at) : null }));
 }

@@ -256,6 +256,19 @@ granted only in the transaction that marks the last step done. COLLECT gets
 rights revoked, `activeDealId` cleared). Then the deal is `HANDED_OVER`. Audit rows:
 `handover.start`, `handover.step`, `handover.blocked` (reason = the error) and `handover.done`.
 
+An agreed deal (`AGREED` or `HANDING_OVER`) is cancelled only by support, with a reason (A19,
+`lib/services/corrections.ts`, migration `cancellation`, `Config.d7.cancelAfterAgreed =
+SUPPORT_WITH_REASON`). Any owner of either side files a request with a reason on the deal screen
+("Požádat o zrušení"; one open request per deal). Support decides it on `/admin/storna`. Rejecting
+leaves the deal as it was. Cancelling sets the deal to `CANCELLED`. It also revokes the pair's U1
+grants and any `CaseRight` sourced from the deal, and clears `Case.activeDealId`; a handover in
+progress can no longer finish. Each fee field on the form is the amount that payer still owes. A
+different amount appends one `FeeCorrection` (decided − charged, key `<decision key>:<FeeCharge.id>`).
+Nothing is refunded silently, and nothing is deleted: the deal, its approvals and the original
+`FeeCharge` stay. The decision is idempotent by the form's key: a resend returns the stored result
+and writes no second correction. Audit rows: `deal.cancel_request` (the requester and their reason),
+`deal.cancelled` / `deal.cancel_rejected` (the support user, the reason, the time and the correction IDs).
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

@@ -434,7 +434,8 @@
       "representation": "Company representation",
       "ledgers": "Ledgers",
       "moderation": "Moderation",
-      "redaction": "Redaction"
+      "redaction": "Redaction",
+      "cancellations": "Cancellations"
     },
     "dashboard": {
       "title": "Queues",
@@ -706,6 +707,20 @@
       "open": "Open",
       "approve": "Approve",
       "reject": "Reject"
+    },
+    "cancellations": {
+      "title": "Deal cancellations",
+      "intro": "Requests to cancel an agreed deal. Cancelling or rejecting needs a reason. The deal, its approvals and the original fee stay; a fee change is recorded as a correction.",
+      "empty": "No open requests.",
+      "refused": "The decision cannot be made ({code}).",
+      "case": "Case",
+      "requestedBy": "Requested by",
+      "reason": "Reason given",
+      "decision": "Decision",
+      "fee": "Fee that remains: {payer} (charged {amount})",
+      "decisionReason": "Reason for the decision",
+      "cancel": "Cancel the deal",
+      "reject": "Reject the request"
     }
   },
   "debtor": {
@@ -1287,6 +1302,14 @@
         "rightsNote": "Rights to the case start only after the last step.",
         "retry": "Retry",
         "continue": "Continue the handover"
+      },
+      "cancel": {
+        "title": "Cancel the deal",
+        "note": "An agreed deal can only be cancelled by Debtoria support, with a reason. The fee is not refunded automatically: support decides the amount.",
+        "reason": "Why do you want to cancel the deal",
+        "submit": "Request cancellation",
+        "requested": "Your cancellation request was sent to support.",
+        "cancelled": "Support cancelled this deal. Access to shared documents has ended; the history and the fee stay on record."
       }
     }
   },

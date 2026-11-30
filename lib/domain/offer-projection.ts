@@ -10,7 +10,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const OfferSummary = z.object({
   amountBand: z.enum(["<10k", "10k-50k", "50k-250k", ">250k"]),
   currency: z.string(),
-  ageDays: z.number().int().nullable(), // days past the due date at publishing
+  ageDays: z.number().int().nullable(), // stored: days past the due date at publishing (negative = not yet due); view: overdue days, never below 0
   claimType: z.enum(["BUSINESS", "CONSUMER"]),
   district: z.string().nullable(),
   disputeState: z.enum(["NONE", "DISPUTED", "RESUMED"]),
@@ -39,7 +39,7 @@ export function buildOfferSummary(
     summary: {
       amountBand: amountBand(c.amount),
       currency: c.currency,
-      ageDays: c.dueDate ? Math.max(0, Math.floor((now.getTime() - c.dueDate.getTime()) / DAY)) : null,
+      ageDays: c.dueDate ? Math.floor((now.getTime() - c.dueDate.getTime()) / DAY) : null,
       claimType: c.debtorKind,
       district: typeof district === "string" && district.trim() ? district.trim() : null,
       disputeState: c.disputeState,
@@ -71,6 +71,6 @@ export function projectOffer(
     publishedAt: row.publishedAt,
     own: row.case.ownerOrgId === viewer.viewerOrgId,
     interested: viewer.interested,
-    summary: { ...summary, ageDays: summary.ageDays === null ? null : summary.ageDays + aged },
+    summary: { ...summary, ageDays: summary.ageDays === null ? null : Math.max(0, summary.ageDays + aged) },
   };
 }

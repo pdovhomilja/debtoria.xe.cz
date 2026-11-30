@@ -33,11 +33,14 @@ describe("buildOfferSummary: the U0 whitelist", () => {
     expect(summary.district).toBeNull();
   });
 
-  it("labels a disputed claim DISPUTED and a claim without evidence CLAIMED; no due date or not yet due means no age", () => {
+  it("labels a disputed claim DISPUTED and a claim without evidence CLAIMED; no due date means no age", () => {
     expect(buildOfferSummary({ ...f1, disputeState: "DISPUTED" }, now).evidenceLevel).toBe("DISPUTED");
     expect(buildOfferSummary({ ...f1, evidenceCount: 0 }, now).evidenceLevel).toBe("CLAIMED");
     expect(buildOfferSummary({ ...f1, dueDate: null }, now).summary.ageDays).toBeNull();
-    expect(buildOfferSummary({ ...f1, dueDate: new Date("2026-08-01") }, now).summary.ageDays).toBe(0);
+  });
+
+  it("stores a claim not yet due as negative days, so it can age from its due date", () => {
+    expect(buildOfferSummary({ ...f1, dueDate: new Date("2026-08-08T12:00:00Z") }, now).summary.ageDays).toBe(-30);
   });
 });
 
@@ -57,5 +60,22 @@ describe("projectOffer: what a counterparty receives", () => {
       interested: false,
       summary: { ...buildOfferSummary(f1, now).summary, ageDays: 20 },
     });
+  });
+});
+
+describe("projectOffer: age of a claim published before its due date (A11 review #2)", () => {
+  const publishedAt = now;
+  const stored = buildOfferSummary({ ...f1, dueDate: new Date("2026-08-08T12:00:00Z") }, publishedAt).summary; // due in 30 days
+  const ageOn = (day: number) =>
+    projectOffer(
+      { id: "o1", type: "SELL", publishedAt, summary: stored, case: { ownerOrgId: "org-a" } },
+      { viewerOrgId: "org-b", interested: false },
+      new Date(publishedAt.getTime() + day * 24 * 60 * 60 * 1000),
+    ).summary.ageDays;
+
+  it("shows 0 days overdue until the due date, then counts from the due date", () => {
+    expect(ageOn(10)).toBe(0);
+    expect(ageOn(30)).toBe(0);
+    expect(ageOn(40)).toBe(10);
   });
 });

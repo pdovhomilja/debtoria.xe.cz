@@ -59,6 +59,10 @@ export default async function NewClaimCasePage({ params, searchParams }: PagePro
           {tr("vatId")}
           <input name="vatId" className={FIELD} />
         </label>
+        <label className="flex flex-col gap-2 text-sm">
+          {tr("email")}
+          <input name="email" type="email" className={FIELD} />
+        </label>
         <p className="text-sm text-ink/70">{tr("addressNote")}</p>
         {(["street", "city", "zip"] as const).map((k) => (
           <label key={k} className="flex flex-col gap-2 text-sm">

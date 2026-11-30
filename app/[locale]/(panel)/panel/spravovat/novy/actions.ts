@@ -40,6 +40,7 @@ export async function createClaimCaseAction(formData: FormData): Promise<void> {
         name: text(formData, "name") ?? "",
         countryCode: formData.get("countryCode") === "SK" ? "SK" : "CZ",
         vatId: text(formData, "vatId"),
+        email: text(formData, "email"),
         address: street || city || zip ? { street: street ?? "", city: city ?? "", zip: zip ?? "" } : undefined,
       },
       debtorKind: formData.get("debtorKind") === "CONSUMER" ? "CONSUMER" : "BUSINESS",

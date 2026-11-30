@@ -370,6 +370,11 @@ export async function generateCaseDocument(
       orderBy: { createdAt: "asc" },
       select: { id: true, docType: true, version: true, origin: true, createdAt: true },
     });
+    const dispatches = await tx.dispatch.findMany({
+      where: { documentVersion: { caseId }, status: { in: ["ACCEPTED", "DELIVERED"] } },
+      orderBy: { at: "asc" },
+      select: { documentVersionId: true, channel: true, recipient: true, contentSha256: true, at: true, documentVersion: { select: { docType: true } } },
+    });
     const inputs: DocumentInputs = {
       asOf,
       reference: c.reference,
@@ -385,6 +390,7 @@ export async function generateCaseDocument(
       },
       balance: interest.balance,
       caseFile: caseFile.map((v) => ({ ...v, createdAt: v.createdAt.toISOString() })),
+      dispatches: dispatches.map(({ documentVersion, at, ...d }) => ({ ...d, docType: documentVersion.docType, at: at.toISOString() })),
     };
 
     const last = await tx.documentVersion.findFirst({ where: { caseId, docType }, orderBy: { version: "desc" }, select: { version: true } });

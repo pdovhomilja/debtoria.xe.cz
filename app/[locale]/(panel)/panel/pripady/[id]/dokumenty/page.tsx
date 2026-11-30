@@ -1,20 +1,29 @@
+import { randomUUID } from "node:crypto";
 import { t } from "@/lib/i18n/t";
 import { fmtDate } from "@/lib/i18n/format";
 import { UPLOAD_KINDS } from "@/lib/services/documents";
+import { caseDispatches } from "@/lib/services/dispatch";
+import { requireCreditorOrg } from "@/lib/authz";
 import { Card, Table } from "@/components/ui";
 import { CardShell, openCard } from "../card-shell";
-import { uploadDocumentAction, uploadRedactedAction } from "./actions";
+import { sendReminderAction, uploadDocumentAction, uploadRedactedAction } from "./actions";
 
 const UPLOAD_RESULTS = ["UPLOADED", "BAD_FILE"];
 const REDACT_RESULTS = ["REDACTED", "BAD_FILE", "NOT_FOUND"];
+const SEND_RESULTS = ["SENT", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "WRONG_STAGE", "SENDING", "SEND_FAILED", "NOT_FOUND"];
 const BUTTON =
   "inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
 
 export default async function CaseDocumentsPage({ params, searchParams }: PageProps<"/[locale]/panel/pripady/[id]/dokumenty">) {
   const { locale, dict, card } = await openCard(params);
-  const { upload, redact } = await searchParams;
+  const { upload, redact, send } = await searchParams;
   const uploadKey = typeof upload === "string" ? (UPLOAD_RESULTS.includes(upload) ? upload : "FORBIDDEN") : null;
   const redactKey = typeof redact === "string" ? (REDACT_RESULTS.includes(redact) ? redact : "FORBIDDEN") : null;
+  const sendKey = typeof send === "string" ? (SEND_RESULTS.includes(send) ? send : "FORBIDDEN") : null;
+  const { user } = await requireCreditorOrg();
+  const dispatches = await caseDispatches(user.id, card.overview.id);
+  // The newest reminder version is the current one; older ones are superseded and cannot be sent.
+  const reminder = card.documents.filter((d) => d.source === "version" && d.name === "reminder").at(-1);
   const originals = card.documents.filter((d) => d.source === "version" && d.share === "ORIGINAL");
   const kind = (name: string) => t(dict, `wizard.step3.kind.${name.replace(/-redacted$/, "")}`, {}, locale);
   return (
@@ -69,6 +78,60 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
             </Table>
           </div>
         )}
+        <section className="flex flex-col gap-3 border-t border-rule pt-6">
+          <h2 className="font-display text-xl font-medium">{t(dict, "panel.card.documents.send.title", {}, locale)}</h2>
+          {sendKey ? (
+            <Card className={sendKey === "SENT" ? "border-signal-green" : "border-signal"}>
+              <p className="text-sm" role="status">
+                {t(dict, `panel.card.documents.send.result.${sendKey}`, {}, locale)}
+              </p>
+            </Card>
+          ) : null}
+          {reminder ? (
+            <form action={sendReminderAction} className="flex flex-col gap-3">
+              <input type="hidden" name="locale" value={locale} />
+              <input type="hidden" name="caseId" value={card.overview.id} />
+              <input type="hidden" name="versionId" value={reminder.id} />
+              <input type="hidden" name="idempotencyKey" value={randomUUID()} />
+              <p className="max-w-2xl text-sm text-ink/70">{t(dict, "panel.card.documents.send.note", {}, locale)}</p>
+              <button type="submit" className={BUTTON}>
+                <span>{t(dict, "panel.card.documents.send.submit", {}, locale)}</span>
+                <span aria-hidden>→</span>
+              </button>
+            </form>
+          ) : (
+            <p className="text-sm text-ink/70">{t(dict, "panel.card.documents.send.none", {}, locale)}</p>
+          )}
+          {dispatches.length > 0 ? (
+            <div className="overflow-x-auto">
+              <Table>
+                <thead>
+                  <tr>
+                    <th>{t(dict, "panel.card.documents.send.at", {}, locale)}</th>
+                    <th>{t(dict, "panel.card.documents.name", {}, locale)}</th>
+                    <th>{t(dict, "panel.card.documents.send.recipient", {}, locale)}</th>
+                    <th>{t(dict, "panel.card.documents.send.status", {}, locale)}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dispatches.map((d) => (
+                    <tr key={d.id}>
+                      <td className="font-mono">{fmtDate(d.at, locale)}</td>
+                      <td>
+                        {kind(d.documentVersion.docType)} · v{d.documentVersion.version}
+                        {d.earliestFiling ? (
+                          <p className="text-sm">{t(dict, "panel.card.documents.send.earliestFiling", { date: fmtDate(new Date(`${d.earliestFiling}T12:00:00Z`), locale) }, locale)}</p>
+                        ) : null}
+                      </td>
+                      <td>{d.recipient}</td>
+                      <td>{t(dict, `panel.card.documents.send.statusLabel.${d.status}`, {}, locale)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </div>
+          ) : null}
+        </section>
         <form action={uploadDocumentAction} className="flex flex-col gap-3 border-t border-rule pt-6">
           <input type="hidden" name="locale" value={locale} />
           <input type="hidden" name="caseId" value={card.overview.id} />

@@ -36,7 +36,8 @@ export type Action =
   | "claim.edit" // add, correct and confirm claim items (B01)
   | "case.activate" // DRAFT → ACTIVE, uses one of the firm's monthly slots (B01): owners only
   | "plan.choose" // start a trial or pay a plan for the firm (B02): binding, like an order
-  | "payment.record"; // record a debtor payment, set the allocation mode (B04): owners, or an agency owner with a mandate
+  | "payment.record" // record a debtor payment, set the allocation mode (B04): owners, or an agency owner with a mandate
+  | "dispatch.send"; // send a document to the debtor ("Odeslat upomínku", B09): owners only, on an explicit click
 
 // Actions that bind the firm: only a person with a VERIFIED identity ("who") and a VERIFIED
 // representation of that firm ("for whom") may take them (spec §7, T02, T06).

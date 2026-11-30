@@ -437,7 +437,8 @@
       "moderation": "Moderace",
       "redaction": "Začernění",
       "cancellations": "Storna",
-      "repoRates": "Repo sazby"
+      "repoRates": "Repo sazby",
+      "outbox": "Odchozí e-maily"
     },
     "dashboard": {
       "title": "Fronty",
@@ -745,6 +746,15 @@
         "INVALID": "Datum musí být 1. 1. nebo 1. 7., sazba číslo a zdroj adresa http(s).",
         "FORBIDDEN": "K této akci nemáte oprávnění."
       }
+    },
+    "outbox": {
+      "title": "Odchozí e-maily (sandbox)",
+      "intro": "Zprávy, které by aplikace odeslala e-mailem. V sandboxu (PROVIDER_EMAIL=outbox) se nic neodesílá, zpráva skončí tady. Příloha je uložena u dokumentu případu, zde je její SHA-256.",
+      "empty": "Zatím žádná zpráva.",
+      "createdAt": "Vytvořeno",
+      "to": "Příjemce",
+      "message": "Zpráva",
+      "attachments": "Přílohy"
     }
   },
   "debtor": {
@@ -1087,6 +1097,34 @@
           "PENDING": "začerněno · čeká na kontrolu",
           "APPROVED": "začerněno · schváleno ke sdílení",
           "REJECTED": "začerněno · zamítnuto"
+        },
+        "send": {
+          "title": "Odeslání dlužníkovi",
+          "note": "Upomínka odejde e-mailem na adresu dlužníka uloženou u případu, jako příloha v přesné uložené podobě. Odeslání se zapíše jako doklad (příjemce, otisk obsahu, ID zprávy). Odesílá jen vlastník firmy, a jen tímto kliknutím.",
+          "submit": "Odeslat upomínku",
+          "none": "Nejdřív vygenerujte upomínku.",
+          "at": "Odesláno",
+          "recipient": "Příjemce",
+          "status": "Stav",
+          "earliestFiling": "Nejdříve lze podat: {date}",
+          "statusLabel": {
+            "QUEUED": "Ve frontě",
+            "ACCEPTED": "Přijato",
+            "FAILED": "Selhalo",
+            "DELIVERED": "Doručeno",
+            "BOUNCED": "Nedoručitelné"
+          },
+          "result": {
+            "SENT": "Upomínka odeslána.",
+            "NOT_SENDABLE": "Odeslat jde jen aktuální verzi upomínky.",
+            "NO_RECIPIENT": "Dlužník nemá uložený e-mail.",
+            "DISPUTED": "Dlužník pohledávku rozporuje: odesílání je pozastavené, dokud spor neukončíte.",
+            "WRONG_STAGE": "V tomto stavu případu se upomínka neodesílá.",
+            "SENDING": "Upomínka se právě odesílá. Za chvíli obnovte stránku.",
+            "SEND_FAILED": "Odeslání selhalo, zkuste to znovu.",
+            "NOT_FOUND": "Dokument nebyl nalezen.",
+            "FORBIDDEN": "Upomínku může odeslat jen vlastník firmy."
+          }
         }
       },
       "payments": {
@@ -1410,6 +1448,7 @@
       "debtorName": "Jméno / obchodní firma",
       "country": "Země",
       "vatId": "IČ / DIČ",
+      "email": "E-mail dlužníka (pro odeslání upomínky)",
       "street": "Ulice a číslo",
       "city": "Město",
       "zip": "PSČ",

@@ -24,6 +24,7 @@ export const claimCaseInputSchema = z.object({
     name: z.string().trim().min(1),
     countryCode: z.enum(["CZ", "SK"]),
     vatId: z.string().trim().min(1).optional(),
+    email: z.string().trim().email().optional(), // where "Odeslat upomínku" sends (B09)
     address: z.object({ street: z.string().trim().min(1), city: z.string().trim().min(1), zip: z.string().trim().min(1) }).optional(),
   }),
   debtorKind: z.enum(["BUSINESS", "CONSUMER"]),

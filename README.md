@@ -269,6 +269,17 @@ Nothing is refunded silently, and nothing is deleted: the deal, its approvals an
 and writes no second correction. Audit rows: `deal.cancel_request` (the requester and their reason),
 `deal.cancelled` / `deal.cancel_rejected` (the support user, the reason, the time and the correction IDs).
 
+An authorised controller gets a case's audit trail from support (A20, `lib/services/audit-export.ts`,
+`GET /api/admin/audit-export?caseId=…&reason=…[&format=csv]`, form "Export auditu případu" on
+`/admin/audit`). Support or admin only, and a reason is required. Each export writes an
+`audit.export` audit row (who, reason) and an `ExportLog` row (`AUDIT_EXPORT`). The export is one flat
+table. `chain` rows walk case → documents → offers → channels → U1 grants → deals → versions →
+approvals → fee charges → handover → rights, each with its parent's ID. Approvals carry user, org,
+identity verification, representation and version. `audit` rows are every `AuditLog` row about an ID
+of that chain (or with one of its versions). It holds IDs and hashes only: document sha256, terms hash,
+and sha256 of each audit row's metadata and reason. No names, no e-mails, no text. The chain starts at
+the case until claim items exist (B01).
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

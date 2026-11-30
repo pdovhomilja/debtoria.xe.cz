@@ -8,6 +8,7 @@ import { sha256hex } from "../lib/ids";
 import { hashPassword } from "../lib/auth/password";
 import { scoreBid } from "../lib/domain/scoring";
 import { seedPriceList } from "./price-list";
+import { seedDocumentTemplates } from "./document-templates";
 import { F1, syntheticInvoicePdf } from "./f1";
 import { activateCase, addClaimItem, confirmClaimItem, createClaimCase } from "../lib/services/claims";
 import { env } from "../lib/env";
@@ -162,6 +163,9 @@ async function main() {
 
   await seedPriceList(db);
   console.log("Seeded price list (TEST): 6 plans + COLLECT/SELL fee schedules v1, v2 per environment");
+
+  await seedDocumentTemplates(db);
+  console.log("Seeded document templates (PLACEHOLDER): CS claim statement, reminder");
 
   // ---------- demo case: OPEN_FOR_BIDS with listing + 1 bid ----------
   //

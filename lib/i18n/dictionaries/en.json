@@ -887,7 +887,8 @@
       "debtor.notice": "A new case notice was issued to the debtor.",
       "debtor.payment_reminder": "A payment reminder was sent to the debtor.",
       "debtor.final_notice": "A final notice was sent to the debtor.",
-      "debtor.request": "The debtor sent a request about case {reference} from the portal."
+      "debtor.request": "The debtor sent a request about case {reference} from the portal.",
+      "wanted.match": "A new SELL offer matches your search: {link}"
     }
   },
   "sign": {
@@ -1747,6 +1748,47 @@
         "button": "Order the highlight",
         "unavailable": "The highlight cannot be ordered now.",
         "done": "The offer is highlighted."
+      },
+      "bids": {
+        "title": "Buyers' offers",
+        "intro": "Buyers' binding offers on this claim, oldest first. Buyers are shown by pseudonym until the deal is confirmed. Picking approves nothing; the deal exists only once both sides confirm the same version.",
+        "empty": "No offers yet.",
+        "pick": "Pick and open the deal"
+      }
+    },
+    "buy": {
+      "title": "I'm buying",
+      "intro": "Published SELL offers. You see only the summary: neither the seller nor the debtor is named.",
+      "empty": "No offer matches the filter.",
+      "open": "Open",
+      "back": "Back to I'm buying",
+      "filter": {
+        "minAmount": "Amount from (CZK)",
+        "maxAmount": "Amount up to (CZK)",
+        "claimType": "Debtor type",
+        "district": "District",
+        "any": "Any",
+        "apply": "Filter",
+        "reset": "Clear filter",
+        "note": "Amounts are compared by band; the exact claim amount is not shown before a deal."
+      },
+      "wanted": {
+        "title": "Looking for",
+        "intro": "Save what you are looking for. When a matching offer is published you get a notice without details.",
+        "save": "Save search",
+        "close": "Remove",
+        "empty": "You are not looking for anything yet.",
+        "any": "any",
+        "from": "from {amount} CZK",
+        "to": "up to {amount} CZK"
+      },
+      "binding": {
+        "title": "Binding offer",
+        "intro": "A price offer is binding: a verified person sends it for your firm. The fee arises only once both sides confirm the deal.",
+        "price": "Price (CZK)",
+        "submit": "Send binding offer",
+        "current": "Your offer (version {n}) has been sent.",
+        "openDeal": "Open the deal"
       }
     }
   },

@@ -888,7 +888,8 @@
       "debtor.notice": "Dlužníkovi bylo zasláno oznámení o případu.",
       "debtor.payment_reminder": "Dlužníkovi byla zaslána upomínka platby.",
       "debtor.final_notice": "Dlužníkovi byla zaslána poslední výzva.",
-      "debtor.request": "Dlužník poslal z portálu žádost k případu {reference}."
+      "debtor.request": "Dlužník poslal z portálu žádost k případu {reference}.",
+      "wanted.match": "Nová nabídka PRODAT odpovídá vašemu hledání: {link}"
     }
   },
   "sign": {
@@ -1748,6 +1749,47 @@
         "button": "Objednat zvýraznění",
         "unavailable": "Zvýraznění teď nelze objednat.",
         "done": "Nabídka je zvýrazněná."
+      },
+      "bids": {
+        "title": "Nabídky kupujících",
+        "intro": "Závazné nabídky kupujících k této pohledávce, od nejstarší. Kupující jsou do potvrzení dohody uvedeni pod pseudonymem. Výběr nic neschvaluje; dohoda vznikne až potvrzením stejné verze oběma stranami.",
+        "empty": "Zatím žádná nabídka.",
+        "pick": "Vybrat a otevřít dohodu"
+      }
+    },
+    "buy": {
+      "title": "Kupuji",
+      "intro": "Zveřejněné nabídky PRODAT. Vidíte jen souhrn: prodávající ani dlužník nejsou uvedeni.",
+      "empty": "Žádná nabídka neodpovídá filtru.",
+      "open": "Otevřít",
+      "back": "Zpět na Kupuji",
+      "filter": {
+        "minAmount": "Částka od (Kč)",
+        "maxAmount": "Částka do (Kč)",
+        "claimType": "Typ dlužníka",
+        "district": "Okres",
+        "any": "Libovolný",
+        "apply": "Filtrovat",
+        "reset": "Zrušit filtr",
+        "note": "Částky se porovnávají po pásmech, přesná výše pohledávky se před dohodou nezobrazuje."
+      },
+      "wanted": {
+        "title": "Hledám",
+        "intro": "Uložte, co hledáte. Když vyjde odpovídající nabídka, přijde vám upozornění bez podrobností.",
+        "save": "Uložit hledání",
+        "close": "Zrušit",
+        "empty": "Zatím nic nehledáte.",
+        "any": "jakýkoli",
+        "from": "od {amount} Kč",
+        "to": "do {amount} Kč"
+      },
+      "binding": {
+        "title": "Závazná nabídka",
+        "intro": "Nabídka ceny je závazná: odesílá ji ověřená osoba za vaši firmu. Poplatek vzniká až potvrzením dohody oběma stranami.",
+        "price": "Cena (Kč)",
+        "submit": "Odeslat závaznou nabídku",
+        "current": "Vaše nabídka (verze {n}) je odeslaná.",
+        "openDeal": "Otevřít dohodu"
       }
     }
   },

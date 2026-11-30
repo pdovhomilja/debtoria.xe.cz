@@ -7,11 +7,14 @@ import { t } from "@/lib/i18n/t";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
 import { quoteListingAd, readOffer } from "@/lib/services/offers";
+import { compareProposals } from "@/lib/services/deals";
+import { fmtMoney } from "@/lib/i18n/format";
 import { Badge, Card } from "@/components/ui";
 import { Summary } from "../../../_offers/offer-pages";
 import { highlightAction } from "../actions";
 
 // One of the firm's own SELL offers (D01): its U0 summary and the paid "Zvýraznit" with the price shown first.
+// D02: the buyers' binding offers, oldest first, each opening its deal for approval (picking writes nothing).
 export default async function OwnOfferPage({ params, searchParams }: PageProps<"/[locale]/panel/prodat/nabizim/[offerId]">) {
   const { locale, offerId } = await params;
   if (!isLocale(locale)) notFound();
@@ -21,6 +24,7 @@ export default async function OwnOfferPage({ params, searchParams }: PageProps<"
   const read = await readOffer(user.id, org.id, offerId, env.APP_ENV);
   if (!read.ok || read.offer.type !== "SELL" || !read.offer.own) notFound();
   const quote = await quoteListingAd(user.id, offerId, env.APP_ENV);
+  const bids = await compareProposals(user.id, org.id, offerId);
   const result = (await searchParams).result;
 
   return (
@@ -34,6 +38,26 @@ export default async function OwnOfferPage({ params, searchParams }: PageProps<"
           {read.offer.highlighted ? <Badge tone="success">{t(dict, "panel.offers.highlighted", {}, locale)}</Badge> : null}
         </div>
         <Summary offer={read.offer} dict={dict} locale={locale} />
+      </Card>
+      <Card>
+        <h2 className="mb-2 text-lg">{tr("bids.title")}</h2>
+        <p className="mb-4 max-w-2xl text-sm text-ink/70">{tr("bids.intro")}</p>
+        {!bids.ok || bids.proposals.length === 0 ? (
+          <p className="text-sm text-ink/70">{tr("bids.empty")}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {bids.proposals.map((p) => (
+              <li key={p.dealId} data-deal-id={p.dealId} className="flex flex-wrap items-center gap-4 text-sm">
+                <span className="font-mono">{p.agency}</span>
+                <span className="font-mono">{p.price ? fmtMoney(p.price.amount, p.price.currency, locale) : "—"}</span>
+                <Badge tone={p.status === "AWAITING_COUNTERPARTY" ? "warning" : "default"}>{t(dict, `panel.deal.status.${p.status}`, {}, locale)}</Badge>
+                <Link href={`/${locale}/panel/dohoda/${p.dealId}`} className="text-[13px] underline hover:text-accent">
+                  {tr("bids.pick")}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
       <Card>
         <h2 className="mb-2 text-lg">{tr("highlight.title")}</h2>

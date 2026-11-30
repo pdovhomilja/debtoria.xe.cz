@@ -170,6 +170,20 @@ one `FeeCharge(LISTING_AD)` in one transaction (policy `order.place`, binding). 
 repeat, a new key or a parallel click charges nothing more. A highlighted offer is listed first and
 marked "Zvýrazněno" for buyers while it stays published. Publishing without the ad charges nothing.
 
+Buyer view Kupuji (D02, `/panel/prodat/kupuji`). Lists published SELL offers (the same U0 summary),
+filtered by amount, debtor type and district. Amounts are compared by band (the exact amount never
+leaves the server, so a filter cannot narrow it down); district matches case-insensitively. "Hledám"
+(`WantedProfile`: min/max amount, debtor types, `ACTIVE|CLOSED`; policy `wanted.save`, owners only)
+only filters and notifies: when a SELL offer is first published, the owners of every other firm with a
+matching active profile get the `wanted.match` notification with nothing but the link
+`/panel/prodat/kupuji/<offerId>`. On an offer's page the buyer sends a binding purchase offer
+(`placeBindingOffer`): it opens the firm's channel and proposes a price as a `DealVersion` (a new
+price = version n+1). A buyer's price on a SELL deal, from this page or from the channel, needs a
+verified identity + representation (policy `offer.placeBinding`, else `IDENTITY_REQUIRED` /
+`REPRESENTATION_REQUIRED`) and charges nothing. The seller sees the buyers' offers, oldest first and
+by pseudonym, on `/panel/prodat/nabizim/[offerId]` and opens the one it picks on `/panel/dohoda/[id]`;
+the fee arises only when both sides confirm the same version.
+
 Manage → Collect (C01). "Hledat agenturu" on the case card overview (`/panel/pripady/[id]`, action in
 `panel/vymahat/actions.ts`) publishes the COLLECT offer of the same case: no new case or claim item,
 and `Offer.balance` keeps the card's balance at that moment (claim items, interest, § 3 costs minus

@@ -89,3 +89,23 @@ export function projectOffer(
     summary: { ...summary, ageDays: summary.ageDays === null ? null : Math.max(0, summary.ageDays + aged) },
   };
 }
+
+// Kupuji filter (D02): amount by band overlap (the exact amount never leaves the server, so a filter
+// cannot narrow it down), claim type, district (case-insensitive). Unset fields match anything.
+export type OfferFilter = { minAmount?: string; maxAmount?: string; claimType?: DebtorKind; district?: string };
+
+const BAND_RANGE: Record<OfferSummary["amountBand"], [number, number]> = {
+  "<10k": [0, 10_000],
+  "10k-50k": [10_000, 50_000],
+  "50k-250k": [50_000, 250_000],
+  ">250k": [250_000, Infinity],
+};
+
+export function matchesFilter(s: OfferSummary, f: OfferFilter): boolean {
+  const [lo, hi] = BAND_RANGE[s.amountBand];
+  if (f.minAmount !== undefined && hi < Number(f.minAmount)) return false;
+  if (f.maxAmount !== undefined && lo > Number(f.maxAmount)) return false;
+  if (f.claimType && s.claimType !== f.claimType) return false;
+  if (f.district && s.district?.toLocaleLowerCase("cs") !== f.district.trim().toLocaleLowerCase("cs")) return false;
+  return true;
+}

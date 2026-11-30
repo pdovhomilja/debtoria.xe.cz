@@ -41,6 +41,7 @@ export type Action =
   | "payment.record" // record a debtor payment, set the allocation mode (B04): owners, or an agency owner with a mandate
   | "dispatch.send" // send a document to the debtor ("Odeslat upomínku", B09), or activate automatic reminders (B11): owners only, on an explicit click
   | "legal.order" // order an attorney's review on the case and choose the shared documents (B14): binding, owners only
+  | "wanted.save" // save or remove the firm's Kupuji "hledám" profile (D02): owners only, binds nothing
   | "dispute.resume"; // resume escalation and scheduled debtor messages after a dispute, with a reason (B11): owners only
 
 // Actions that bind the firm: only a person with a VERIFIED identity ("who") and a VERIFIED

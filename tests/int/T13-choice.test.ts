@@ -11,10 +11,11 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
 }));
 
-const { publishOffer, expressInterest } = await import("@/lib/services/offers");
+const { publishOffer, expressInterest, placeBindingOffer } = await import("@/lib/services/offers");
 const { proposeTerms, compareProposals, pickProposal, approveDeal, confirmDeal } = await import("@/lib/services/deals");
 const { default: ProposalsPage } = await import("@/app/[locale]/(panel)/panel/vymahat/[offerId]/page");
 const { default: AgencyListingPage } = await import("@/app/[locale]/agency/listings/[id]/page");
+const { default: OwnSellOfferPage } = await import("@/app/[locale]/(panel)/panel/prodat/nabizim/[offerId]/page");
 
 async function signIn(userId: string) {
   sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
@@ -172,5 +173,60 @@ describe("T13 agency pages", () => {
     const render = async (id: string) => renderToStaticMarkup(await AgencyListingPage({ params: Promise.resolve({ locale: "cs", id }), searchParams: Promise.resolve({}) }));
     expect(await render(await listingOn("MANUAL", "CZ-T13-NEW"))).not.toMatch(/name="successFeePct"/);
     expect(await render(await listingOn("LEGACY", "CZ-T13-OLD"))).toMatch(/name="successFeePct"/);
+  });
+});
+
+// D02: buyers' binding purchase offers on the SELL offer of the deal world (F1 of A). B offers first,
+// C later with a better price; A picks C.
+describe("T13 owner picks by price (buyers)", () => {
+  let bOffer: { dealId: string; versionId: string };
+  let cOffer: { dealId: string; versionId: string };
+
+  beforeAll(async () => {
+    const { f, offerId: sellOfferId } = w;
+    const place = async (who: "B" | "C", price: string) => {
+      const r = await placeBindingOffer(f[who].user.id, f[who].org.id, sellOfferId, { price }, "sandbox");
+      if (!r.ok) throw new Error(r.code);
+      return r;
+    };
+    bOffer = await place("B", "250000");
+    await new Promise((r) => setTimeout(r, 20)); // C's offer is strictly later
+    cOffer = await place("C", "280000");
+  });
+
+  it("shows A both binding offers with their prices, B first, buyers by pseudonym only, 0 FeeCharge", async () => {
+    const { f } = w;
+    const r = await compareProposals(f.A.user.id, f.A.org.id, w.offerId);
+    if (!r.ok) throw new Error(r.code);
+    expect(r.type).toBe("SELL");
+    expect(r.proposals.map((p) => [p.dealId, p.price])).toEqual([
+      [bOffer.dealId, { amount: "250000.00", currency: "CZK" }],
+      [cOffer.dealId, { amount: "280000.00", currency: "CZK" }],
+    ]);
+    expect(await db.feeCharge.count({ where: { dealId: { in: [bOffer.dealId, cOffer.dealId] } } })).toBe(0);
+
+    await signIn(f.A.user.id);
+    const html = renderToStaticMarkup(await OwnSellOfferPage({ params: Promise.resolve({ locale: "cs", offerId: w.offerId }), searchParams: Promise.resolve({}) }));
+    expect(html.indexOf(orgPseudonym(f.B.org.id))).toBeGreaterThan(-1);
+    expect(html.indexOf(orgPseudonym(f.B.org.id))).toBeLessThan(html.indexOf(orgPseudonym(f.C.org.id)));
+    expect(html.replace(/\s/g, " ")).toMatch(/280 000,00/);
+    expect(html).toContain(`/cs/panel/dohoda/${cOffer.dealId}`);
+    for (const name of [f.B.org.legalName, f.C.org.legalName]) expect(html).not.toContain(name);
+  });
+
+  it("A picks C and agrees with C: the deal is with C, B's deal has no approval and no fee", async () => {
+    const { f } = w;
+    const before = await tableCounts();
+    expect(await pickProposal(f.A.user.id, f.A.org.id, cOffer.dealId)).toEqual({ ok: true, dealId: cOffer.dealId, versionId: cOffer.versionId });
+    expect(await tableCounts()).toEqual(before);
+
+    expect(await approveDeal(f.A.user.id, f.A.org.id, cOffer.versionId, "sandbox")).toEqual({ ok: true, status: "AWAITING_COUNTERPARTY" });
+    expect(await db.feeCharge.count({ where: { dealId: { in: [bOffer.dealId, cOffer.dealId] } } })).toBe(0);
+    expect(await confirmDeal(f.C.user.id, f.C.org.id, cOffer.versionId, "t13-buyer", "sandbox")).toMatchObject({ ok: true, status: "AGREED", dealId: cOffer.dealId });
+
+    expect((await db.case.findUniqueOrThrow({ where: { id: w.caseId } })).activeDealId).toBe(cOffer.dealId);
+    expect(await db.approval.count({ where: { dealVersion: { dealId: bOffer.dealId } } })).toBe(0);
+    expect(await db.feeCharge.count({ where: { dealId: bOffer.dealId } })).toBe(0);
+    expect(await db.feeCharge.count({ where: { dealId: cOffer.dealId } })).toBeGreaterThan(0);
   });
 });

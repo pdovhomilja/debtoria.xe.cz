@@ -1,12 +1,14 @@
-import { Prisma, type AppEnvironment, type DealType, type EvidenceLevel } from "@prisma/client";
+import { z } from "zod";
+import { DebtorKind, Prisma, type AppEnvironment, type DealType, type EvidenceLevel } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx, withAudit } from "@/lib/audit";
 import { ConfigMissing, ConfigNotApproved, getConfig, moduleEnabled, type PanelModule } from "@/lib/config";
 import { agencyAdmitted, entryVerdict } from "@/lib/domain/agency-entry";
 import { assertOfferTransition } from "@/lib/domain/offer-machine";
-import { buildOfferSummary, evidenceLabelsAllowed, projectOffer, type OfferView } from "@/lib/domain/offer-projection";
+import { buildOfferSummary, evidenceLabelsAllowed, matchesFilter, projectOffer, type OfferFilter, type OfferSummary, type OfferView } from "@/lib/domain/offer-projection";
 import { guard, guardAudited, type GuardFailure } from "@/lib/services/guard";
 import { caseInterest, pragueToday } from "@/lib/services/interest";
+import { proposeTerms } from "@/lib/services/deals";
 
 type Refused = GuardFailure | { ok: false; code: "FEATURE_DISABLED" };
 type EntryRefused = { ok: false; code: "ENTRY_RULE" | "MISSING_REPO_RATE" | "EVIDENCE_LEVEL" };
@@ -56,6 +58,7 @@ export async function publishOffer(
   const kase = await db.case.findUniqueOrThrow({
     where: { id: caseId },
     select: {
+      ownerOrgId: true,
       manageStage: true,
       amount: true,
       currency: true,
@@ -94,7 +97,7 @@ export async function publishOffer(
   const data = { summary, evidenceLevel, status: "PUBLISHED" as const, publishedById: userId!, publishedAt: now, balance, clientInstructionAt: clientInstruction ? now : null };
 
   try {
-    return await withAudit(async (tx) => {
+    const published = await withAudit(async (tx) => {
       const offer = open
         ? await tx.offer.update({ where: { id: open.id, status: "DRAFT" }, data, select: { id: true } })
         : await tx.offer.create({ data: { caseId, type, ...data }, select: { id: true } });
@@ -112,6 +115,8 @@ export async function publishOffer(
         },
       };
     });
+    if (type === "SELL") await notifyWanted(published.offerId, summary, kase.ownerOrgId);
+    return published;
   } catch (e) {
     // A concurrent publish got there first: P2002 on Offer_one_open_per_case_type (create) or
     // P2025 when the draft was already published (update). Return the offer it published.
@@ -181,6 +186,7 @@ export async function listOffers(
   orgId: string,
   type: DealType,
   environment: AppEnvironment,
+  filter: OfferFilter = {},
 ): Promise<Refused | { ok: true; offers: OfferView[] }> {
   const allowed = await guard(userId, "offer.view", { kind: "org", orgId });
   if (!allowed.ok) return allowed;
@@ -190,7 +196,9 @@ export async function listOffers(
   const rows = await db.offer.findMany({ where, select: VIEW_SELECT(orgId), orderBy: { publishedAt: "desc" } });
   const ads = await highlightedIds(rows.map((r) => r.id));
   const now = new Date();
-  const offers = rows.map((r) => projectOffer(r, { viewerOrgId: orgId, interested: r.channels.length > 0, highlighted: ads.has(r.id) }, now));
+  const offers = rows
+    .map((r) => projectOffer(r, { viewerOrgId: orgId, interested: r.channels.length > 0, highlighted: ads.has(r.id) }, now))
+    .filter((o) => matchesFilter(o.summary, filter));
   // Highlighted offers first (D01), each group newest first.
   return { ok: true, offers: [...offers.filter((o) => o.highlighted), ...offers.filter((o) => !o.highlighted)] };
 }
@@ -331,18 +339,93 @@ export async function orderListingAd(
   }
 }
 
-// Stub (A05): a buyer's binding offer, acting for its own firm. Real deals arrive with A15/A16.
+// ---------- Kupuji "hledám" profiles (D02) ----------
+
+const AMOUNT = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/);
+const WantedInput = z
+  .strictObject({ minAmount: AMOUNT.optional(), maxAmount: AMOUNT.optional(), claimTypes: z.array(z.enum(DebtorKind)).default([]) })
+  .refine((w) => w.minAmount === undefined || w.maxAmount === undefined || Number(w.minAmount) <= Number(w.maxAmount));
+
+export async function saveWantedProfile(
+  userId: string | null,
+  orgId: string,
+  input: unknown,
+  environment: AppEnvironment,
+): Promise<GuardFailure | { ok: false; code: "INVALID" } | { ok: true; id: string }> {
+  const allowed = await guard(userId, "wanted.save", { kind: "org", orgId });
+  if (!allowed.ok) return allowed;
+  const parsed = WantedInput.safeParse(input);
+  if (!parsed.success) return { ok: false, code: "INVALID" };
+  const { minAmount, maxAmount, claimTypes } = parsed.data;
+  return withAudit(async (tx) => {
+    const row = await tx.wantedProfile.create({ data: { orgId, minAmount, maxAmount, claimTypes: [...new Set(claimTypes)], createdById: userId! }, select: { id: true } });
+    return { result: { ok: true as const, id: row.id }, audit: { actorId: userId!, action: "wanted.save", entityType: "WantedProfile", entityId: row.id, environment, ...allowed.acting } };
+  });
+}
+
+export async function closeWantedProfile(userId: string | null, orgId: string, id: string, environment: AppEnvironment): Promise<GuardFailure | { ok: true }> {
+  const allowed = await guard(userId, "wanted.save", { kind: "org", orgId });
+  if (!allowed.ok) return allowed;
+  const row = await db.wantedProfile.findFirst({ where: { id, orgId }, select: { status: true } });
+  if (!row) return NOT_FOUND;
+  if (row.status === "CLOSED") return { ok: true };
+  return withAudit(async (tx) => {
+    await tx.wantedProfile.update({ where: { id }, data: { status: "CLOSED", closedAt: new Date() } });
+    return { result: { ok: true as const }, audit: { actorId: userId!, action: "wanted.close", entityType: "WantedProfile", entityId: id, environment, ...allowed.acting } };
+  });
+}
+
+export async function listWantedProfiles(userId: string | null, orgId: string) {
+  const allowed = await guard(userId, "offer.view", { kind: "org", orgId });
+  if (!allowed.ok) return allowed;
+  const rows = await db.wantedProfile.findMany({
+    where: { orgId, status: "ACTIVE" },
+    select: { id: true, minAmount: true, maxAmount: true, claimTypes: true },
+    orderBy: { createdAt: "asc" },
+  });
+  return {
+    ok: true as const,
+    profiles: rows.map((r) => ({ ...r, minAmount: r.minAmount?.toFixed(2) ?? null, maxAmount: r.maxAmount?.toFixed(2) ?? null })),
+  };
+}
+
+// A SELL offer was just published: the owners of every other firm with a matching active profile get
+// a content-free notice (only the link, spec §7). notify() is loaded here, not at the top: its
+// providers build the storage client from env at import, which the offer tests do not configure.
+async function notifyWanted(offerId: string, summary: OfferSummary, ownerOrgId: string) {
+  const profiles = await db.wantedProfile.findMany({ where: { status: "ACTIVE", orgId: { not: ownerOrgId } }, select: { orgId: true, minAmount: true, maxAmount: true, claimTypes: true } });
+  const orgIds = new Set(
+    profiles
+      .filter((p) => (p.claimTypes.length === 0 || p.claimTypes.includes(summary.claimType)) && matchesFilter(summary, { minAmount: p.minAmount?.toString(), maxAmount: p.maxAmount?.toString() }))
+      .map((p) => p.orgId),
+  );
+  if (orgIds.size === 0) return;
+  const { notify } = await import("@/lib/services/notify");
+  const owners = await db.membership.findMany({ where: { organizationId: { in: [...orgIds] }, role: "OWNER", user: { deletedAt: null } }, select: { userId: true } });
+  for (const m of owners) await notify(m.userId, "wanted.match", { link: `/panel/prodat/kupuji/${offerId}` });
+}
+
+// Kupuji (D02): a buyer firm's binding purchase offer on a published SELL offer = a deal in its channel
+// whose DealVersion carries the price (input as for proposeTerms: { price, currency? }). Needs the
+// buyer's verified identity + representation (T02); it opens the channel like "Mám zájem" and creates
+// nothing chargeable: the fee arises only on agreement. A new price on the same deal makes version n+1.
 export async function placeBindingOffer(
   userId: string | null,
   orgId: string,
+  offerId: string,
+  input: unknown,
   environment: AppEnvironment,
-): Promise<GuardFailure | { ok: false; code: "NOT_IMPLEMENTED" }> {
+): Promise<
+  | Refused
+  | { ok: false; code: "NOT_FOUND" | "OWN_OFFER" }
+  | Exclude<Awaited<ReturnType<typeof proposeTerms>>, { ok: true }>
+  | { ok: true; dealId: string; versionId: string; n: number }
+> {
   const allowed = await guardAudited(userId, "offer.placeBinding", { kind: "org", orgId }, environment);
   if (!allowed.ok) return allowed;
-  // Until A15 writes the real row: record the allowed decision with who acted and for whom.
-  await withAudit(async () => ({
-    result: undefined,
-    audit: { actorId: userId!, action: "offer.placeBinding.allowed", entityType: "Organization", entityId: orgId, environment, ...allowed.acting },
-  }));
-  return { ok: false, code: "NOT_IMPLEMENTED" };
+  const offer = await db.offer.findFirst({ where: { id: offerId, type: "SELL", ...PUBLISHED() }, select: { id: true } });
+  if (!offer) return NOT_FOUND;
+  const channel = await expressInterest(userId, orgId, offerId, environment);
+  if (!channel.ok) return channel;
+  return proposeTerms(userId, orgId, channel.channelId, input, environment);
 }

@@ -68,6 +68,11 @@ export default async function PanelSectionPage({
                 {t(dict, "panel.offers.title", {}, locale)}
               </Link>
             ) : null}
+            {view?.slug === "kupuji" ? (
+              <Link href={`/${locale}/panel/prodat/kupuji`} className="ml-4 mt-3 inline-block text-[13px] underline hover:text-accent">
+                {t(dict, "panel.buy.title", {}, locale)}
+              </Link>
+            ) : null}
             {view?.slug === "nabizim" ? (
               <Link href={`/${locale}/panel/prodat/nabizim`} className="ml-4 mt-3 inline-block text-[13px] underline hover:text-accent">
                 {t(dict, "panel.ownOffers.title", {}, locale)}

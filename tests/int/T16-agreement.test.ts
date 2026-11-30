@@ -34,11 +34,11 @@ const { default: CasesPage } = await import("@/app/[locale]/agency/cases/page");
 const { GET: getFile } = await import("@/app/api/files/[...key]/route");
 
 const listing = async (userId: string, id: string) => {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
   return renderToStaticMarkup(await ListingPage({ params: Promise.resolve({ locale: "cs", id }), searchParams: Promise.resolve({}) } as never));
 };
 const workspace = async (userId: string, id: string) => {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
   return renderToStaticMarkup(await WorkspacePage({ params: Promise.resolve({ locale: "cs", id }) } as never));
 };
 
@@ -219,7 +219,7 @@ describe("T16 agency: COLLECT handover", () => {
     expect(html).not.toContain(outside);
     // The package lists documents only (Config handoverPackage LISTED_DOCS_ONLY): no debtor details.
     for (const leak of [f.D.name, "d@fixtures.test"]) expect(html).not.toContain(leak);
-    sessionCookie = (await db.session.create({ data: { userId: f.X.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    sessionCookie = (await db.session.create({ data: { userId: f.X.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     const list = renderToStaticMarkup(await CasesPage({ params: Promise.resolve({ locale: "cs" }) } as never));
     expect(list).toContain(`/cs/agency/cases/${caseId}`);
     expect(list).not.toContain(f.D.name);
@@ -258,7 +258,7 @@ describe("T16 agency: COLLECT handover", () => {
     const { f } = w;
     const x = await db.agency.findUniqueOrThrow({ where: { organizationId: f.X.org.id } });
     const file = async (key: string) => {
-      sessionCookie = (await db.session.create({ data: { userId: f.X.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+      sessionCookie = (await db.session.create({ data: { userId: f.X.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
       return (await getFile(new Request(`http://localhost/api/files/${key}`), { params: Promise.resolve({ key: key.split("/") }) } as never)).status;
     };
     // A deal-handed case: the right opens only the package (/api/doc), not the case's raw files.

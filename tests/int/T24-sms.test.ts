@@ -212,7 +212,7 @@ describe("T03 firm separation, worker limits", () => {
 
 describe("Balíčky page", () => {
   it("shows A the orderable SMS_10 (TEST price) and each package's units left and state", async () => {
-    sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     const html = renderToStaticMarkup(await PackagesPage({ params: Promise.resolve({ locale: "cs" }), searchParams: Promise.resolve({ result: "PACKAGE_EXHAUSTED" }) })).replace(/\s/g, " ");
     expect(html).toMatch(/<input[^>]*(?=[^>]*name="packageCode")(?=[^>]*value="SMS_10")[^>]*>/);
     expect(html).toContain("250,00 Kč");

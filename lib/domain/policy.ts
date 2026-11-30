@@ -9,6 +9,7 @@ export type Actor = {
   assignedCaseIds: string[];
   identity: IdentityStatus; // current Bank iD status of the person
   representedOrgIds: string[]; // firms support has VERIFIED this person may act for (A06)
+  mfa: boolean; // the person has confirmed a TOTP second factor (E03)
   supportCaseIds?: string[]; // cases a live support account holds an unexpired SupportAccess for (A08)
   grants?: { granteeOrgId: string; docVersionIds: string[] }[]; // U1 grants in force for the person's firms (A13)
   mandateOrgIds?: string[]; // the person's firms holding an unrevoked AGENCY_MANDATE on the target case (B04)
@@ -58,6 +59,9 @@ const BINDING: ReadonlySet<Action> = new Set([
   "legal.order",
 ]);
 
+// Actions that need the person's second factor (E03): every binding action, and publishing any offer.
+const MFA_ACTIONS: ReadonlySet<Action> = new Set([...BINDING, "offer.publishCollect"]);
+
 // What a WORKER may do, on assigned cases only.
 const WORKER_ACTIONS: ReadonlySet<Action> = new Set(["case.read", "document.read", "document.upload", "claim.edit", "channel.message", "deal.read"]);
 
@@ -71,13 +75,14 @@ export type Resource =
 // viaGrantOrgId: a document read by a firm outside the case under a U1 grant in force (A13).
 // viaMandateOrgId: the agency firm acting on the case under its AGENCY_MANDATE (B04), or reading its handover package (C03).
 // viaAttorneyOrgId: the attorney's firm reading a version the client shared in a legal order (B14).
-export type Decision = { ok: true; breakGlass?: true; viaGrantOrgId?: string; viaMandateOrgId?: string; viaAttorneyOrgId?: string } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" };
+export type Decision = { ok: true; breakGlass?: true; viaGrantOrgId?: string; viaMandateOrgId?: string; viaAttorneyOrgId?: string } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" | "MFA_REQUIRED" };
 
 const ALLOW: Decision = { ok: true };
 const FORBIDDEN: Decision = { ok: false, code: "FORBIDDEN" };
 const NOT_FOUND: Decision = { ok: false, code: "NOT_FOUND" };
 const IDENTITY_REQUIRED: Decision = { ok: false, code: "IDENTITY_REQUIRED" };
 const REPRESENTATION_REQUIRED: Decision = { ok: false, code: "REPRESENTATION_REQUIRED" };
+const MFA_REQUIRED: Decision = { ok: false, code: "MFA_REQUIRED" };
 
 export function can(actor: Actor, action: Action, resource: Resource): Decision {
   const orgId = resource.kind === "org" ? resource.orgId : resource.ownerOrgId;
@@ -113,9 +118,11 @@ export function can(actor: Actor, action: Action, resource: Resource): Decision 
     return resource.kind === "org" ? FORBIDDEN : NOT_FOUND;
   }
   if (role === "OWNER") {
-    if (!BINDING.has(action)) return ALLOW;
-    if (actor.identity !== "VERIFIED") return IDENTITY_REQUIRED;
-    return actor.representedOrgIds.includes(orgId) ? ALLOW : REPRESENTATION_REQUIRED;
+    if (BINDING.has(action)) {
+      if (actor.identity !== "VERIFIED") return IDENTITY_REQUIRED;
+      if (!actor.representedOrgIds.includes(orgId)) return REPRESENTATION_REQUIRED;
+    }
+    return MFA_ACTIONS.has(action) && !actor.mfa ? MFA_REQUIRED : ALLOW;
   }
 
   // Any member sees the U0 marketplace for their firm (A11); "Mám zájem" stays with the owner.

@@ -6,16 +6,19 @@ const ORG_Z = "org-z";
 const CASE_1 = "case-1"; // A's case, assigned to the worker
 const CASE_2 = "case-2"; // A's case, not assigned
 
-const owner: Actor = { userId: "a", memberships: [{ orgId: ORG_A, role: "OWNER" }], assignedCaseIds: [], identity: "VERIFIED", representedOrgIds: [ORG_A] };
-const worker: Actor = { userId: "a-w", memberships: [{ orgId: ORG_A, role: "WORKER" }], assignedCaseIds: [CASE_1], identity: "VERIFIED", representedOrgIds: [] };
-const other: Actor = { userId: "z", memberships: [{ orgId: ORG_Z, role: "OWNER" }], assignedCaseIds: [CASE_1], identity: "VERIFIED", representedOrgIds: [ORG_Z] };
-const nobody: Actor = { userId: "n", memberships: [], assignedCaseIds: [], identity: "VERIFIED", representedOrgIds: [] };
+const owner: Actor = { userId: "a", memberships: [{ orgId: ORG_A, role: "OWNER" }], assignedCaseIds: [], identity: "VERIFIED", representedOrgIds: [ORG_A], mfa: true };
+const worker: Actor = { userId: "a-w", memberships: [{ orgId: ORG_A, role: "WORKER" }], assignedCaseIds: [CASE_1], identity: "VERIFIED", representedOrgIds: [], mfa: true };
+const other: Actor = { userId: "z", memberships: [{ orgId: ORG_Z, role: "OWNER" }], assignedCaseIds: [CASE_1], identity: "VERIFIED", representedOrgIds: [ORG_Z], mfa: true };
+const nobody: Actor = { userId: "n", memberships: [], assignedCaseIds: [], identity: "VERIFIED", representedOrgIds: [], mfa: true };
 const unverified: Actor = { ...owner, userId: "a-u", identity: "NOT_VERIFIED" };
 const pending: Actor = { ...owner, userId: "a-p", identity: "IN_PROGRESS" };
 const rejected: Actor = { ...owner, userId: "a-r", identity: "REJECTED" };
 const suspended: Actor = { ...owner, userId: "a-s", identity: "SUSPENDED" };
 // Verified person, but support has not verified (or has revoked) the authority to act for A (A06).
 const unrepresented: Actor = { ...owner, userId: "a-n", representedOrgIds: [] };
+// E03: verified and represented, but no confirmed second factor.
+const noMfa: Actor = { ...owner, userId: "a-m", mfa: false };
+const unverifiedNoMfa: Actor = { ...unverified, userId: "a-um", mfa: false };
 const representsOtherFirm: Actor = { ...owner, userId: "a-o", memberships: [...owner.memberships, { orgId: ORG_Z, role: "OWNER" }], representedOrgIds: [ORG_Z] };
 
 const case1: Resource = { kind: "case", caseId: CASE_1, ownerOrgId: ORG_A };
@@ -34,9 +37,16 @@ const FORBIDDEN: Decision = { ok: false, code: "FORBIDDEN" };
 const NOT_FOUND: Decision = { ok: false, code: "NOT_FOUND" };
 const IDENTITY_REQUIRED: Decision = { ok: false, code: "IDENTITY_REQUIRED" };
 const REPRESENTATION_REQUIRED: Decision = { ok: false, code: "REPRESENTATION_REQUIRED" };
+const MFA_REQUIRED: Decision = { ok: false, code: "MFA_REQUIRED" };
 const BREAK_GLASS: Decision = { ok: true, breakGlass: true };
 
 const table: [string, Actor, Action, Resource, Decision][] = [
+  ["E03: owner without MFA cannot approve", noMfa, "deal.approve", case2, MFA_REQUIRED],
+  ["E03: owner without MFA cannot order", noMfa, "order.place", case2, MFA_REQUIRED],
+  ["E03: owner without MFA cannot publish a COLLECT offer", noMfa, "offer.publishCollect", case2, MFA_REQUIRED],
+  ["E03: owner without MFA cannot grant U1", noMfa, "assessment.grant", case2, MFA_REQUIRED],
+  ["E03: owner without MFA still reads the case", noMfa, "case.read", case2, ALLOW],
+  ["E03: identity is checked before MFA", unverifiedNoMfa, "deal.approve", case2, IDENTITY_REQUIRED],
   ["owner reads own case", owner, "case.read", case2, ALLOW],
   ["worker reads assigned case", worker, "case.read", case1, ALLOW],
   ["worker reads unassigned case", worker, "case.read", case2, FORBIDDEN],

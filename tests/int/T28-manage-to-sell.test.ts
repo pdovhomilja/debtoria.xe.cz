@@ -31,7 +31,7 @@ const { default: OwnOffersPage } = await import("@/app/[locale]/(panel)/panel/pr
 const { default: OwnOfferPage } = await import("@/app/[locale]/(panel)/panel/prodat/nabizim/[offerId]/page");
 
 async function signIn(userId: string) {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000), mfaVerifiedAt: new Date() } })).id;
 }
 
 let f: Fixtures;

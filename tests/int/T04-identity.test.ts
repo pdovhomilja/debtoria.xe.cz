@@ -35,7 +35,7 @@ const appEnv = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({ env: appEnv }));
 
 async function signIn(userId: string) {
-  const s = await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000) } });
+  const s = await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000), mfaVerifiedAt: new Date() } });
   sessionCookie = s.id;
 }
 const callbackRequest = (c: { state: string; code?: string; error?: string }) =>

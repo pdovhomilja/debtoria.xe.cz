@@ -24,7 +24,7 @@ const { publishOffer } = await import("@/lib/services/offers");
 const { default: ItemsStepPage } = await import("@/app/[locale]/(panel)/panel/spravovat/novy/[id]/page");
 
 async function renderItemsStep(userId: string, id: string, searchParams: Record<string, string>): Promise<string> {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
   return renderToStaticMarkup(await ItemsStepPage({ params: Promise.resolve({ locale: "cs", id }), searchParams: Promise.resolve(searchParams) }));
 }
 

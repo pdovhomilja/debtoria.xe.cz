@@ -36,7 +36,7 @@ const DAY = 86_400_000;
 const PDF = Buffer.from("%PDF-1.4 redigovaná faktura");
 
 async function as(userId: string | null) {
-  sessionCookie = userId ? (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id : undefined;
+  sessionCookie = userId ? (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id : undefined;
 }
 const download = async (userId: string | null, id: string) => {
   await as(userId);

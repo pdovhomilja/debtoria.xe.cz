@@ -217,7 +217,7 @@ describe("T33 restricted debtor page", () => {
   });
 
   it("everything lands on the owner's card", async () => {
-    const sessionId = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    const sessionId = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     jar.set("session", sessionId);
     const html = renderToStaticMarkup(await OverviewPage({ params: Promise.resolve({ locale: "cs", id: caseId }), searchParams: Promise.resolve({}) } as never)).replace(/\s/g, " ");
     jar.delete("session");

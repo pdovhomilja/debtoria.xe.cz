@@ -33,7 +33,7 @@ const { default: DocumentsPage } = await import("@/app/[locale]/(panel)/panel/pr
 const { POST: bounceWebhook } = await import("@/app/api/email/bounce/route");
 
 async function signIn(userId: string) {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
 }
 
 const ASOF = "2026-11-30";

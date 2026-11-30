@@ -209,7 +209,7 @@ describe("T21 paid listing ad (D01)", () => {
     if (!list.ok) throw new Error(list.code);
     expect(list.offers[0]).toMatchObject({ id: offerId, highlighted: true });
     expect(list.offers.find((o) => o.id === plainOfferId)).toMatchObject({ highlighted: false });
-    sessionCookie = (await db.session.create({ data: { userId: f.B.user.id, expiresAt: new Date(Date.now() + 60_000) } })).id;
+    sessionCookie = (await db.session.create({ data: { userId: f.B.user.id, expiresAt: new Date(Date.now() + 60_000), mfaVerifiedAt: new Date() } })).id;
     const html = renderToStaticMarkup(await SellListPage({ params: Promise.resolve({ locale: "cs" }) } as never));
     const cardOf = (id: string) => html.slice(html.indexOf(`data-offer-id="${id}"`)).split("</li>")[0];
     expect(cardOf(offerId)).toContain("Zvýrazněno");

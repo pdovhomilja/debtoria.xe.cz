@@ -175,7 +175,7 @@ describe("T34 part: who records, allocation mode (B04)", () => {
     const caseId = await f1Case();
     await recordPayment(f.A.user.id, caseId, pay("50000.00", "VS-PAGE"), "sandbox");
     const render = async (userId: string) => {
-      sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+      sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
       const html = renderToStaticMarkup(await PaymentsPage({ params: Promise.resolve({ locale: "cs", id: caseId }), searchParams: Promise.resolve({}) }));
       return html.replace(/\s/g, " ");
     };
@@ -276,7 +276,7 @@ describe("T26 late interest (B05)", () => {
   it("Platby tab shows the rate, its source, the days and the formula; a missing rate is named", async () => {
     const caseId = await f1Case();
     await setInterestSettings(f.A.user.id, caseId, { mode: "STATUTORY", recoveryCosts: false }, "sandbox");
-    sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     const render = async () =>
       renderToStaticMarkup(await PaymentsPage({ params: Promise.resolve({ locale: "cs", id: caseId }), searchParams: Promise.resolve({}) })).replace(/\s/g, " ");
     const html = await render();
@@ -294,7 +294,7 @@ describe("T26 late interest (B05)", () => {
 
   it("/admin/repo-sazby lists the rows with their source and the form; non-support is redirected", async () => {
     const render = async (userId: string) => {
-      sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+      sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
       return renderToStaticMarkup(await RepoRatesPage({ params: Promise.resolve({ locale: "cs" }), searchParams: Promise.resolve({}) })).replace(/\s/g, " ");
     };
     const html = await render(f.S.user.id);

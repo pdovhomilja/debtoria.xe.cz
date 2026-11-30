@@ -234,7 +234,7 @@ describe("Dokumenty tab: automatic reminders", () => {
     renderToStaticMarkup(await DocumentsPage({ params: Promise.resolve({ locale: "cs", id }), searchParams: Promise.resolve(auto ? { auto } : {}) })).replace(/\s/g, " ");
 
   it("offers the switch, then lists the steps; while disputed it asks for the reason to resume", async () => {
-    sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     const caseId = await reminderCase();
     expect(await render(caseId)).toContain("Zapnout automatické upomínky");
 

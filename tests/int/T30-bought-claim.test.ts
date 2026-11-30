@@ -32,7 +32,7 @@ const { guard } = await import("@/lib/services/guard");
 const { default: DealPage } = await import("@/app/[locale]/(panel)/panel/dohoda/[id]/page");
 const { default: CompletionPage } = await import("@/app/[locale]/admin/dokonceni/page");
 const signIn = async (userId: string) => {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
 };
 const dealPage = async (userId: string) => {
   await signIn(userId);

@@ -31,7 +31,7 @@ const { suspendIdentity } = await import("@/lib/services/identity");
 const { ASSESSMENT_TERMS } = await import("@/lib/domain/visibility");
 
 async function signIn(userId: string | null) {
-  sessionCookie = userId ? (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000) } })).id : undefined;
+  sessionCookie = userId ? (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000), mfaVerifiedAt: new Date() } })).id : undefined;
 }
 const download = (id: string) => getDoc(new Request(`http://localhost/api/doc/${id}`), { params: Promise.resolve({ id }) });
 

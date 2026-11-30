@@ -27,6 +27,8 @@ const schemas = {
   }),
   // D7 cancellation and retention (spec §9): after AGREED only support cancels, with a reason; no deletion while retention is null.
   d7: z.object({ cancelAfterAgreed: z.enum(["SUPPORT_WITH_REASON"]), retention: z.null() }),
+  // D6 tiers (spec §9, B02): days a firm keeps working after its paid period ends unpaid, then READ_ONLY.
+  d6: z.object({ graceDays: z.number().int().min(0) }),
   // Panel sections SPRAVOVAT / VYMÁHAT / PRODAT; off = "Připravujeme" and FEATURE_DISABLED.
   modules: z.object({ manage: z.boolean(), collect: z.boolean(), sell: z.boolean() }),
 };

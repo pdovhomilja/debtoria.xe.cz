@@ -1185,13 +1185,14 @@
         },
         "send": {
           "title": "Sending to the debtor",
-          "note": "The reminder goes by e-mail to the debtor address stored on the case, attached exactly as stored. The send is recorded as evidence (recipient, content hash, message ID). Only the firm's owner sends, and only with this click.",
+          "note": "The reminder goes by e-mail to the debtor address stored on the case, attached exactly as stored. The send is recorded as evidence (recipient, content hash, message ID). Only the firm's owner sends, and only with this click. The first send on a case also attaches the personal data notice (GDPR art. 14).",
           "submit": "Send reminder",
           "none": "Generate a reminder first.",
           "at": "Sent",
           "recipient": "Recipient",
           "status": "Status",
           "earliestFiling": "Earliest filing: {date}",
+          "gdprNotice": "with the personal data notice (GDPR art. 14)",
           "statusLabel": {
             "QUEUED": "Queued",
             "ACCEPTED": "Accepted",

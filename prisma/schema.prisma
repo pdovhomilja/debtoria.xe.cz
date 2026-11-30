@@ -735,6 +735,7 @@ model GeneratedDocument {
   sha256          String
   inputs          Json // merge data snapshot (for reproducibility)
   signatureReq    SignatureRequest?
+  dispatches      Dispatch[]
   createdAt       DateTime           @default(now())
 
   @@index([caseId])
@@ -811,6 +812,9 @@ model Dispatch {
   status            DispatchStatus
   idempotencyKey    String          @unique
   at                DateTime        @default(now())
+  // GDPR art. 14 notice attached to this e-mail (E06): set on the case's first contact with the debtor.
+  gdprNoticeId      String?
+  gdprNotice        GeneratedDocument? @relation(fields: [gdprNoticeId], references: [id])
 
   @@index([documentVersionId])
 }

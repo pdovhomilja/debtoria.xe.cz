@@ -5,7 +5,7 @@ import { detectContact, parseStructured } from "@/lib/domain/message-kinds";
 import { guard, type Acting, type GuardFailure } from "@/lib/services/guard";
 import { isSupport } from "@/lib/services/support";
 import { notifyChannelMessage } from "@/lib/services/notify";
-import { ASSESSMENT_SHEET_TYPE, inForceWhere } from "@/lib/domain/visibility";
+import { SHAREABLE_REDACTED, inForceWhere } from "@/lib/domain/visibility";
 
 // Channels (spec §7, A12): one per offer and counterparty firm. Before U1 only structured messages
 // (lib/domain/message-kinds.ts). After U1, free text and SHARED_REDACTED files wait for support;
@@ -50,12 +50,12 @@ async function openChannel(userId: string | null, orgId: string, channelId: stri
   };
 }
 
-// SHARED_REDACTED versions of the case the owner's side may attach (A14 produces them).
+// Approved redacted copies of the case the owner's side may attach (A14).
 export async function shareableAttachments(userId: string | null, orgId: string, channelId: string) {
   const ch = await openChannel(userId, orgId, channelId);
   if (!ch.ok || ch.side !== "OWNER") return [];
   return db.documentVersion.findMany({
-    where: { caseId: ch.caseId, visibility: "SHARED_REDACTED", supersededAt: null, docType: { not: ASSESSMENT_SHEET_TYPE } },
+    where: { caseId: ch.caseId, ...SHAREABLE_REDACTED },
     select: { id: true, docType: true, version: true },
     orderBy: { createdAt: "asc" },
   });
@@ -153,7 +153,7 @@ export async function sendFree(
   if ((!body && !input.attachmentDocVersionId) || (body && body.length > MAX_BODY)) return { ok: false, code: "INVALID_MESSAGE" };
   if (input.attachmentDocVersionId) {
     const shareable = await db.documentVersion.count({
-      where: { id: input.attachmentDocVersionId, caseId: ch.caseId, visibility: "SHARED_REDACTED", supersededAt: null, docType: { not: ASSESSMENT_SHEET_TYPE } },
+      where: { id: input.attachmentDocVersionId, caseId: ch.caseId, ...SHAREABLE_REDACTED },
     });
     if (!shareable) return { ok: false, code: "ATTACHMENT_NOT_SHAREABLE" };
   }

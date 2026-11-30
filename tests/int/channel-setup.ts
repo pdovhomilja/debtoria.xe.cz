@@ -57,7 +57,7 @@ export async function grantU1(db: PrismaClient, w: ChannelWorld, granteeOrgId: s
   });
 }
 
-// A redacted, shareable version of a document of the case (A14 will produce these by flattening).
+// A redacted, shareable version of a document of the case, as A14 produces it once support approved it.
 export async function sharedDoc(db: PrismaClient, w: ChannelWorld, version: number, visibility: "SHARED_REDACTED" | "OWNER_ONLY" = "SHARED_REDACTED") {
   return db.documentVersion.create({
     data: {
@@ -69,6 +69,7 @@ export async function sharedDoc(db: PrismaClient, w: ChannelWorld, version: numb
       purpose: "test",
       visibility,
       origin: visibility === "SHARED_REDACTED" ? "REDACTED_FLATTENED" : "UPLOADED",
+      reviewedAt: visibility === "SHARED_REDACTED" ? new Date() : null, // approved by support (A14)
       objectKey: `cases/${w.caseId}/v${version}.pdf`,
       sha256: "0".repeat(64),
     },

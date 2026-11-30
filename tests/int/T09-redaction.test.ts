@@ -1,11 +1,30 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { channelWorld, grantU1, sharedDoc, type ChannelWorld } from "./channel-setup";
 
+// MinIO is the outside boundary: an in-memory bucket stands in for it.
+const bucket = vi.hoisted(() => new Map<string, { content: Buffer; contentType: string }>());
+vi.mock("@/lib/providers/storage", () => ({
+  storage: {
+    put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }),
+    get: async (key: string) => {
+      const o = bucket.get(key);
+      if (!o) throw Object.assign(new Error("no such key"), { code: "NoSuchKey" });
+      return o;
+    },
+  },
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", async () => ({ env: (await import("./channel-setup")).appEnv }));
 
 const { sendStructured, sendFree, listMessages, readMessage, moderateMessage, moderationQueue } = await import("@/lib/services/channels");
+const { uploadDocumentVersion, downloadDocumentVersion } = await import("@/lib/services/documents");
+const { grantAssessment } = await import("@/lib/services/access-grants");
+const { uploadRedactedVersion, redactionQueue, reviewRedaction, redactionFile } = await import("@/lib/services/redaction");
 
 let w: ChannelWorld;
 
@@ -102,5 +121,142 @@ describe("T09 redaction and closed communication (channel)", () => {
     }
     const { default: cs } = await import("@/lib/i18n/dictionaries/cs.json");
     expect((cs.notify.templates as Record<string, string>)["channel.message"]).toBe("Nová zpráva v Debtorii: {link}");
+  });
+});
+
+// Poppler's own readers on a buffer: what a recipient's tools would extract from the file.
+function poppler(tool: "pdftotext" | "pdfinfo", pdf: Buffer, ...args: string[]) {
+  const dir = mkdtempSync(join(tmpdir(), "t09-"));
+  try {
+    writeFileSync(join(dir, "in.pdf"), pdf);
+    return execFileSync(tool, [...args, join(dir, "in.pdf"), ...(tool === "pdftotext" ? ["-"] : [])], { encoding: "utf8" });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// A valid PDF of `pages` empty pages of w × h points.
+function blankPdf(pages: number, w: number, h: number): Buffer {
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(" ")}] /Count ${pages} >>`];
+  for (let i = 0; i < pages; i++) objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] >>`);
+  let out = "%PDF-1.4\n";
+  const offsets = objs.map((o, i) => {
+    const at = out.length;
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return at;
+  });
+  const xref = `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  return Buffer.from(`${out}${xref}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${out.length}\n%%EOF\n`, "latin1");
+}
+
+const LEAKY = readFileSync(join(__dirname, "../fixtures/leaky.pdf"));
+const LEAKS = ["KONTAKT-LEAK", "POD-BOXEM-LEAK", "BILY-TEXT-LEAK", "OCR-VRSTVA-LEAK", "INFO-AUTOR-LEAK", "INFO-PRODUCER-LEAK", "XMP-AUTOR-LEAK"];
+
+describe("T09 redaction and closed communication (files)", () => {
+  it("the fixture leaks: text layer, hidden and OCR text, Info and XMP metadata", () => {
+    const text = poppler("pdftotext", LEAKY);
+    for (const s of ["KONTAKT-LEAK", "POD-BOXEM-LEAK", "BILY-TEXT-LEAK", "OCR-VRSTVA-LEAK"]) expect(text).toContain(s);
+    expect(poppler("pdfinfo", LEAKY)).toContain("INFO-AUTOR-LEAK");
+    expect(poppler("pdfinfo", LEAKY, "-meta")).toContain("XMP-AUTOR-LEAK");
+  });
+
+  it("flattening leaves page images only: no text layer, no Info or XMP metadata", async () => {
+    const { flattenPdf } = await import("@/lib/providers/flattener");
+    const out = await flattenPdf(LEAKY);
+    expect(poppler("pdftotext", out).trim()).toBe("");
+    const info = poppler("pdfinfo", out);
+    expect(info).toMatch(/Pages:\s+1\n/);
+    expect(info).toMatch(/Metadata Stream: no/);
+    expect(info).not.toMatch(/^(Title|Author|Creator|Producer|CreationDate|ModDate):/m);
+    expect(poppler("pdfinfo", out, "-meta").trim()).toBe("");
+    const raw = out.toString("latin1");
+    for (const s of [...LEAKS, "/Info", "/Metadata", "xmpmeta", "/Font"]) expect(raw, s).not.toContain(s);
+  });
+
+  it("refuses a PDF over the page cap or with an oversized page, before rendering anything", async () => {
+    const { flattenPdf, MAX_PAGES } = await import("@/lib/providers/flattener");
+    await expect(flattenPdf(blankPdf(MAX_PAGES + 1, 595, 842))).rejects.toThrow(/too many pages/);
+    await expect(flattenPdf(blankPdf(1, 14400, 14400))).rejects.toThrow(/page too large/);
+    const ok = await flattenPdf(blankPdf(MAX_PAGES, 595, 842));
+    expect(poppler("pdfinfo", ok)).toMatch(new RegExp(`Pages:\\s+${MAX_PAGES}\\n`));
+  });
+
+  it("refuses a file that is not a PDF", async () => {
+    const { flattenPdf } = await import("@/lib/providers/flattener");
+    await expect(flattenPdf(Buffer.from("not a pdf"))).rejects.toThrow();
+  });
+
+  const pdf = (bytes: Buffer) => ({ type: "application/pdf", bytes });
+  const grantWith = (docVersionIds: string[]) =>
+    grantAssessment(w.f.A.user.id, w.f.A.org.id, w.channel.C, { purpose: "posouzení", docVersionIds, debtorFields: [], validUntil: new Date(Date.now() + 86_400_000) }, "sandbox");
+  let original: string;
+
+  beforeAll(async () => {
+    await db.config.create({ data: { key: "d3", environment: "sandbox", status: "TEST", value: { u1MaxDays: 14, revealPartiesAt: "U2_CONFIRMATION", handoverPackage: "LISTED_DOCS_ONLY" } } });
+    const up = await uploadDocumentVersion(w.f.A.user.id, w.caseId, { docType: "invoice", file: { name: "faktura-Dluznik.pdf", ...pdf(LEAKY) } }, "sandbox");
+    if (!up.ok) throw new Error(up.code);
+    original = up.id;
+  });
+
+  it("the owner's redacted upload is flattened, stored as SHARED_REDACTED awaiting review, and goes out as dokument-<id>.pdf", async () => {
+    const r = await uploadRedactedVersion(w.f.A.user.id, w.caseId, { sourceVersionId: original, file: pdf(LEAKY) }, "sandbox");
+    if (!r.ok) throw new Error(r.code);
+    const v = await db.documentVersion.findUniqueOrThrow({ where: { id: r.id } });
+    expect(v).toMatchObject({ visibility: "SHARED_REDACTED", origin: "REDACTED_FLATTENED", reviewedAt: null, reviewedById: null, docType: "invoice-redacted", inputsSnapshot: { sourceVersionId: original } });
+    expect(await db.auditLog.count({ where: { action: "document.redacted", entityId: r.id } })).toBe(1);
+
+    const file = await downloadDocumentVersion(w.f.A.user.id, r.id, "sandbox");
+    if (!file.ok) throw new Error(file.code);
+    expect(file.fileName).toBe(`dokument-${r.id}.pdf`);
+    expect(file.contentType).toBe("application/pdf");
+    expect(poppler("pdftotext", file.content).trim()).toBe("");
+    expect(poppler("pdfinfo", file.content, "-meta").trim()).toBe("");
+    const raw = file.content.toString("latin1");
+    for (const s of [...LEAKS, "faktura-Dluznik", "/Info", "/Metadata"]) expect(raw, s).not.toContain(s);
+  });
+
+  it("before support approval it cannot be added to a grant or attached; the original's version ID is rejected", async () => {
+    const r = await uploadRedactedVersion(w.f.A.user.id, w.caseId, { sourceVersionId: original, file: pdf(LEAKY) }, "sandbox");
+    if (!r.ok) throw new Error(r.code);
+    expect(await grantWith([r.id])).toEqual({ ok: false, code: "DOCUMENT_NOT_SHAREABLE" });
+    expect(await grantWith([original])).toEqual({ ok: false, code: "DOCUMENT_NOT_SHAREABLE" });
+    expect(await sendFree(w.f.A.user.id, w.f.A.org.id, w.channel.B, { attachmentDocVersionId: r.id }, "sandbox")).toEqual({ ok: false, code: "ATTACHMENT_NOT_SHAREABLE" });
+
+    const queue = await redactionQueue(w.f.S.user.id);
+    expect(queue.ok && queue.versions.map((x) => x.id)).toContain(r.id);
+    expect(await reviewRedaction(w.f.S.user.id, r.id, "APPROVED", "sandbox")).toEqual({ ok: true });
+    expect(await db.documentVersion.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({ reviewedById: w.f.S.user.id, reviewedAt: expect.any(Date) });
+    expect(await grantWith([r.id])).toMatchObject({ ok: true });
+    expect(await grantWith([original, r.id])).toEqual({ ok: false, code: "DOCUMENT_NOT_SHAREABLE" });
+  });
+
+  it("only support decides, once; a rejected version is never shareable", async () => {
+    const r = await uploadRedactedVersion(w.f.A.user.id, w.caseId, { sourceVersionId: original, file: pdf(LEAKY) }, "sandbox");
+    if (!r.ok) throw new Error(r.code);
+    expect(await redactionQueue(w.f.A.user.id)).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await reviewRedaction(w.f.A.user.id, r.id, "APPROVED", "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await redactionFile(w.f.A.user.id, r.id, "sandbox")).toBeNull();
+    expect(await redactionFile(w.f.S.user.id, original, "sandbox")).toBeNull();
+    expect(await redactionFile(w.f.S.user.id, r.id, "sandbox")).toMatchObject({ documentVersionId: r.id });
+    expect(await db.auditLog.count({ where: { action: "document.redaction.open", entityId: r.id, actorId: w.f.S.user.id } })).toBe(1);
+    expect(await reviewRedaction(w.f.S.user.id, r.id, "REJECTED", "sandbox")).toEqual({ ok: true });
+    expect(await reviewRedaction(w.f.S.user.id, r.id, "APPROVED", "sandbox")).toEqual({ ok: false, code: "ALREADY_DECIDED" });
+    expect(await grantWith([r.id])).toEqual({ ok: false, code: "DOCUMENT_NOT_SHAREABLE" });
+    const queue = await redactionQueue(w.f.S.user.id);
+    expect(queue.ok && queue.versions.map((x) => x.id)).not.toContain(r.id);
+    expect(await redactionFile(w.f.S.user.id, r.id, "sandbox")).toBeNull(); // decided: no longer served
+    expect(await db.auditLog.count({ where: { action: "document.redaction.REJECTED", entityId: r.id } })).toBe(1);
+  });
+
+  it("refuses org Z, a source that is not an original of the case, and a file that is not a PDF; stores nothing", async () => {
+    const before = [await db.documentVersion.count(), bucket.size];
+    const z = await uploadRedactedVersion(w.f.Z.user.id, w.caseId, { sourceVersionId: original, file: pdf(LEAKY) }, "sandbox");
+    expect(z.ok).toBe(false);
+    expect(JSON.stringify(z)).not.toContain("CZ-A12-F1");
+    const shared = await sharedDoc(db, w, 9);
+    expect(await uploadRedactedVersion(w.f.A.user.id, w.caseId, { sourceVersionId: shared.id, file: pdf(LEAKY) }, "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await uploadRedactedVersion(w.f.A.user.id, w.caseId, { sourceVersionId: original, file: { type: "image/png", bytes: LEAKY } }, "sandbox")).toEqual({ ok: false, code: "BAD_FILE" });
+    expect(await uploadRedactedVersion(w.f.A.user.id, w.caseId, { sourceVersionId: original, file: pdf(Buffer.from("%PDF-1.4 broken")) }, "sandbox")).toEqual({ ok: false, code: "BAD_FILE" });
+    expect([await db.documentVersion.count(), bucket.size]).toEqual([before[0] + 1, before[1]]); // + the sharedDoc row only
   });
 });

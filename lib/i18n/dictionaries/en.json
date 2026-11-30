@@ -433,7 +433,8 @@
       "gdpr": "GDPR",
       "representation": "Company representation",
       "ledgers": "Ledgers",
-      "moderation": "Moderation"
+      "moderation": "Moderation",
+      "redaction": "Redaction"
     },
     "dashboard": {
       "title": "Queues",
@@ -691,6 +692,17 @@
       "attachment": "Attachment",
       "received": "Received",
       "flagged": "Possible contact",
+      "open": "Open",
+      "approve": "Approve",
+      "reject": "Reject"
+    },
+    "redaction": {
+      "title": "Redaction check",
+      "intro": "Redacted copies the owner wants to share in an assessment (U1) or a channel. Open the copy and check that no contact, birth number, signature or other extra detail is left on the pages. An approved copy can be shared, a rejected one never.",
+      "empty": "Nothing awaits a check.",
+      "document": "Document",
+      "case": "Case",
+      "received": "Uploaded",
       "open": "Open",
       "approve": "Approve",
       "reject": "Reject"
@@ -1017,6 +1029,25 @@
             "BAD_FILE": "The file cannot be uploaded: PDF, PNG and JPEG up to 10 MB are allowed.",
             "FORBIDDEN": "You may not upload documents to this case."
           }
+        },
+        "redact": {
+          "title": "Redacted copy for sharing",
+          "note": "An assessment (U1) and a channel attachment only ever get a redacted copy, never the original. Upload a PDF with the details already blacked out: the server turns it into page images, removes the text layer and metadata and renames the file. It can be shared once support has checked it.",
+          "source": "Original",
+          "file": "Redacted PDF (max 10 MB)",
+          "submit": "Upload copy",
+          "none": "Upload the original document first.",
+          "result": {
+            "REDACTED": "The copy is uploaded and awaits a check by support.",
+            "BAD_FILE": "The file cannot be processed: a PDF up to 10 MB is allowed.",
+            "NOT_FOUND": "This case has no such original.",
+            "FORBIDDEN": "You may not do this on this case."
+          }
+        },
+        "share": {
+          "PENDING": "redacted · awaiting check",
+          "APPROVED": "redacted · approved for sharing",
+          "REJECTED": "redacted · rejected"
         }
       },
       "payments": {

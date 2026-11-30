@@ -12,6 +12,7 @@ const NAV = [
   ["/vetting", "vetting"],
   ["/zastoupeni", "representation"],
   ["/moderace", "moderation"],
+  ["/zacerneni", "redaction"],
   ["/listings", "listings"],
   ["/payments", "payments"],
   ["/ucetnictvi", "ledgers"],

@@ -3,14 +3,20 @@ import { fmtDate } from "@/lib/i18n/format";
 import { UPLOAD_KINDS } from "@/lib/services/documents";
 import { Card, Table } from "@/components/ui";
 import { CardShell, openCard } from "../card-shell";
-import { uploadDocumentAction } from "./actions";
+import { uploadDocumentAction, uploadRedactedAction } from "./actions";
 
 const UPLOAD_RESULTS = ["UPLOADED", "BAD_FILE"];
+const REDACT_RESULTS = ["REDACTED", "BAD_FILE", "NOT_FOUND"];
+const BUTTON =
+  "inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
 
 export default async function CaseDocumentsPage({ params, searchParams }: PageProps<"/[locale]/panel/pripady/[id]/dokumenty">) {
   const { locale, dict, card } = await openCard(params);
-  const { upload } = await searchParams;
+  const { upload, redact } = await searchParams;
   const uploadKey = typeof upload === "string" ? (UPLOAD_RESULTS.includes(upload) ? upload : "FORBIDDEN") : null;
+  const redactKey = typeof redact === "string" ? (REDACT_RESULTS.includes(redact) ? redact : "FORBIDDEN") : null;
+  const originals = card.documents.filter((d) => d.source === "version" && d.share === "ORIGINAL");
+  const kind = (name: string) => t(dict, `wizard.step3.kind.${name.replace(/-redacted$/, "")}`, {}, locale);
   return (
     <CardShell locale={locale} dict={dict} card={card} tab="documents">
       <div className="flex flex-col gap-6">
@@ -18,6 +24,13 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
           <Card className={uploadKey === "UPLOADED" ? "border-signal-green" : "border-signal"}>
             <p className="text-sm" role="status">
               {t(dict, `panel.card.documents.upload.result.${uploadKey}`, {}, locale)}
+            </p>
+          </Card>
+        ) : null}
+        {redactKey ? (
+          <Card className={redactKey === "REDACTED" ? "border-signal-green" : "border-signal"}>
+            <p className="text-sm" role="status">
+              {t(dict, `panel.card.documents.redact.result.${redactKey}`, {}, locale)}
             </p>
           </Card>
         ) : null}
@@ -41,7 +54,8 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
                         t(dict, `panel.card.documents.type.${d.name}`, {}, locale)
                       ) : d.source === "version" ? (
                         <a href={`/api/doc/${d.id}`} className="hover:text-accent">
-                          {t(dict, `wizard.step3.kind.${d.name}`, {}, locale)} · v{d.version}
+                          {kind(d.name)} · v{d.version}
+                          {d.share && d.share !== "ORIGINAL" ? ` · ${t(dict, `panel.card.documents.share.${d.share}`, {}, locale)}` : null}
                         </a>
                       ) : (
                         `${d.name} (${t(dict, `wizard.step3.kind.${d.kind}`, {}, locale)})`
@@ -74,13 +88,40 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
             {t(dict, "panel.card.documents.upload.file", {}, locale)}
             <input type="file" name="file" required accept="application/pdf,image/png,image/jpeg" className="text-sm" />
           </label>
-          <button
-            type="submit"
-            className="inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover"
-          >
+          <button type="submit" className={BUTTON}>
             <span>{t(dict, "panel.card.documents.upload.submit", {}, locale)}</span>
             <span aria-hidden>→</span>
           </button>
+        </form>
+        <form action={uploadRedactedAction} className="flex flex-col gap-3 border-t border-rule pt-6">
+          <input type="hidden" name="locale" value={locale} />
+          <input type="hidden" name="caseId" value={card.overview.id} />
+          <h2 className="font-display text-xl font-medium">{t(dict, "panel.card.documents.redact.title", {}, locale)}</h2>
+          <p className="max-w-2xl text-sm text-ink/70">{t(dict, "panel.card.documents.redact.note", {}, locale)}</p>
+          {originals.length === 0 ? (
+            <p className="text-sm text-ink/70">{t(dict, "panel.card.documents.redact.none", {}, locale)}</p>
+          ) : (
+            <>
+              <label className="flex flex-col gap-2 text-sm">
+                {t(dict, "panel.card.documents.redact.source", {}, locale)}
+                <select name="sourceVersionId" required className="w-fit border border-ink bg-paper px-3 py-2 text-sm">
+                  {originals.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.source === "version" ? `${kind(d.name)} · v${d.version}` : null}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-2 text-sm">
+                {t(dict, "panel.card.documents.redact.file", {}, locale)}
+                <input type="file" name="file" required accept="application/pdf" className="text-sm" />
+              </label>
+              <button type="submit" className={BUTTON}>
+                <span>{t(dict, "panel.card.documents.redact.submit", {}, locale)}</span>
+                <span aria-hidden>→</span>
+              </button>
+            </>
+          )}
         </form>
       </div>
     </CardShell>

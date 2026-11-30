@@ -11,7 +11,15 @@ import { proposableDocuments, readConfirmation } from "@/lib/services/deals";
 import { readHandover } from "@/lib/services/handover";
 import { Badge, Card } from "@/components/ui";
 import { CollectTermsFields, collectRows } from "../../_offers/collect-terms";
-import { approveDealAction, endDealAction, proposeTermsAction, requestCancellationAction, runHandoverAction } from "./actions";
+import {
+  approveDealAction,
+  confirmPurchasePriceAction,
+  endDealAction,
+  proposeTermsAction,
+  requestCancellationAction,
+  runHandoverAction,
+  uploadCompletionEvidenceAction,
+} from "./actions";
 
 const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
 const FIELD = "rounded-[5px] border border-rule bg-transparent p-2 text-sm outline-none focus:border-accent";
@@ -29,8 +37,11 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
   const s = r.screen;
   const docs = await proposableDocuments(user.id, org.id, s.channelId);
   const handover = await readHandover(user.id, org.id, s.dealId);
-  const { refused, cancel } = await searchParams;
+  const { refused, cancel, evidence } = await searchParams;
   const tr = (key: string, vars: Record<string, string | number> = {}) => t(dict, `panel.deal.${key}`, vars, locale);
+  const steps = handover.ok && handover.handover ? handover.handover.steps : [];
+  const waitingFor = steps.find((step) => step.status === "WAITING")?.waitingFor;
+  const notice = steps.find((step) => step.key === "NOTICE" && step.status === "DONE")?.ref?.objectKey;
   const docLabel = (d: { docType: string; version: number }) => `${d.docType} v${d.version}`;
   const open = s.status === "NEGOTIATING" || s.status === "AWAITING_COUNTERPARTY";
   const lapsed = s.status === "REJECTED" || s.status === "WITHDRAWN" || s.status === "EXPIRED";
@@ -206,6 +217,31 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
                   ))}
                 </ol>
                 {handover.handover.lastError ? <p className="text-signal">{tr("handover.error", { error: handover.handover.lastError })}</p> : null}
+                {waitingFor === "PURCHASE_PRICE_CONFIRMATION" && s.price ? (
+                  // SELL (D03): each side confirms the recorded price once; the platform never takes the payment.
+                  <form action={confirmPurchasePriceAction} data-sell="confirm-price">
+                    {hidden}
+                    <button type="submit" className={BUTTON}>
+                      {tr("handover.confirmPrice", { price: fmtMoney(s.price.amount, s.price.currency, locale) })}
+                    </button>
+                  </form>
+                ) : null}
+                {waitingFor === "COMPLETION_EVIDENCE" ? (
+                  <form action={uploadCompletionEvidenceAction} className="flex flex-col gap-2" data-sell="completion-evidence">
+                    {hidden}
+                    <p className="text-ink/70">{tr(evidence === "UPLOADED" ? "handover.evidenceUploaded" : "handover.evidenceNote")}</p>
+                    <input type="file" name="file" required accept="application/pdf,image/png,image/jpeg" aria-label={tr("handover.evidenceUpload")} />
+                    <button type="submit" className={`${BUTTON} self-start`}>
+                      {tr("handover.evidenceUpload")}
+                    </button>
+                  </form>
+                ) : null}
+                {notice && s.side === "COUNTERPARTY" ? (
+                  // The new owner sends the debtor notice of assignment (spec §11); the app never sends it.
+                  <a href={`/api/files/${notice}`} target="_blank" rel="noreferrer" className="underline hover:text-accent" data-sell="notice">
+                    {tr("handover.notice")}
+                  </a>
+                ) : null}
               </>
             ) : (
               <p className="text-ink/70">{tr("handover.notStarted")}</p>

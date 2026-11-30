@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { billingProvider } from "@/lib/providers";
 import { guard } from "@/lib/services/guard";
 import { approveDeal, proposeTerms, rejectDeal, withdrawDeal } from "@/lib/services/deals";
-import { runHandover } from "@/lib/services/handover";
+import { confirmPurchasePrice, runHandover, uploadCompletionEvidence } from "@/lib/services/handover";
 import { requestCancellation } from "@/lib/services/corrections";
 import { collectInput } from "../../_offers/collect-terms";
 
@@ -72,6 +72,30 @@ export async function runHandoverAction(formData: FormData): Promise<void> {
   if (!allowed.ok) redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}?refused=${allowed.code}`);
   const result = await runHandover(user.id, org.id, dealId, env.APP_ENV, billingProvider());
   redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}${result.ok ? "" : `?refused=${result.code}`}`);
+}
+
+// SELL (D03): this side confirms the recorded purchase price; the handover then continues.
+export async function confirmPurchasePriceAction(formData: FormData): Promise<void> {
+  const { user, org } = await requireCreditorOrg();
+  const locale = str(formData, "locale") || "cs";
+  const dealId = str(formData, "dealId");
+  const allowed = await guard(user.id, "deal.approve", { kind: "channel", channelId: str(formData, "channelId"), orgId: org.id });
+  if (!allowed.ok) redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}?refused=${allowed.code}`);
+  const result = await confirmPurchasePrice(user.id, org.id, dealId, env.APP_ENV, billingProvider());
+  redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}${result.ok ? "" : `?refused=${result.code}`}`);
+}
+
+// SELL (D03): the completion evidence (e.g. the bank statement of the paid price) for support to verify.
+export async function uploadCompletionEvidenceAction(formData: FormData): Promise<void> {
+  const { user, org } = await requireCreditorOrg();
+  const locale = str(formData, "locale") || "cs";
+  const dealId = str(formData, "dealId");
+  const allowed = await guard(user.id, "deal.propose", { kind: "channel", channelId: str(formData, "channelId"), orgId: org.id });
+  if (!allowed.ok) redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}?refused=${allowed.code}`);
+  const file = formData.get("file");
+  const bytes = file instanceof File ? Buffer.from(await file.arrayBuffer()) : Buffer.alloc(0);
+  const result = await uploadCompletionEvidence(user.id, org.id, dealId, { type: file instanceof File ? file.type : "", bytes }, env.APP_ENV);
+  redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}${result.ok ? "?evidence=UPLOADED" : `?refused=${result.code}`}`);
 }
 
 // After agreement either side's owner asks support to cancel the deal, with a reason (A19, Config.d7).

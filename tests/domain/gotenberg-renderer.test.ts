@@ -33,4 +33,12 @@ describe("GotenbergRenderer (B07)", () => {
 
     await expect(renderer.render("<p>x</p>")).rejects.toThrow(/Gotenberg: HTTP 503/);
   });
+
+  it("a Gotenberg that never answers is aborted after the timeout, so no request hangs forever", async () => {
+    const hanging = ((_url: string, init: RequestInit) =>
+      new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason)))) as unknown as typeof fetch;
+    const renderer = new GotenbergRenderer({ url: "http://gotenberg:3000", fetch: hanging, timeoutMs: 50 });
+
+    await expect(renderer.render("<p>x</p>")).rejects.toThrow(/timed out|aborted/i);
+  });
 });

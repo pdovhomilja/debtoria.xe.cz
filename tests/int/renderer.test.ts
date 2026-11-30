@@ -1,5 +1,7 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,9 +19,9 @@ const bucket = vi.hoisted(() => new Map<string, { content: Buffer; contentType: 
 vi.mock("@/lib/providers/storage", () => ({
   storage: { put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }) },
 }));
-vi.mock("@/lib/env", () => ({
-  env: { APP_ENV: "sandbox", APP_URL: "https://debtoria.test", PROVIDER_RENDERER: "gotenberg", GOTENBERG_URL },
-}));
+// Mutable so the slow-render test can point the renderer at its own stand-in server.
+const env = vi.hoisted(() => ({ APP_ENV: "sandbox", APP_URL: "https://debtoria.test", PROVIDER_RENDERER: "gotenberg", GOTENBERG_URL }));
+vi.mock("@/lib/env", () => ({ env }));
 
 const { createClaimCase, addClaimItem, confirmClaimItem, activateCase } = await import("@/lib/services/claims");
 const { generateCaseDocument } = await import("@/lib/services/documents");
@@ -50,16 +52,18 @@ async function storedPdf(versionId: string) {
   return { v, file, text };
 }
 
-describe.skipIf(!GOTENBERG_URL)("PDF renderer through Gotenberg (B07)", () => {
-  beforeAll(async () => {
-    f = await createFixtures(db);
-    await db.config.create({ data: { key: "modules", environment: "sandbox", status: "TEST", value: { manage: true, collect: true, sell: true } } });
-    await seedPriceList(db);
-    await seedDocumentTemplates(db);
-    await db.subscription.create({
-      data: { orgId: f.A.org.id, planCode: "SCALE", period: "MONTH", status: "TRIALING", trialEndsAt: new Date(Date.now() + 864e5), currentPeriodEnd: new Date(Date.now() + 864e5) },
-    });
+async function world() {
+  f = await createFixtures(db);
+  await db.config.create({ data: { key: "modules", environment: "sandbox", status: "TEST", value: { manage: true, collect: true, sell: true } } });
+  await seedPriceList(db);
+  await seedDocumentTemplates(db);
+  await db.subscription.create({
+    data: { orgId: f.A.org.id, planCode: "SCALE", period: "MONTH", status: "TRIALING", trialEndsAt: new Date(Date.now() + 864e5), currentPeriodEnd: new Date(Date.now() + 864e5) },
   });
+}
+
+describe.skipIf(!GOTENBERG_URL)("PDF renderer through Gotenberg (B07)", () => {
+  beforeAll(world);
 
   it("claim statement → stored PDF with the reference; sha256 of the version matches its bytes; no working-draft label on a statement", async () => {
     const caseId = await f1Case();
@@ -93,4 +97,34 @@ describe.skipIf(!GOTENBERG_URL)("PDF renderer through Gotenberg (B07)", () => {
     // The banner is upper-cased by the layout's CSS, so the PDF text is too.
     expect(text).toContain("PRACOVNÍ NÁVRH – není právním výstupem advokáta. Neodesílat, nepodávat.".toUpperCase());
   });
+});
+
+// A cold or busy Chromium can take longer than Prisma's default 5 s interactive-transaction timeout, and
+// the render runs inside generateCaseDocument's transaction. A stand-in Gotenberg answers after 6 s.
+describe("a slow render inside the generation transaction (B07 review)", () => {
+  let server: Server;
+  beforeAll(async () => {
+    if (!f) await world();
+    server = createServer((req, res) => {
+      req.resume();
+      req.on("end", () => setTimeout(() => res.writeHead(200, { "content-type": "application/pdf" }).end("%PDF-1.7 slow"), 6_000));
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    env.GOTENBERG_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(async () => {
+    env.GOTENBERG_URL = GOTENBERG_URL;
+    await new Promise((r) => server.close(r));
+  });
+
+  it("a 6 s render still stores the version", async () => {
+    const caseId = await f1Case();
+
+    const out = await generateCaseDocument(f.A.user.id, caseId, "CLAIM_STATEMENT", "sandbox", ASOF);
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    const v = await db.documentVersion.findUniqueOrThrow({ where: { id: out.id } });
+    expect(bucket.get(v.objectKey)!.content.toString()).toBe("%PDF-1.7 slow");
+  }, 20_000);
 });

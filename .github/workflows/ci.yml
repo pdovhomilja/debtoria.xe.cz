@@ -23,8 +23,18 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      gotenberg: # B07 renderer test (tests/int/renderer.test.ts)
+        image: gotenberg/gotenberg:8.34.0
+        ports:
+          - 3000:3000
+        options: >-
+          --health-cmd "curl --fail --silent http://localhost:3000/health"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
       DATABASE_URL: postgresql://debtoria:debtoria@localhost:5432/debtoria_test
+      GOTENBERG_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils # T09 flattener

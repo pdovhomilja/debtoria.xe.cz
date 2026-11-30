@@ -29,6 +29,13 @@ services:
     volumes:
       - minio_data:/data
 
+  gotenberg:
+    # HTML → PDF for generated documents (B07); used when PROVIDER_RENDERER=gotenberg.
+    image: gotenberg/gotenberg:8.34.0
+    restart: unless-stopped
+    ports:
+      - "3100:3000"
+
 volumes:
   postgres_data:
   minio_data:

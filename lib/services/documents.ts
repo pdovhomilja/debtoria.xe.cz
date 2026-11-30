@@ -3,7 +3,9 @@ import type { AppEnvironment, DocumentType, GeneratedDocument, ManageStage, Pris
 import { db } from "@/lib/db";
 import { auditTx, withAudit } from "@/lib/audit";
 import { sha256hex } from "@/lib/ids";
-import { guard, type GuardFailure } from "@/lib/services/guard";
+import { guard, type Acting, type GuardFailure } from "@/lib/services/guard";
+import { billingState } from "@/lib/services/subscriptions";
+import { ConfigMissing, ConfigNotApproved, getConfig, type ConfigValue } from "@/lib/config";
 import { activeSupportAccess } from "@/lib/services/support-access";
 import { documentQrSvg, issueDocumentLink } from "@/lib/services/document-links";
 import { caseInterest, pragueToday } from "@/lib/services/interest";
@@ -295,7 +297,48 @@ const GENERATED: Record<GeneratedDocumentType, { docType: string; render: (input
   EVIDENCE_LIST: { docType: "evidence-list", render: evidenceList },
 };
 
+// ---------- what a document costs the firm (B13) ----------
+
+export type DocumentPrice = { price: string; currency: string; vatPct: string };
+type PriceList = Pick<ConfigValue<"d6">, "graceDays" | "documents">;
+
+// Config.d6 for the order gate, read before any transaction (getConfig uses the global client).
+// Unreadable (missing, or TEST in production) = grace 0 and no document to order.
+export async function documentPriceList(environment: AppEnvironment): Promise<PriceList> {
+  try {
+    const { graceDays, documents } = await getConfig("d6", environment);
+    return { graceDays, documents };
+  } catch (e) {
+    if (e instanceof ConfigMissing || e instanceof ConfigNotApproved) return { graceDays: 0, documents: [] };
+    throw e;
+  }
+}
+
+export type DocumentTerms =
+  | { ok: true; included: true }
+  | { ok: true; included: false; price: DocumentPrice }
+  | { ok: false; code: "NO_PLAN" | "DOCUMENT_NOT_AVAILABLE" };
+
+// Nothing when the firm's plan includes the type (Plan.includedDocTypes, O1/O2), else the one-off
+// price from Config.d6.documents; no price for it = it cannot be ordered.
+export async function documentTerms(
+  client: Prisma.TransactionClient,
+  orgId: string,
+  type: GeneratedDocumentType,
+  environment: AppEnvironment,
+  prices: PriceList,
+): Promise<DocumentTerms> {
+  const state = await billingState(client, orgId, environment, prices.graceDays);
+  if (!state.ok) return state;
+  if (state.value.plan.includedDocTypes.includes(type)) return { ok: true, included: true };
+  const offer = prices.documents.find((d) => d.docType === type);
+  if (!offer) return { ok: false, code: "DOCUMENT_NOT_AVAILABLE" };
+  return { ok: true, included: false, price: { price: offer.price, currency: offer.currency, vatPct: offer.vatPct } };
+}
+
 type Refusal =
+  | { ok: false; code: "ORDER_REQUIRED"; price: DocumentPrice } // not in the plan: a confirmed one-off order first (B13)
+  | { ok: false; code: "NO_PLAN" | "DOCUMENT_NOT_AVAILABLE" }
   | { ok: false; code: "MISSING_FIELDS"; fields: TemplateField[] }
   | { ok: false; code: "TEMPLATE_NOT_FOUND" } // no active template for the case's country and language
   | { ok: false; code: "TEMPLATE_NOT_APPROVED" } // production: a NOTICE or CONTRACT still PLACEHOLDER
@@ -306,18 +349,22 @@ type Refusal =
 // the template's required fields are checked against the confirmed case data (a refusal writes nothing),
 // the calculation is the card's (caseInterest as of asOf), the page carries the template's labels and the
 // version's QR, and inputsSnapshot + templateId + sha256 make the version reproducible. A new version
-// supersedes the previous one of the same type.
+// supersedes the previous one of the same type. A type the firm's plan does not include needs `order`
+// (orderDocument, after the binding order.place check): the Order and its FeeCharge are written in the
+// same transaction as the document, so a refusal or a failed render charges nothing.
 export async function generateCaseDocument(
   userId: string | null,
   caseId: string,
   type: GeneratedDocumentType,
   environment: AppEnvironment,
   asOf = pragueToday(),
-): Promise<{ ok: true; id: string; version: number } | GuardFailure | Refusal> {
+  order?: { idempotencyKey: string; acting: Acting },
+): Promise<{ ok: true; id: string; version: number; orderId?: string } | GuardFailure | Refusal> {
   const allowed = await guard(userId, "document.upload", { kind: "case", caseId });
   if (!allowed.ok) return allowed;
   const { actor, acting } = allowed;
   const { docType, render, stage } = GENERATED[type];
+  const prices = await documentPriceList(environment);
 
   // The render (Gotenberg: up to RENDER_TIMEOUT_MS) runs inside this transaction, so its timeout is
   // sized past the render's rather than Prisma's 5 s default.
@@ -336,6 +383,7 @@ export async function generateCaseDocument(
         interestMode: true,
         manageStage: true,
         disputeState: true,
+        ownerOrgId: true,
         ownerOrg: { select: { legalName: true, vatId: true } },
         debtor: { select: { name: true, vatId: true, address: true } },
         claimItems: { select: { confirmedAt: true } },
@@ -364,6 +412,41 @@ export async function generateCaseDocument(
     });
     // Every registry template prints the balance, so a calculation without a result never renders.
     if (missing.length > 0 || !interest.ok) return { ok: false as const, code: "MISSING_FIELDS" as const, fields: missing.length > 0 ? missing : ["interest" as const] };
+
+    const terms = await documentTerms(tx, c.ownerOrgId, type, environment, prices);
+    if (!terms.ok) return terms;
+    let orderId: string | undefined;
+    if (!terms.included) {
+      if (!order) return { ok: false as const, code: "ORDER_REQUIRED" as const, price: terms.price };
+      // A second submit of the same key waits on the Case lock, then fails here on the unique key
+      // (P2002) and rolls back: orderDocument answers it as a replay.
+      const placed = await tx.order.create({
+        data: {
+          orgId: c.ownerOrgId,
+          kind: "ONE_OFF_DOCUMENT",
+          ref: type,
+          priceSnapshot: { caseId, docType: type, ...terms.price },
+          confirmedById: actor.userId,
+          confirmedAt: new Date(),
+          idempotencyKey: order.idempotencyKey,
+        },
+        select: { id: true },
+      });
+      const charge = await tx.feeCharge.create({
+        data: { kind: "ONE_OFF_DOCUMENT", orderId: placed.id, payerOrgId: c.ownerOrgId, amount: terms.price.price, currency: terms.price.currency, vatPct: terms.price.vatPct },
+        select: { id: true },
+      });
+      await auditTx(tx, {
+        actorId: actor.userId,
+        action: "document.ordered",
+        entityType: "Order",
+        entityId: placed.id,
+        environment,
+        ...order.acting,
+        metadata: { caseId, docType: type, feeChargeId: charge.id },
+      });
+      orderId = placed.id;
+    }
 
     const caseFile = await tx.documentVersion.findMany({
       where: { caseId, supersededAt: null, docType: { not: docType } },
@@ -430,8 +513,8 @@ export async function generateCaseDocument(
       entityId: row.id,
       environment,
       ...acting,
-      metadata: { caseId, templateId: template.id, templateVersion: template.version, templateStatus: template.status, ...(next && { manageStage: next }) },
+      metadata: { caseId, templateId: template.id, templateVersion: template.version, templateStatus: template.status, ...(next && { manageStage: next }), ...(orderId && { orderId }) },
     });
-    return { ok: true as const, id: row.id, version };
+    return { ok: true as const, id: row.id, version, ...(orderId && { orderId }) };
   }, { timeout: RENDER_TIMEOUT_MS + 10_000 });
 }

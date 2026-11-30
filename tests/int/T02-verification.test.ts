@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { placeBindingOffer, publishOffer } from "@/lib/services/offers";
 import { approveDeal } from "@/lib/services/deals";
@@ -8,6 +8,10 @@ import { representationStatus, submitRepresentation, verifyRepresentation } from
 import { fakeBankId } from "@/lib/providers/fakes/identity";
 import { createFixtures, type Fixtures } from "./fixtures";
 import { dealOnCase } from "./deal-setup";
+
+// orders.ts reaches the storage client through documents.ts (B13); neither is used here.
+vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox" } }));
+vi.mock("@/lib/providers/storage", () => ({ storage: {} }));
 
 let f: Fixtures;
 let caseOfA: string;

@@ -8,8 +8,9 @@ import { fmtMoney } from "@/lib/i18n/format";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
 import { proposableDocuments, readConfirmation } from "@/lib/services/deals";
+import { readHandover } from "@/lib/services/handover";
 import { Badge, Card } from "@/components/ui";
-import { approveDealAction, endDealAction, proposeTermsAction } from "./actions";
+import { approveDealAction, endDealAction, proposeTermsAction, runHandoverAction } from "./actions";
 
 const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
 const FIELD = "rounded-[5px] border border-rule bg-transparent p-2 text-sm outline-none focus:border-accent";
@@ -26,6 +27,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
   if (!r.ok) notFound();
   const s = r.screen;
   const docs = await proposableDocuments(user.id, org.id, s.channelId);
+  const handover = await readHandover(user.id, org.id, s.dealId);
   const refused = (await searchParams).refused;
   const tr = (key: string, vars: Record<string, string | number> = {}) => t(dict, `panel.deal.${key}`, vars, locale);
   const docLabel = (d: { docType: string; version: number }) => `${d.docType} v${d.version}`;
@@ -177,6 +179,46 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
               {tr("propose")}
             </button>
           </form>
+        </Card>
+      ) : null}
+
+      {s.status === "AGREED" || s.status === "HANDING_OVER" || s.status === "HANDED_OVER" ? (
+        <Card>
+          {/* U3 (A18): the steps of the handover; a failing step stops it with the error until "Zopakovat". */}
+          <div className="flex flex-col gap-3 text-sm" data-handover={handover.ok ? (handover.handover?.status ?? "NONE") : "NONE"}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-2xl font-medium">{tr("handover.title")}</h2>
+              {handover.ok && handover.handover ? (
+                <Badge tone={handover.handover.status === "BLOCKED" ? "warning" : "default"}>{tr(`handover.status.${handover.handover.status}`)}</Badge>
+              ) : null}
+            </div>
+            {handover.ok && handover.handover ? (
+              <>
+                <ol className="flex flex-col gap-1">
+                  {handover.handover.steps.map((step) => (
+                    <li key={step.key} data-step={step.key} data-step-status={step.status}>
+                      {tr(`handover.step.${step.key}`)}:{" "}
+                      {tr(`handover.stepStatus.${step.status}`, { what: step.waitingFor ? tr(`handover.waiting.${step.waitingFor}`) : "" })}
+                    </li>
+                  ))}
+                </ol>
+                {handover.handover.lastError ? <p className="text-signal">{tr("handover.error", { error: handover.handover.lastError })}</p> : null}
+              </>
+            ) : (
+              <p className="text-ink/70">{tr("handover.notStarted")}</p>
+            )}
+            {handover.ok && handover.handover?.status !== "DONE" ? (
+              <>
+                <p className="text-ink/70">{tr("handover.rightsNote")}</p>
+                <form action={runHandoverAction}>
+                  {hidden}
+                  <button type="submit" className={BUTTON}>
+                    {tr(handover.handover?.status === "BLOCKED" ? "handover.retry" : "handover.continue")}
+                  </button>
+                </form>
+              </>
+            ) : null}
+          </div>
         </Card>
       ) : null}
 

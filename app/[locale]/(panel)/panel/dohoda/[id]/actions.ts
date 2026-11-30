@@ -5,6 +5,7 @@ import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
 import { guard } from "@/lib/services/guard";
 import { approveDeal, proposeTerms, rejectDeal, withdrawDeal } from "@/lib/services/deals";
+import { runHandover } from "@/lib/services/handover";
 
 const str = (formData: FormData, k: string) => String(formData.get(k) ?? "");
 
@@ -42,6 +43,8 @@ export async function approveDealAction(formData: FormData): Promise<void> {
   if (!allowed.ok) redirect(`/${locale}/panel/dohoda/${dealId}?refused=${allowed.code}`);
 
   const result = await approveDeal(user.id, org.id, str(formData, "dealVersionId"), env.APP_ENV, str(formData, "idempotencyKey") || undefined);
+  // Agreed: the handover (U3) starts right away; a failing step shows on the screen with "Zopakovat" (A18).
+  if (result.ok && result.status === "AGREED") await runHandover(user.id, org.id, str(formData, "dealId"), env.APP_ENV);
   redirect(`/${locale}/panel/dohoda/${dealId}${result.ok ? "" : `?refused=${result.code}`}`);
 }
 
@@ -54,5 +57,16 @@ export async function endDealAction(formData: FormData): Promise<void> {
   if (!allowed.ok) redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}?refused=${allowed.code}`);
   const end = str(formData, "to") === "WITHDRAWN" ? withdrawDeal : rejectDeal;
   const result = await end(user.id, org.id, dealId, env.APP_ENV);
+  redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}${result.ok ? "" : `?refused=${result.code}`}`);
+}
+
+// Starts again from the failed (or waiting) handover step under the same IDs (A18, "Zopakovat").
+export async function runHandoverAction(formData: FormData): Promise<void> {
+  const { user, org } = await requireCreditorOrg();
+  const locale = str(formData, "locale") || "cs";
+  const dealId = str(formData, "dealId");
+  const allowed = await guard(user.id, "deal.propose", { kind: "channel", channelId: str(formData, "channelId"), orgId: org.id });
+  if (!allowed.ok) redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}?refused=${allowed.code}`);
+  const result = await runHandover(user.id, org.id, dealId, env.APP_ENV);
   redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}${result.ok ? "" : `?refused=${result.code}`}`);
 }

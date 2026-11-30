@@ -1257,7 +1257,38 @@
       "closed": "Nabídka zanikla ({status}). Dohodu už nelze schválit ani potvrdit a přístup k posouzení skončil.",
       "end": "Ukončit jednání",
       "reject": "Odmítnout dohodu",
-      "withdraw": "Stáhnout svůj návrh"
+      "withdraw": "Stáhnout svůj návrh",
+      "handover": {
+        "title": "Předání",
+        "status": {
+          "PENDING": "Probíhá",
+          "BLOCKED": "Zastaveno",
+          "DONE": "Dokončeno"
+        },
+        "step": {
+          "PACKAGE": "Balíček podkladů",
+          "CONTRACT": "Podpis smlouvy",
+          "FEE_INVOICE": "Faktura poplatku",
+          "PURCHASE_PRICE": "Potvrzení kupní ceny",
+          "COMPLETION": "Doklad o dokončení"
+        },
+        "stepStatus": {
+          "PENDING": "čeká na spuštění",
+          "WAITING": "čeká na: {what}",
+          "DONE": "hotovo",
+          "FAILED": "chyba"
+        },
+        "waiting": {
+          "SIGNED_CONTRACT_UPLOAD": "nahrání podepsané smlouvy",
+          "PURCHASE_PRICE_CONFIRMATION": "potvrzení kupní ceny oběma stranami",
+          "COMPLETION_EVIDENCE": "doklad o dokončení ověřený podporou"
+        },
+        "error": "Poslední chyba: {error}",
+        "notStarted": "Předání ještě nezačalo.",
+        "rightsNote": "Práva k případu vzniknou až po posledním kroku.",
+        "retry": "Zopakovat",
+        "continue": "Pokračovat v předání"
+      }
     }
   },
   "qr": {

@@ -6,6 +6,14 @@ import { db } from "@/lib/db";
 const schemas = {
   // D1 fee (spec §9): the FeeSchedule version a new deal version uses, per deal type.
   d1: z.object({ feeScheduleVersion: z.object({ COLLECT: z.number().int().positive(), SELL: z.number().int().positive() }) }),
+  // D2 binding moment and completion (spec §9): what the handover (U3) needs before rights activate.
+  d2: z.object({
+    bindingMoment: z.enum(["SECOND_APPROVAL"]),
+    feePaidBeforeU3: z.boolean(),
+    purchasePriceBeforeU3: z.boolean(),
+    contractSignature: z.enum(["SANDBOX_QES", "SIGNED_UPLOAD"]),
+    completionVerifiedBy: z.enum(["SUPPORT"]),
+  }),
   d4: z.object({
     minManageStage: z.enum(["LAWSUIT_DRAFTED", "ACTIVE"]).nullable(),
     allowOnClientInstruction: z.boolean(),

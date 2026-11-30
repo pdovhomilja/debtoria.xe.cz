@@ -1256,7 +1256,38 @@
       "closed": "The offer has lapsed ({status}). The deal can no longer be approved or confirmed and the assessment access has ended.",
       "end": "End the negotiation",
       "reject": "Reject the deal",
-      "withdraw": "Withdraw my proposal"
+      "withdraw": "Withdraw my proposal",
+      "handover": {
+        "title": "Handover",
+        "status": {
+          "PENDING": "In progress",
+          "BLOCKED": "Blocked",
+          "DONE": "Done"
+        },
+        "step": {
+          "PACKAGE": "Document package",
+          "CONTRACT": "Contract signature",
+          "FEE_INVOICE": "Fee invoice",
+          "PURCHASE_PRICE": "Purchase price confirmation",
+          "COMPLETION": "Completion evidence"
+        },
+        "stepStatus": {
+          "PENDING": "not run yet",
+          "WAITING": "waiting for: {what}",
+          "DONE": "done",
+          "FAILED": "failed"
+        },
+        "waiting": {
+          "SIGNED_CONTRACT_UPLOAD": "the signed contract upload",
+          "PURCHASE_PRICE_CONFIRMATION": "both sides to confirm the purchase price",
+          "COMPLETION_EVIDENCE": "completion evidence verified by support"
+        },
+        "error": "Last error: {error}",
+        "notStarted": "The handover has not started yet.",
+        "rightsNote": "Rights to the case start only after the last step.",
+        "retry": "Retry",
+        "continue": "Continue the handover"
+      }
     }
   },
   "qr": {

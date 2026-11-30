@@ -16,7 +16,7 @@ export type ReadinessItem = { key: string; state: ReadinessState };
 const PROVIDERS = { billing: ["PROVIDER_BILLING", "stripe"], email: ["PROVIDER_EMAIL", "smtp"], identity: ["PROVIDER_IDENTITY", "bankid"] } as const;
 const RENDERER = ["PROVIDER_RENDERER", "gotenberg"] as const;
 
-// What each module needs besides the shared items (plans, D6, billing, e-mail, Bank iD).
+// What each module needs besides the shared items (plans, D5, D6, billing, e-mail, Bank iD).
 const NEEDS: Record<PanelModule, { configs: string[]; feeSchedule?: "COLLECT" | "SELL"; templates: DocumentType[]; renderer?: true }> = {
   manage: { configs: [], templates: ["CLAIM_STATEMENT", "REMINDER", "PRESUIT_DRAFT", "LAWSUIT_DRAFT", "EVIDENCE_LIST"], renderer: true },
   collect: { configs: ["d1", "d2", "d3", "d4", "d7"], feeSchedule: "COLLECT", templates: ["AGENCY_MANDATE"] },
@@ -41,7 +41,7 @@ export async function readiness(client: Client, module: PanelModule): Promise<Re
   const modules = config("modules");
   const switchedOn = (modules?.value as Record<string, unknown> | undefined)?.[module] === true;
   push(`module:${module}`, status(modules) ?? (switchedOn ? null : "OFF"));
-  for (const key of [...need.configs, "d6"]) push(`config:${key}`, status(config(key)));
+  for (const key of [...need.configs, "d5", "d6"]) push(`config:${key}`, status(config(key)));
 
   if (need.feeSchedule) {
     const version = (config("d1")?.value as { feeScheduleVersion?: Record<string, number> } | undefined)?.feeScheduleVersion?.[need.feeSchedule];

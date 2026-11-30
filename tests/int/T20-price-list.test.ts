@@ -123,6 +123,7 @@ const D_VALUES = {
   d2: { bindingMoment: "SECOND_APPROVAL", feePaidBeforeU3: false, purchasePriceBeforeU3: true, contractSignature: "SANDBOX_QES", completionVerifiedBy: "SUPPORT" },
   d3: { u1MaxDays: 14, revealPartiesAt: "U2_CONFIRMATION", handoverPackage: "LISTED_DOCS_ONLY" },
   d4: { minManageStage: "LAWSUIT_DRAFTED", allowOnClientInstruction: true, manualAgencyCheck: true },
+  d5: { smsConsumeOn: "ACCEPTED" },
   d6: { graceDays: 7 },
   d7: { cancelAfterAgreed: "SUPPORT_WITH_REASON", retention: null },
   modules: { manage: true, collect: true, sell: false },
@@ -176,6 +177,12 @@ describe("T20 production readiness (E04)", () => {
     const { f } = w;
     await approveEverything();
     expect(listed(await readinessPage())).toEqual(["module:sell"]);
+    // D5 (providers and channels) still TEST: listed for every module and refused like any other item.
+    await db.config.update({ where: { key_environment: { key: "d5", environment: "production" } }, data: { status: "TEST" } });
+    expect(listed(await readinessPage())).toEqual(["config:d5", "config:d5", "module:sell", "config:d5"]);
+    const { productionGate } = await import("@/lib/services/readiness");
+    expect(await productionGate(db, "collect", "production")).toEqual({ ok: false, code: "CONFIG_NOT_APPROVED", missing: ["config:d5"] });
+    await db.config.update({ where: { key_environment: { key: "d5", environment: "production" } }, data: { status: "APPROVED" } });
 
     expect(await setProdat(adminId, true, "  ", "production")).toEqual({ ok: false, code: "REASON_REQUIRED" });
     expect(await setProdat(f.S.user.id, true, "AML posouzeno", "production")).toEqual({ ok: false, code: "FORBIDDEN" });

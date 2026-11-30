@@ -1244,6 +1244,7 @@ model Deal {
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
   versions          DealVersion[]
+  handover          Handover?
 
   @@index([offerId, counterpartyOrgId])
 }
@@ -1275,4 +1276,36 @@ model Approval {
   at                     DateTime    @default(now())
 
   @@unique([dealVersionId, side])
+}
+
+// ---------- Handover U3 (v1 spec §5–§6, A18) ----------
+// One row per agreed deal. `steps` = the ordered steps of the deal type, each with its status and the
+// IDs it produced (invoice refs per FeeCharge, package, signature). A failing step → BLOCKED +
+// lastError; a retry reruns from that step under the same IDs. Rights activate only in the
+// transaction that marks the last step done.
+
+enum HandoverStatus {
+  PENDING
+  BLOCKED
+  DONE
+}
+
+model Handover {
+  id        String         @id @default(cuid())
+  dealId    String         @unique
+  deal      Deal           @relation(fields: [dealId], references: [id])
+  steps     Json
+  status    HandoverStatus @default(PENDING)
+  lastError String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+// The package snapshot: the documents (and case fields) the counterparty receives at U3.
+model HandoverPackage {
+  id            String   @id @default(cuid())
+  dealId        String   @unique
+  docVersionIds String[]
+  fields        String[]
+  createdAt     DateTime @default(now())
 }

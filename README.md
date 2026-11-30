@@ -307,6 +307,15 @@ in the same transaction as that step, with a `collection.started` audit row, and
 source `AGENCY_RECORDED`). Legacy cases keep `Case.status`, the debtor panel, their evidence and documents; the migration
 gives every existing `Award` its `AGENCY_MANDATE` right, and the admin award writes one too.
 
+Commission on recovered money and the admin award are retired (C04, spec §1.5–1.6). Nothing writes
+`CommissionLedger` or `PricingRule` any more (`tests/domain/no-commission-writes.test.ts` scans `app/`,
+`lib/` and `scripts/`); old rows stay readable: the ledger figures on `/admin/cases/[id]` and under
+"Nedávno vyúčtované" on `/admin/payments`, the old rules as a read-only list on `/admin/config`.
+Settlement (`settleCase`, the "Vyúčtovat" buttons) and the pricing-rule form are gone, so a legacy case
+stops at `RECOVERED` after reconciliation. `awardCase` refuses any case that is not `origin = LEGACY`
+with `ADMIN_AWARD_RETIRED`, before it writes anything. The platform earns only the deal fee (A16) and
+the plan, package and document prices.
+
 An agreed deal (`AGREED` or `HANDING_OVER`) is cancelled only by support, with a reason (A19,
 `lib/services/corrections.ts`, migration `cancellation`, `Config.d7.cancelAfterAgreed =
 SUPPORT_WITH_REASON`). Any owner of either side files a request with a reason on the deal screen
@@ -497,7 +506,7 @@ message if they're unset). The seed refuses to run when `NODE_ENV=production` un
 | Agency | `agency1@vymahaci.cz` | `SEED_AGENCY_PASSWORD` | "Inkaso Praha s.r.o." (CZ), approved, licensed CZ+SK |
 | Agency | `agency2@vymahaci.cz` | `SEED_AGENCY_PASSWORD` | "Pohľadávky Bratislava s.r.o." (SK), approved, licensed SK |
 
-The seed also creates the CZ/SK `PricingRule` matrix and one demo case (`CZ-2026-000001`,
+The seed also creates the CZ/SK `PricingRule` matrix (legacy demo data, read-only in the app since C04) and one demo case (`CZ-2026-000001`,
 45 000 CZK, ~120 days overdue) already `OPEN_FOR_BIDS` with one bid from Inkaso Praha, so the
 admin/agency/creditor dashboards have something to show immediately.
 It also builds F1 for the creditor through the intake service: the synthetic copy of the BMW case
@@ -525,13 +534,13 @@ oral order), `ACTIVE` with one slot, 400 000 Kč. A rerun finds F1's invoice num
    `/cs/d/{token}` — see "Debtor portal" below.
 10. **Agency records collection** — `/cs/agency/cases/{id}`: log actions, promises to pay, and
     the payments the debtor made (recorded from the bank statement).
-11. **Admin reconciles + settles** — `/cs/admin/payments`: reconcile received payments, then
-    settle the case once fully recovered — computes the agency fee / platform commission /
-    creditor payout, issues the commission invoice.
-12. **Rate + close** — creditor rates the agency, admin closes the case.
+11. **Admin reconciles** — `/cs/admin/payments`: reconcile received payments. Settlement, the
+    commission invoice, rating and closing were retired with the commission (C04): the case stays
+    `RECOVERED`.
 
-`scripts/e2e-full-loop.ts` drives this exact sequence end to end via the service layer (no UI),
-asserting the settlement figures — useful as a fast regression check after any change.
+This is the legacy flow (the old wizard creates `origin = LEGACY` cases, the only ones the admin award
+still accepts). `scripts/e2e-full-loop.ts` drives this sequence end to end via the service layer (no UI)
+and checks that no `CommissionLedger` row is written.
 
 ## Scripts
 

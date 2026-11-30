@@ -2,8 +2,11 @@
 // the same service functions the real UI/actions call (mirrors
 // app/[locale]/sign/[requestId]/actions.ts for every signing ceremony step).
 // Uses fresh unique emails per run; relies on prisma/seed.ts having been run
-// at least once for agency1 (Inkaso Praha, CZ+SK, approved) and the CZ/SK
-// PricingRule matrix.
+// at least once for agency1 (Inkaso Praha, CZ+SK, approved).
+// LEGACY flow: createDraftCase makes origin LEGACY cases, the only ones the
+// admin award still accepts. Settlement, rating and closing were removed with
+// the commission (C04): the walkthrough ends at RECOVERED + reconciled and
+// checks that no CommissionLedger row was written.
 //
 // Run with: npx tsx --conditions=react-server scripts/e2e-full-loop.ts
 import { randomBytes } from "node:crypto";
@@ -14,8 +17,7 @@ import { completeCeremony } from "@/lib/services/signing";
 import { validateCase, placeBid, closeListing, awardCase, onAwardSigned } from "@/lib/services/marketplace";
 import { readDebtorLetter } from "@/lib/services/debtor";
 import { recordDebtorPayment } from "@/lib/services/collection";
-import { reconcilePayment, settleCase, closeCase } from "@/lib/services/payments";
-import { rateAgency } from "@/lib/services/ratings";
+import { reconcilePayment } from "@/lib/services/payments";
 
 let failed = false;
 
@@ -23,10 +25,6 @@ function checkpoint(label: string, ok: boolean, detail?: unknown): void {
   const mark = ok ? "✅" : "❌";
   console.log(`${mark} ${label}${detail !== undefined ? ": " + JSON.stringify(detail) : ""}`);
   if (!ok) failed = true;
-}
-
-function assertEqual(label: string, actual: string, expected: string): void {
-  checkpoint(label, actual === expected, { actual, expected });
 }
 
 async function main() {
@@ -160,7 +158,7 @@ async function main() {
   afterSubmit = await db.case.findUniqueOrThrow({ where: { id: caseId } });
   checkpoint("M3: remaining payment (25000) -> RECOVERED", afterSubmit.status === "RECOVERED", { status: afterSubmit.status });
 
-  // ---------- admin reconciles both payments, settles ----------
+  // ---------- admin reconciles both payments; no settlement (C04) ----------
 
   const payments = await db.payment.findMany({ where: { caseId, status: "RECEIVED" } });
   checkpoint("two payments pending reconciliation", payments.length === 2, { count: payments.length });
@@ -168,26 +166,8 @@ async function main() {
     await reconcilePayment(p.id, admin.id);
   }
 
-  const ledger = await settleCase(caseId, admin.id);
-  // Prisma's Decimal.toString() strips trailing zeros (e.g. "45000" not
-  // "45000.00") — reformat via Number(...).toFixed(2) before comparing.
-  const money = (d: { toString(): string }) => Number(d.toString()).toFixed(2);
-  assertEqual("ledger.grossRecovered", money(ledger.grossRecovered), "45000.00");
-  assertEqual("ledger.agencyFee (12.5% of gross)", money(ledger.agencyFee), "5625.00");
-  assertEqual("ledger.platformFee (CZ 20% band of agencyFee)", money(ledger.platformFee), "1125.00");
-  assertEqual("ledger.creditorPayout", money(ledger.creditorPayout), "39375.00");
-
-  afterSubmit = await db.case.findUniqueOrThrow({ where: { id: caseId } });
-  checkpoint("case SETTLED", afterSubmit.status === "SETTLED", { status: afterSubmit.status });
-
-  // ---------- rate agency, close case ----------
-
-  const rating = await rateAgency({ caseId, orgId: ownerOrgId, stars: 5 });
-  checkpoint("agency rated 5 stars", rating.stars === 5, { ratingId: rating.id });
-
-  await closeCase(caseId, admin.id);
-  afterSubmit = await db.case.findUniqueOrThrow({ where: { id: caseId } });
-  checkpoint("case CLOSED", afterSubmit.status === "CLOSED", { status: afterSubmit.status });
+  const ledgers = await db.commissionLedger.count({ where: { caseId } });
+  checkpoint("no CommissionLedger row (commission retired, C04)", ledgers === 0, { count: ledgers });
 
   console.log(
     failed ? "\n❌ E2E FULL LOOP FAILED" : "\n✅ E2E FULL LOOP PASSED",

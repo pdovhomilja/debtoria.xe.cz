@@ -12,7 +12,6 @@ import {
   closeListingAction,
   awardCaseAction,
   reconcilePaymentAction,
-  settleCaseAction,
   closeCaseAction,
   openSupportAccessAction,
 } from "./actions";
@@ -43,7 +42,6 @@ export default async function AdminCaseDetailPage({
 
   const bids = [...(kase.listing?.bids ?? [])].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
-  const settlementReady = kase.status === "RECOVERED" && kase.payments.every((p) => p.status !== "RECEIVED");
   const settledEvent = kase.events.find((e) => e.toState === "SETTLED");
   const invoiceNumber = (settledEvent?.payload as { invoiceNumber?: string } | null)?.invoiceNumber;
   const invoice = invoiceNumber ? await db.invoice.findUnique({ where: { number: invoiceNumber } }) : null;
@@ -339,20 +337,6 @@ export default async function AdminCaseDetailPage({
               </Table>
             </div>
           )}
-
-          {settlementReady ? (
-            <form action={settleCaseAction} className="mt-5">
-              <input type="hidden" name="caseId" value={kase.id} />
-              <input type="hidden" name="locale" value={locale} />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
-              >
-                <span>{t(dict, "admin.caseDetail.settle", {}, locale)}</span>
-                <span aria-hidden>→</span>
-              </button>
-            </form>
-          ) : null}
 
           {kase.commission ? (
             <div className="mt-6 rounded-[5px] bg-navy p-6 text-white">

@@ -2,6 +2,8 @@
 // runs it through validate -> publish -> bid -> award -> onAwardSigned, then
 // exercises the Task 9 collection workflow (log action w/ debtor message,
 // promise to pay, partial payment, final payment -> RECOVERED).
+// LEGACY flow: the case is created with origin LEGACY, the only cases the
+// admin award still accepts (C04).
 // Run with: npx tsx scripts/e2e-agency-collection.ts
 import { db } from "@/lib/db";
 import { validateCase, placeBid, awardCase, onAwardSigned } from "@/lib/services/marketplace";
@@ -43,6 +45,7 @@ async function main() {
   const kase = await db.case.create({
     data: {
       reference: `CZ-2026-E2E${stamp}`,
+      origin: "LEGACY",
       ownerOrgId: creditorOrg.id,
       debtorId: debtor.id,
       jurisdiction: "CZ",

@@ -7,7 +7,7 @@ import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { Table } from "@/components/ui";
-import { reconcilePaymentAction, settleCaseAction } from "./actions";
+import { reconcilePaymentAction } from "./actions";
 
 export default async function AdminPaymentsPage({ params }: PageProps<"/[locale]/admin/payments">) {
   const { locale } = await params;
@@ -20,12 +20,6 @@ export default async function AdminPaymentsPage({ params }: PageProps<"/[locale]
     include: { case: { include: { award: { include: { agency: { include: { organization: true } } } } } } },
     orderBy: { receivedAt: "asc" },
   });
-
-  const recoveredCases = await db.case.findMany({
-    where: { status: "RECOVERED" },
-    include: { payments: true },
-  });
-  const settlementReady = recoveredCases.filter((c) => c.payments.every((p) => p.status !== "RECEIVED"));
 
   const ledgers = await db.commissionLedger.findMany({
     orderBy: { createdAt: "desc" },
@@ -94,56 +88,6 @@ export default async function AdminPaymentsPage({ params }: PageProps<"/[locale]
                           className="inline-flex items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
                         >
                           <span>{t(dict, "admin.payments.reconcile", {}, locale)}</span>
-                          <span aria-hidden>→</span>
-                        </button>
-                      </form>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </div>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <h2 className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
-          <span>{t(dict, "admin.payments.settlementReadyTitle", {}, locale)}</span>
-          <span aria-hidden>({settlementReady.length})</span>
-        </h2>
-        {settlementReady.length === 0 ? (
-          <p className="text-[12px] text-ink/70">{t(dict, "admin.payments.settlementReadyEmpty", {}, locale)}</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <thead>
-                <tr>
-                  <th>{t(dict, "admin.payments.reference", {}, locale)}</th>
-                  <th>{t(dict, "admin.payments.amount", {}, locale)}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {settlementReady.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <Link
-                        href={`/${locale}/admin/cases/${c.id}`}
-                        className="font-mono hover:text-accent"
-                      >
-                        {c.reference}
-                      </Link>
-                    </td>
-                    <td className="font-mono">{fmtMoney(c.amount.toString(), c.currency, locale)}</td>
-                    <td>
-                      <form action={settleCaseAction}>
-                        <input type="hidden" name="caseId" value={c.id} />
-                        <input type="hidden" name="locale" value={locale} />
-                        <button
-                          type="submit"
-                          className="inline-flex items-center gap-3 rounded-[32px] border border-ink px-5 py-2 text-[13px] transition-colors hover:bg-ink hover:text-paper"
-                        >
-                          <span>{t(dict, "admin.payments.settle", {}, locale)}</span>
                           <span aria-hidden>→</span>
                         </button>
                       </form>

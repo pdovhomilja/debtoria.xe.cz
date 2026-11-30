@@ -13,7 +13,8 @@
       "admin": "Administrace",
       "panel": "Panel",
       "identity": "Ověření",
-      "tariff": "Tarif"
+      "tariff": "Tarif",
+      "packages": "Balíčky"
     },
     "actions": {
       "save": "Uložit",
@@ -1539,6 +1540,38 @@
         "FORBIDDEN": "K této akci nemáte oprávnění.",
         "CHECKOUT_PENDING": "Platbu ověřujeme. Tarif se aktivuje, jakmile ji platební brána potvrdí.",
         "PORTAL_UNAVAILABLE": "Správa plateb je teď nedostupná, zkuste to později."
+      }
+    },
+    "packages": {
+      "title": "Balíčky",
+      "intro": "Placená automatizace: každá automatická SMS dlužníkovi spotřebuje jednu jednotku, když ji operátor přijme. Oznámení, zprávy a e-maily dlužníkovi jsou vždy zdarma. Nic se nedokupuje samo: když balíček dojde nebo propadne, odesílání se zastaví.",
+      "test": "ZKUŠEBNÍ",
+      "units": "{n} SMS",
+      "validDays": "platnost {days} dní od objednání",
+      "vat": "bez DPH {pct} %",
+      "order": "Objednat (sandbox)",
+      "noOffers": "Teď nelze objednat žádný balíček.",
+      "balances": "Vaše balíčky",
+      "none": "Zatím nemáte žádný balíček.",
+      "left": "Zbývá",
+      "validUntil": "Platí do",
+      "state": {
+        "ACTIVE": "Aktivní",
+        "EXHAUSTED": "Vyčerpáno",
+        "EXPIRED": "Propadlo"
+      },
+      "result": {
+        "ORDERED": "Balíček je objednaný a aktivní.",
+        "PLAN_REQUIRED": "Balíčky jsou jen k placenému tarifu.",
+        "READ_ONLY": "Účet je jen pro čtení: nejdřív zaplaťte tarif.",
+        "PACKAGE_NOT_AVAILABLE": "Tento balíček teď nelze objednat.",
+        "NO_PLAN": "Ceník tarifů chybí.",
+        "IDENTITY_REQUIRED": "Balíček objedná jen osoba s ověřenou identitou.",
+        "REPRESENTATION_REQUIRED": "Balíček objedná jen osoba s ověřeným zastoupením firmy.",
+        "FORBIDDEN": "K této akci nemáte oprávnění.",
+        "PACKAGE_REQUIRED": "Automatická SMS potřebuje balíček.",
+        "PACKAGE_EXHAUSTED": "Balíček je vyčerpaný, automatické SMS se neodesílají.",
+        "PACKAGE_EXPIRED": "Balíček propadl, automatické SMS se neodesílají."
       }
     }
   },

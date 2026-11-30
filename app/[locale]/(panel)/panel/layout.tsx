@@ -42,6 +42,9 @@ export default async function PanelLayout({ children, params }: LayoutProps<"/[l
           <Link href={`/${locale}/panel/tarif`} className="py-4 hover:text-accent">
             {t(dict, "common.nav.tariff", {}, locale)}
           </Link>
+          <Link href={`/${locale}/panel/balicky`} className="py-4 hover:text-accent">
+            {t(dict, "common.nav.packages", {}, locale)}
+          </Link>
         </div>
         <span className="hidden items-center border-l border-rule px-4 text-[12px] sm:flex">
           <LanguageSwitcher />

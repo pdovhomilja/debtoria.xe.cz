@@ -219,7 +219,7 @@ describe("T33 restricted debtor page", () => {
   it("everything lands on the owner's card", async () => {
     const sessionId = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
     jar.set("session", sessionId);
-    const html = renderToStaticMarkup(await OverviewPage({ params: Promise.resolve({ locale: "cs", id: caseId }) } as never)).replace(/\s/g, " ");
+    const html = renderToStaticMarkup(await OverviewPage({ params: Promise.resolve({ locale: "cs", id: caseId }), searchParams: Promise.resolve({}) } as never)).replace(/\s/g, " ");
     jar.delete("session");
     expect(html).toContain("Dlužník oznámil platbu 400 000,00");
     expect(html).toContain("Žádost o splátky (4×)");

@@ -16,7 +16,7 @@ import { expressInterestAction } from "./actions";
 const SLUG: Record<DealType, string> = { COLLECT: "vymahat", SELL: "prodat" };
 const MODULE: Record<DealType, string> = { COLLECT: "collect", SELL: "sell" };
 
-function Summary({ offer, dict, locale }: { offer: OfferView; dict: Dict; locale: Locale }) {
+export function Summary({ offer, dict, locale }: { offer: OfferView; dict: Dict; locale: Locale }) {
   const s = offer.summary;
   const tr = (key: string, vars: Record<string, string | number> = {}) => t(dict, `panel.offers.${key}`, vars, locale);
   const rows: [string, string][] = [

@@ -360,6 +360,27 @@ shows per item the rate, repo + 8, the source, the days and the formula
 (`100 000,00 Kč × 12,00 % × 91 / 365`, one term per segment). A legacy case without claim items is one
 item (cached total and due date).
 
+Document templates (B06, `lib/services/documents.ts` `generateCaseDocument`, `lib/domain/template-fields.ts`,
+`lib/templates/{claim-statement,reminder}.ts`, migration `document_templates`). `DocumentTemplate` is the
+registry: `status` (`PLACEHOLDER` | `ATTORNEY_APPROVED`), `kind` (`WORKING_DRAFT` | `NOTICE` | `CONTRACT` |
+`STATEMENT`) and `requiredFields` (field names from `TEMPLATE_FIELDS`: `case.reference`, `creditor.name`,
+`debtor.name`, `debtor.address`, `claimItems` = at least one item and every item confirmed, `interest` = the
+calculation has a result). Seeded once by `prisma/document-templates.ts` (also from `pnpm db:seed`; rows are
+never overwritten): CZ/CS version 1 of the claim statement (Výpis pohledávky, STATEMENT) and the reminder
+(Upomínka, NOTICE), both PLACEHOLDER. On a deployed demo run `node seed.cjs` once (or insert the rows) before
+generating. Generation (owner, or an assigned worker; policy `document.upload`) takes the newest active
+template for the case's country and language, checks the required fields against the confirmed case data
+and refuses with `MISSING_FIELDS` + the list (nothing is written), uses the card's calculation as of the
+date (`caseInterest`, today in Prague by default), and stores a new `DocumentVersion` (`origin GENERATED`,
+`OWNER_ONLY`, `templateId`, `inputsSnapshot` = everything rendered, `sha256` of the file) with its own QR
+link; the previous version of the same type is superseded (its QR answers "nahrazeno"). Page labels
+(spec §11): WORKING_DRAFT adds the header "PRACOVNÍ NÁVRH – není právním výstupem advokáta. Neodesílat,
+nepodávat." and a watermark; PLACEHOLDER adds "ZKUŠEBNÍ VZOR"; the footer names the template ID, version and
+status. With `environment = production` a PLACEHOLDER NOTICE or CONTRACT is refused
+(`TEMPLATE_NOT_APPROVED`). No template for the case's country/language → `TEMPLATE_NOT_FOUND`. Audit
+`document.generated` (template ID, version, status). There is no button yet: generation is a service call
+(sending the reminder is B09).
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

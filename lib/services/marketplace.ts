@@ -364,6 +364,8 @@ export async function awardCase(i: {
         scope: bid.scope,
       },
     }),
+    // The agency's screens authorise by this right, never by the Award (C03).
+    db.caseRight.create({ data: { caseId: i.caseId, orgId: bid.agency.organizationId, kind: "AGENCY_MANDATE" } }),
     db.bid.update({ where: { id: bid.id }, data: { status: "AWARDED" } }),
     ...otherBids.map((other) => db.bid.update({ where: { id: other.id }, data: { status: "REJECTED" } })),
     db.case.update({ where: { id: i.caseId }, data: { status: "AWARDED" } }),

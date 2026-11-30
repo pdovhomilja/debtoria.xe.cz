@@ -90,6 +90,18 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
         select: { id: true, sharedDocVersionIds: true, issuedDocVersionId: true },
       })
     : [];
+  // C03: the handover package of each unrevoked AGENCY_MANDATE right of this person's firms on the
+  // document's case, read on every call, so a revoked mandate refuses the next download.
+  const mandateRights =
+    target.kind === "document"
+      ? await db.caseRight.findMany({
+          where: { caseId: doc!.caseId, kind: "AGENCY_MANDATE", revokedAt: null, sourceDealId: { not: null }, org: { memberships: { some: { userId } } } },
+          select: { orgId: true, sourceDealId: true },
+        })
+      : [];
+  const packages = mandateRights.length
+    ? await db.handoverPackage.findMany({ where: { dealId: { in: mandateRights.map((r) => r.sourceDealId!) } }, select: { dealId: true, docVersionIds: true } })
+    : [];
   const actor: Actor = {
     userId,
     memberships: memberships.map((m) => ({ orgId: m.organizationId, role: m.role })),
@@ -99,6 +111,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     supportCaseIds,
     grants: grants.map((g) => ({ granteeOrgId: g.granteeOrgId, docVersionIds: g.scopeDocVersionIds })),
     mandateOrgIds: mandates.map((m) => m.orgId),
+    packages: packages.map((p) => ({ orgId: mandateRights.find((r) => r.sourceDealId === p.dealId)!.orgId, docVersionIds: p.docVersionIds })),
     attorneyShares: attorneyOrders.map((o) => ({ orgId: attorneyRights.find((r) => r.sourceLegalOrderId === o.id)!.orgId, docVersionIds: [...o.sharedDocVersionIds, ...(o.issuedDocVersionId ? [o.issuedDocVersionId] : [])] })),
   };
   const resource: Resource =

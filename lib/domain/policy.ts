@@ -13,6 +13,7 @@ export type Actor = {
   grants?: { granteeOrgId: string; docVersionIds: string[] }[]; // U1 grants in force for the person's firms (A13)
   mandateOrgIds?: string[]; // the person's firms holding an unrevoked AGENCY_MANDATE on the target case (B04)
   attorneyShares?: { orgId: string; docVersionIds: string[] }[]; // the person's legal orders on the target's case with an unrevoked ATTORNEY right (B14)
+  packages?: { orgId: string; docVersionIds: string[] }[]; // handover packages of the person's firms' unrevoked AGENCY_MANDATE rights on the target's case (C03)
 };
 
 export type Action =
@@ -66,7 +67,7 @@ export type Resource =
 // NOT_FOUND for another firm's case, so a probe cannot tell whether the case exists.
 // breakGlass: allowed only through a SupportAccess row; the caller audits the read.
 // viaGrantOrgId: a document read by a firm outside the case under a U1 grant in force (A13).
-// viaMandateOrgId: the agency firm acting on the case under its AGENCY_MANDATE (B04).
+// viaMandateOrgId: the agency firm acting on the case under its AGENCY_MANDATE (B04), or reading its handover package (C03).
 // viaAttorneyOrgId: the attorney's firm reading a version the client shared in a legal order (B14).
 export type Decision = { ok: true; breakGlass?: true; viaGrantOrgId?: string; viaMandateOrgId?: string; viaAttorneyOrgId?: string } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" };
 
@@ -94,6 +95,11 @@ export function can(actor: Actor, action: Action, resource: Resource): Decision 
     if (action === "document.read" && resource.kind === "document") {
       const share = actor.attorneyShares?.find((x) => x.docVersionIds.includes(resource.documentVersionId));
       if (share) return { ok: true, viaAttorneyOrgId: share.orgId };
+    }
+    // C03: any member of an agency holding the mandate reads the versions in its deal's handover package.
+    if (action === "document.read" && resource.kind === "document") {
+      const pkg = actor.packages?.find((x) => x.docVersionIds.includes(resource.documentVersionId));
+      if (pkg) return { ok: true, viaMandateOrgId: pkg.orgId };
     }
     if (action === "payment.record" && resource.kind === "case") {
       const agency = actor.mandateOrgIds?.find((id) => actor.memberships.some((m) => m.orgId === id && m.role === "OWNER"));

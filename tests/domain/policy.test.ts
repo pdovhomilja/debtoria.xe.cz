@@ -154,6 +154,10 @@ const table: [string, Actor, Action, Resource, Decision][] = [
   ["attorney reads a version not shared", attorney, "document.read", doc2, NOT_FOUND],
   ["attorney reads the case card", attorney, "case.read", case1, NOT_FOUND],
   ["attorney uploads to the case", attorney, "document.upload", case1, NOT_FOUND],
+  // C03: an agency holding the mandate reads exactly the handover package of its deal.
+  ["mandate agency reads a version in its package", { ...nobody, userId: "x", memberships: [{ orgId: "org-x", role: "WORKER" }], packages: [{ orgId: "org-x", docVersionIds: ["v-1"] }] }, "document.read", doc1, { ok: true, viaMandateOrgId: "org-x" }],
+  ["mandate agency reads a version outside its package", { ...nobody, userId: "x", memberships: [{ orgId: "org-x", role: "OWNER" }], packages: [{ orgId: "org-x", docVersionIds: ["v-1"] }] }, "document.read", doc2, NOT_FOUND],
+  ["mandate agency uploads to the case", { ...nobody, userId: "x", memberships: [{ orgId: "org-x", role: "OWNER" }], packages: [{ orgId: "org-x", docVersionIds: ["v-1"] }] }, "document.upload", case1, NOT_FOUND],
   ["worker orders an attorney", worker, "legal.order", case1, FORBIDDEN],
   ["owner orders an attorney", owner, "legal.order", case1, ALLOW],
   ["unrepresented owner orders an attorney", unrepresented, "legal.order", case1, REPRESENTATION_REQUIRED],

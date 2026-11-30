@@ -32,8 +32,8 @@ const PDF = Buffer.from("%PDF-1.4 faktura T32");
 let f: Fixtures;
 let caseId: string;
 let tokens: string[];
-let unawardedCaseId: string;
-let unawardedToken: string;
+let revokedCaseId: string;
+let revokedToken: string;
 
 beforeAll(async () => {
   f = await createFixtures(db);
@@ -45,27 +45,25 @@ beforeAll(async () => {
   ).id;
   await db.caseAssignment.create({ data: { caseId, userId: f.A_w.user.id } });
   await db.caseRight.create({ data: { caseId, orgId: f.X.org.id, kind: "AGENCY_MANDATE" } });
-  const xAgency = await db.agency.findUniqueOrThrow({ where: { organizationId: f.X.org.id } });
-  await db.award.create({ data: { caseId, agencyId: xAgency.id, agreedFeePct: "20", scope: "full" } });
   // Y holds a right with no work screen yet (attorney screens come in B14).
   await db.caseRight.create({ data: { caseId, orgId: f.Y.org.id, kind: "ATTORNEY" } });
-  // X holds a mandate right on a second case its workspace does not open (no award).
-  unawardedCaseId = (
+  // X held a mandate right on a second case; it was revoked, so the workspace does not open it (C03: rights, not Award).
+  revokedCaseId = (
     await db.case.create({
       data: { reference: "CZ-T32-778", ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "100", currency: "CZK" },
       select: { id: true },
     })
   ).id;
-  await db.caseRight.create({ data: { caseId: unawardedCaseId, orgId: f.X.org.id, kind: "AGENCY_MANDATE" } });
+  await db.caseRight.create({ data: { caseId: revokedCaseId, orgId: f.X.org.id, kind: "AGENCY_MANDATE", revokedAt: new Date() } });
   tokens = [];
   for (const docType of ["invoice", "contract"]) {
     const res = await uploadDocumentVersion(f.A.user.id, caseId, { docType, file: { name: "x.pdf", type: "application/pdf", bytes: PDF } }, "sandbox");
     if (!res.ok) throw new Error(res.code);
     tokens.push(res.linkToken);
   }
-  const other = await uploadDocumentVersion(f.A.user.id, unawardedCaseId, { docType: "invoice", file: { name: "x.pdf", type: "application/pdf", bytes: PDF } }, "sandbox");
+  const other = await uploadDocumentVersion(f.A.user.id, revokedCaseId, { docType: "invoice", file: { name: "x.pdf", type: "application/pdf", bytes: PDF } }, "sandbox");
   if (!other.ok) throw new Error(other.code);
-  unawardedToken = other.linkToken;
+  revokedToken = other.linkToken;
 });
 
 describe("T32 QR grants nothing", () => {
@@ -107,11 +105,11 @@ describe("T32 QR grants nothing", () => {
     // The work screen /agency/cases/<id> admits by agencyWorkspaceAdmits; the resolver must agree.
     expect(await resolveDocumentLink(f.X.user.id, tokens[0])).toEqual({ kind: "work", caseId });
     expect(await agencyWorkspaceAdmits(f.X.user.id, caseId)).toBe(true);
-    // A mandate right the workspace does not open, or a right kind with no screen: denied, not a 404.
-    expect(await agencyWorkspaceAdmits(f.X.user.id, unawardedCaseId)).toBe(false);
-    expect(await resolveDocumentLink(f.X.user.id, unawardedToken)).toEqual({ kind: "denied" });
+    // A revoked mandate right, or a right kind with no screen: denied, not a 404.
+    expect(await agencyWorkspaceAdmits(f.X.user.id, revokedCaseId)).toBe(false);
+    expect(await resolveDocumentLink(f.X.user.id, revokedToken)).toEqual({ kind: "denied" });
     expect(await resolveDocumentLink(f.Y.user.id, tokens[0])).toEqual({ kind: "denied" });
-    // An agency the case is awarded to but whose right is revoked is not sent there either.
+    // Revoking the right on the first case closes the work screen there too.
     await db.caseRight.updateMany({ where: { caseId, orgId: f.X.org.id }, data: { revokedAt: new Date() } });
     expect(await resolveDocumentLink(f.X.user.id, tokens[0])).toEqual({ kind: "denied" });
     await db.caseRight.updateMany({ where: { caseId, orgId: f.X.org.id }, data: { revokedAt: null } });

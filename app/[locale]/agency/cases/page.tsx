@@ -5,7 +5,7 @@ import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { requireAgency } from "@/lib/authz";
-import { db } from "@/lib/db";
+import { agencyMandatedCases } from "@/lib/services/agency-workspace";
 import { Badge, Table, statusTone } from "@/components/ui";
 
 const COUNTED_PAYMENT_STATUSES = new Set(["RECEIVED", "RECONCILED"]);
@@ -16,11 +16,7 @@ export default async function AgencyCasesPage({ params }: PageProps<"/[locale]/a
   const { agency } = await requireAgency();
   const dict = await getDictionary(locale);
 
-  const cases = await db.case.findMany({
-    where: { award: { agencyId: agency.id } },
-    include: { award: true, debtor: true, payments: true },
-    orderBy: { award: { awardedAt: "desc" } },
-  });
+  const cases = await agencyMandatedCases(agency.organizationId);
 
   return (
     <div className="flex flex-col gap-10">
@@ -52,13 +48,13 @@ export default async function AgencyCasesPage({ params }: PageProps<"/[locale]/a
                 return (
                   <tr key={c.id}>
                     <td className="font-mono">{c.reference}</td>
-                    <td>{c.debtor.name}</td>
+                    <td>{c.debtorName ?? "—"}</td>
                     <td className="font-mono">{fmtMoney(c.amount.toString(), c.currency, locale)}</td>
                     <td className="font-mono">{fmtMoney((recoveredCents / 100).toFixed(2), c.currency, locale)}</td>
                     <td>
                       <Badge tone={statusTone(c.status)}>{t(dict, `common.status.${c.status}`, {}, locale)}</Badge>
                     </td>
-                    <td className="font-mono">{c.award ? fmtDate(c.award.awardedAt, locale) : "—"}</td>
+                    <td className="font-mono">{c.grantedAt ? fmtDate(c.grantedAt, locale) : "—"}</td>
                     <td>
                       <Link href={`/${locale}/agency/cases/${c.id}`} className="hover:text-accent">
                         {t(dict, "agency.cases.open", {}, locale)} <span aria-hidden>→</span>

@@ -419,7 +419,9 @@
       "invoiceTitle": "Fakturace provize",
       "invoiceNumber": "Číslo faktury",
       "invoiceLink": "Zobrazit fakturu",
-      "settledBanner": "Tento případ byl vyúčtován — faktura za provizi je k dispozici níže."
+      "settledBanner": "Tento případ byl vyúčtován — faktura za provizi je k dispozici níže.",
+      "package": "Balíček podkladů",
+      "paymentRef": "Reference platby (např. variabilní symbol)"
     },
     "offer": {
       "title": "Nabídka vymáhání",
@@ -429,7 +431,9 @@
       "status": "Stav",
       "version": "Verze",
       "refused": "Akci nelze provést ({code}).",
-      "update": "Změnit návrh"
+      "update": "Změnit návrh",
+      "handover": "Předání případu",
+      "openCases": "Otevřít převzaté případy"
     }
   },
   "admin": {
@@ -1097,7 +1101,8 @@
           "DEBTOR_NOTICE": "Oznámení dlužníkovi",
           "SETTLEMENT": "Dohoda o narovnání",
           "INSTALLMENT_PLAN": "Splátkový kalendář",
-          "PAYMENT_RECEIPT": "Potvrzení o platbě"
+          "PAYMENT_RECEIPT": "Potvrzení o platbě",
+          "AGENCY_MANDATE": "Mandátní smlouva s agenturou"
         },
         "version": "Verze dokumentu",
         "upload": {

@@ -5,9 +5,9 @@ import { t } from "@/lib/i18n/t";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { requireAgency } from "@/lib/authz";
 import { db } from "@/lib/db";
-import { agencyWorkspaceCaseWhere } from "@/lib/services/agency-workspace";
+import { agencyMandate, agencyWorkspaceCaseWhere, collectionState } from "@/lib/services/agency-workspace";
 import { Badge, Card, statusTone } from "@/components/ui";
-import { logActionAction, recordPromiseAction, recordPaymentAction, escalateAction, replyDisputeAction } from "./actions";
+import { logActionAction, recordPromiseAction, recordPaymentAction, recordMandatePaymentAction, escalateAction, replyDisputeAction } from "./actions";
 import { ConfirmSubmit } from "./confirm-submit";
 
 const ACTIVE_STATUSES = ["IN_COLLECTION", "PARTIALLY_RECOVERED", "LEGAL_ESCALATION"] as const;
@@ -23,7 +23,7 @@ export default async function AgencyCaseWorkspacePage({
   const dict = await getDictionary(locale);
 
   const kase = await db.case.findFirst({
-    where: agencyWorkspaceCaseWhere(agency.id, id),
+    where: agencyWorkspaceCaseWhere(agency.organizationId, id),
     include: {
       award: true,
       debtor: true,
@@ -48,7 +48,13 @@ export default async function AgencyCaseWorkspacePage({
   const invoiceNumber = (settledEvent?.payload as { invoiceNumber?: string } | null)?.invoiceNumber;
   const invoice = invoiceNumber ? await db.invoice.findUnique({ where: { number: invoiceNumber } }) : null;
 
-  const isActive = (ACTIVE_STATUSES as readonly string[]).includes(kase.status);
+  // C03: a case handed over through a COLLECT deal shows the agreed terms and exactly its handover
+  // package; legacy (admin-awarded) cases keep the award terms, evidence and generated documents.
+  const legacy = kase.origin === "LEGACY";
+  const status = collectionState(kase) ?? kase.status;
+  const { terms, packageDocs } = await agencyMandate(agency.organizationId, kase.id);
+  // A new case waits in AWARDED until the agency's first step starts collection (lib/services/collection.ts).
+  const isActive = (ACTIVE_STATUSES as readonly string[]).includes(status) || (!legacy && status === "AWARDED");
 
   const timeline: TimelineItem[] = [
     ...kase.actions.map((a) => ({
@@ -78,7 +84,7 @@ export default async function AgencyCaseWorkspacePage({
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
         <h1 className="font-mono text-[clamp(28px,3.5vw,48px)] tracking-[-0.01em]">{kase.reference}</h1>
         <div className="flex items-baseline gap-6">
-          <Badge tone={statusTone(kase.status)}>{t(dict, `common.status.${kase.status}`, {}, locale)}</Badge>
+          <Badge tone={statusTone(status)}>{t(dict, `common.status.${status}`, {}, locale)}</Badge>
           <span className="font-mono text-[clamp(18px,2vw,27px)]">
             {fmtMoney(kase.amount.toString(), kase.currency, locale)}
           </span>
@@ -90,11 +96,11 @@ export default async function AgencyCaseWorkspacePage({
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "agency.workspace.feePct", {}, locale)}
           </dt>
-          <dd className="font-mono">{kase.award?.agreedFeePct.toString()}%</dd>
+          <dd className="font-mono">{legacy ? `${kase.award?.agreedFeePct.toString()}%` : `${terms?.collection?.commissionPct ?? "—"} %`}</dd>
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "agency.workspace.scope", {}, locale)}
           </dt>
-          <dd>{kase.award?.scope}</dd>
+          <dd>{legacy ? kase.award?.scope : (terms?.collection?.scope ?? "—")}</dd>
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "case.amount", {}, locale)}
           </dt>
@@ -121,6 +127,8 @@ export default async function AgencyCaseWorkspacePage({
         </div>
       ) : null}
 
+      {/* The package of a deal-handed case lists documents only (LISTED_DOCS_ONLY): debtor details stay with the owner. */}
+      {legacy ? (
       <section>
         <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
           <span>{t(dict, "agency.workspace.debtorPanel", {}, locale)}</span>
@@ -148,7 +156,10 @@ export default async function AgencyCaseWorkspacePage({
           <dd className="font-mono">{kase.debtor.vatId ?? "—"}</dd>
         </dl>
       </section>
+      ) : null}
 
+      {legacy ? (
+        <>
       <section>
         <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
           <span>{t(dict, "agency.workspace.claimFacts", {}, locale)}</span>
@@ -193,6 +204,29 @@ export default async function AgencyCaseWorkspacePage({
           </ul>
         )}
       </section>
+
+        </>
+      ) : (
+        <section data-package={packageDocs.length}>
+          <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+            <span>{t(dict, "agency.workspace.package", {}, locale)}</span>
+            <span aria-hidden>({packageDocs.length})</span>
+          </div>
+          {packageDocs.length === 0 ? (
+            <p className="py-3 text-sm text-ink/70">—</p>
+          ) : (
+            <ul className="text-sm">
+              {packageDocs.map((d) => (
+                <li key={d.id} className="border-b border-rule py-3">
+                  <a className="hover:text-accent" href={`/api/doc/${d.id}`}>
+                    {d.docType} v{d.version}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section>
         <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
@@ -319,6 +353,7 @@ export default async function AgencyCaseWorkspacePage({
             <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
               <span>{t(dict, "agency.workspace.recordPaymentTitle", {}, locale)}</span>
             </div>
+            {legacy ? (
             <form action={recordPaymentAction} className="flex flex-col gap-6 pt-4">
               <input type="hidden" name="caseId" value={kase.id} />
               <input type="hidden" name="locale" value={locale} />
@@ -369,6 +404,31 @@ export default async function AgencyCaseWorkspacePage({
                 <span aria-hidden>→</span>
               </button>
             </form>
+            ) : (
+              <form action={recordMandatePaymentAction} className="flex flex-col gap-6 pt-4">
+                <input type="hidden" name="caseId" value={kase.id} />
+                <input type="hidden" name="locale" value={locale} />
+                <label className="flex flex-col gap-2">
+                  <span className="text-[11px] uppercase tracking-[0.14em]">{t(dict, "agency.workspace.paymentAmount", {}, locale)}</span>
+                  <input type="text" name="amount" required placeholder="0.00" className="w-full border-b border-rule bg-transparent pb-2 font-mono text-sm outline-none placeholder:text-ink/40 focus:border-accent" />
+                </label>
+                <label className="flex flex-col gap-2">
+                  <span className="text-[11px] uppercase tracking-[0.14em]">{t(dict, "agency.workspace.paymentReceivedAt", {}, locale)}</span>
+                  <input type="date" name="paidOn" required className="w-full border-b border-rule bg-transparent pb-2 font-mono text-sm outline-none focus:border-accent" />
+                </label>
+                <label className="flex flex-col gap-2">
+                  <span className="text-[11px] uppercase tracking-[0.14em]">{t(dict, "agency.workspace.paymentRef", {}, locale)}</span>
+                  <input type="text" name="externalRef" required maxLength={140} className="w-full border-b border-rule bg-transparent pb-2 font-mono text-sm outline-none focus:border-accent" />
+                </label>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-3 self-start rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+                >
+                  <span>{t(dict, "agency.workspace.submitPayment", {}, locale)}</span>
+                  <span aria-hidden>→</span>
+                </button>
+              </form>
+            )}
           </section>
 
           <section>
@@ -376,7 +436,7 @@ export default async function AgencyCaseWorkspacePage({
               <span>{t(dict, "agency.workspace.escalateTitle", {}, locale)}</span>
             </div>
             <div className="flex flex-col gap-8 pt-4 sm:flex-row sm:gap-12">
-              {kase.status !== "LEGAL_ESCALATION" ? (
+              {status !== "LEGAL_ESCALATION" ? (
                 <form action={escalateAction} className="flex flex-col gap-6">
                   <input type="hidden" name="caseId" value={kase.id} />
                   <input type="hidden" name="locale" value={locale} />

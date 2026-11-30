@@ -272,7 +272,8 @@ row. The steps run in order: COLLECT has the package, the contract signature and
 SELL adds the purchase price and the completion evidence. Each step can safely run again under the
 same IDs. The package is snapshotted once into `HandoverPackage`, and it is refused when
 `Config.d3.revealPartiesAt = NEVER`. While `Config.d2.contractSignature = SANDBOX_QES`, the contract
-step is a sandbox stand-in until C03 and the SELL ticket add the real contracts. The fee invoice
+step signs the contract of the agreed version in the sandbox (the SELL assignment contract comes with
+its own ticket; COLLECT, see below). The fee invoice
 goes through the `BillingProvider` port with `FeeCharge.id` as the idempotency key. Its refs are
 kept in the step (`FeeCharge` is append-only), and the in-memory sandbox fake is the default until
 B03. SELL creates the `PurchasePriceRecord` and waits until both sides confirm it (when
@@ -285,6 +286,26 @@ granted only in the transaction that marks the last step done. COLLECT gets
 (`ownerOrgId`, `origin = PURCHASED`, buyer `OWNER`, seller `ARCHIVE_READONLY`, earlier `OWNER`
 rights revoked, `activeDealId` cleared). Then the deal is `HANDED_OVER`. Audit rows:
 `handover.start`, `handover.step`, `handover.blocked` (reason = the error) and `handover.done`.
+
+Agency handover (C03, migration `agency_mandate`). On COLLECT the package step re-checks the D4 entry
+rule and records what let the agency in (`ref.entry = STAGE | CLIENT_INSTRUCTION`, so the client's
+instruction is in the `handover.step` audit row). The contract step generates the mandate contract
+from the agreed `DealVersion` (`GeneratedDocument` type `AGENCY_MANDATE`, template
+`lib/templates/mandate.ts agencyMandate`: parties, case, balance, fee %, fixed costs, scope, duration,
+version hash) and runs the existing sandbox QES ceremony (`lib/services/signing.ts`): the owner's and
+the agency's approvers of that version sign, the platform signs last. A retry reuses the document and
+the request; a request left unsigned by a storage failure blocks the step (`MANDATE_NOT_SIGNED`). The
+agency confirms its deal on `/agency/listings/[offerId]` ("Potvrdit a uzavřít dohodu"), which starts
+the handover, and sees its status there. After DONE the agency's screens authorise by
+`CaseRight(AGENCY_MANDATE)`, never `Award`: `/agency/cases`, `/agency/cases/[id]` and the collection
+flow (`lib/services/collection.ts`). A new case shows the agreed terms and exactly the handover package
+(each version opens through `/api/doc/[id]`; the policy lets any member of the mandate firm read the
+package versions, nothing else of the case: no debtor details on the case screen or in the list, no raw
+case files through `/api/files`, which admits an agency by the right on legacy cases only). Its
+collection status lives in `collectionStatus`: the agency's first step moves `AWARDED → IN_COLLECTION`
+in the same transaction as that step, with a `collection.started` audit row, and payments go through `recordPayment` (B04,
+source `AGENCY_RECORDED`). Legacy cases keep `Case.status`, the debtor panel, their evidence and documents; the migration
+gives every existing `Award` its `AGENCY_MANDATE` right, and the admin award writes one too.
 
 An agreed deal (`AGREED` or `HANDING_OVER`) is cancelled only by support, with a reason (A19,
 `lib/services/corrections.ts`, migration `cancellation`, `Config.d7.cancelAfterAgreed =

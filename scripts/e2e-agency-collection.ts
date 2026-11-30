@@ -82,10 +82,10 @@ async function main() {
     type: "call",
     outcome: "Spoke with debtor, promised payment plan.",
     message: { template: "payment_reminder", toDebtor: true },
-  });
+  }, "sandbox");
   console.log("logged action + debtor message");
 
-  await recordPromiseToPay({ caseId: kase.id, agencyId: agency.id, amount: "1000.00", dueDate: new Date(Date.now() + 14 * 86400000) });
+  await recordPromiseToPay({ caseId: kase.id, agencyId: agency.id, amount: "1000.00", dueDate: new Date(Date.now() + 14 * 86400000) }, "sandbox");
   console.log("recorded promise to pay");
 
   await recordDebtorPayment(

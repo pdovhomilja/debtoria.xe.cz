@@ -7,6 +7,11 @@ import { dealOnCase, dealWorld, type DealWorld } from "./deal-setup";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", async () => ({ env: (await import("./channel-setup")).appEnv }));
+// The handover stores the signed mandate contract (C03): an in-memory bucket stands in for MinIO.
+vi.mock("@/lib/providers/storage", () => {
+  const bucket = new Map<string, { content: Buffer; contentType: string }>();
+  return { storage: { put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }), get: async (key: string) => bucket.get(key)! } };
+});
 let sessionCookie: string | undefined;
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),

@@ -6,6 +6,16 @@ import { dealOnCase, dealWorld, type DealWorld } from "./deal-setup";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", async () => ({ env: (await import("./channel-setup")).appEnv }));
+// The handover stores the signed mandate contract (C03): an in-memory bucket stands in for MinIO.
+const storageDown = vi.hoisted(() => ({ signed: false }));
+vi.mock("@/lib/providers/storage", () => {
+  const bucket = new Map<string, { content: Buffer; contentType: string }>();
+  const put = async (key: string, content: Buffer, contentType: string) => {
+    if (storageDown.signed && key.endsWith(".signed.html")) throw new Error("storage outage");
+    bucket.set(key, { content, contentType });
+  };
+  return { storage: { put, get: async (key: string) => bucket.get(key)! } };
+});
 let sessionCookie: string | undefined;
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
@@ -215,5 +225,21 @@ describe("T22 outage during handover and invoicing", () => {
     const open = await db.dealVersion.findUniqueOrThrow({ where: { id: versionId }, select: { dealId: true } });
     expect(await runHandover(f.A.user.id, f.A.org.id, open.dealId, "sandbox", new FakeBillingProvider())).toEqual({ ok: false, code: "NOT_AGREED" });
     expect(await db.handover.count({ where: { dealId: open.dealId } })).toBe(0);
+  });
+
+  it("storage fails while the mandate is being signed (C03): BLOCKED at CONTRACT, never reported signed, one contract document", async () => {
+    const { f } = w;
+    const { caseId, dealId } = await agreedCollectDeal();
+    storageDown.signed = true;
+    try {
+      expect(await runHandover(f.B.user.id, f.B.org.id, dealId, "sandbox", new FakeBillingProvider())).toMatchObject({ status: "BLOCKED", lastError: expect.stringContaining("CONTRACT") });
+    } finally {
+      storageDown.signed = false;
+    }
+    // The signatures went through but the signed artifact was not stored: a retry stays blocked, no right.
+    expect(await runHandover(f.B.user.id, f.B.org.id, dealId, "sandbox", new FakeBillingProvider())).toMatchObject({ status: "BLOCKED", lastError: "CONTRACT: MANDATE_NOT_SIGNED" });
+    expect(await db.generatedDocument.count({ where: { caseId, type: "AGENCY_MANDATE" } })).toBe(1);
+    expect(await db.signatureRequest.count({ where: { document: { caseId } } })).toBe(1);
+    expect(await db.caseRight.count({ where: { caseId } })).toBe(0);
   });
 });

@@ -5,9 +5,14 @@ import { dealOnCase, dealWorld, type DealWorld } from "./deal-setup";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", async () => ({ env: (await import("./channel-setup")).appEnv }));
+// The handover stores the signed mandate contract (C03): an in-memory bucket stands in for MinIO.
+vi.mock("@/lib/providers/storage", () => {
+  const bucket = new Map<string, { content: Buffer; contentType: string }>();
+  return { storage: { put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }), get: async (key: string) => bucket.get(key)! } };
+});
 
 const { publishOffer, readOffer, expressInterest } = await import("@/lib/services/offers");
-const { approveDeal, confirmDeal } = await import("@/lib/services/deals");
+const { approveDeal, confirmDeal, proposeTerms } = await import("@/lib/services/deals");
 const { runHandover } = await import("@/lib/services/handover");
 
 // D4 seeded default (spec §9, O8): the lawsuit working draft, or a recorded client instruction.
@@ -118,5 +123,35 @@ describe("T05 agency entry and case phase", () => {
     } finally {
       await db.agency.update({ where: { organizationId: w.f.X.org.id }, data: { status: "approved" } });
     }
+  });
+
+  it("the unapproved agency X0 cannot propose on X's channel or take over X's agreed deal", async () => {
+    await setD4(D4);
+    const kase = await freshCase("LAWSUIT_DRAFTED");
+    const dealId = await agreedWithX(kase.id);
+    const ch = await db.channel.findFirstOrThrow({ where: { offer: { caseId: kase.id }, counterpartyOrgId: w.f.X.org.id } });
+    expect(await proposeTerms(w.f.X0.user.id, w.f.X0.org.id, ch.id, { commissionPct: "5" }, "sandbox")).toMatchObject({ ok: false });
+    expect(await runHandover(w.f.X0.user.id, w.f.X0.org.id, dealId, "sandbox", new FakeBillingProvider())).toMatchObject({ ok: false });
+    expect(await db.handover.count({ where: { dealId } })).toBe(0);
+    expect(await db.caseRight.count({ where: { caseId: kase.id } })).toBe(0);
+    expect(await db.dealVersion.count({ where: { dealId } })).toBe(1);
+  });
+
+  it("the handover audit records what let the agency in: the client's instruction, or the stage reached", async () => {
+    await setD4(D4);
+    const entryOf = async (dealId: string) => {
+      const h = await db.handover.findUniqueOrThrow({ where: { dealId } });
+      const row = await db.auditLog.findFirstOrThrow({ where: { action: "handover.step", entityId: h.id, metadata: { path: ["step"], equals: "PACKAGE" } } });
+      return (row.metadata as { ref: { entry: string } }).ref.entry;
+    };
+    const early = await freshCase("ACTIVE");
+    const byInstruction = await agreedWithX(early.id);
+    expect(await runHandover(w.f.A.user.id, w.f.A.org.id, byInstruction, "sandbox", new FakeBillingProvider())).toMatchObject({ status: "DONE" });
+    expect(await entryOf(byInstruction)).toBe("CLIENT_INSTRUCTION");
+
+    const reached = await freshCase("LAWSUIT_DRAFTED");
+    const byStage = await agreedWithX(reached.id);
+    expect(await runHandover(w.f.A.user.id, w.f.A.org.id, byStage, "sandbox", new FakeBillingProvider())).toMatchObject({ status: "DONE" });
+    expect(await entryOf(byStage)).toBe("STAGE");
   });
 });

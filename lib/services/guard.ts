@@ -16,7 +16,7 @@ export type GuardTarget =
 
 export type GuardFailure = {
   ok: false;
-  code: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED";
+  code: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" | "MFA_REQUIRED";
 };
 
 // Audit fields of an action: who acted (identity row) and for whom (firm and representation row).
@@ -36,7 +36,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     return { decision: { ok: false, code: "NOT_FOUND" } };
   }
 
-  const [memberships, assignments, identity, representations, kase, doc, supportCaseIds, mandates] = await Promise.all([
+  const [memberships, assignments, identity, representations, kase, doc, supportCaseIds, mandates, person] = await Promise.all([
     db.membership.findMany({ where: { userId, user: { deletedAt: null } }, select: { organizationId: true, role: true } }),
     db.caseAssignment.findMany({ where: { userId }, select: { caseId: true } }),
     identityStatus(userId),
@@ -57,6 +57,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
           select: { orgId: true, kind: true },
         })
       : [],
+    db.user.findUnique({ where: { id: userId }, select: { mfaEnabled: true } }),
   ]);
 
   if (target.kind === "case" && !kase) return { decision: { ok: false, code: "NOT_FOUND" } };
@@ -108,6 +109,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     assignedCaseIds: assignments.map((a) => a.caseId),
     identity: identity.status,
     representedOrgIds: representations.map((r) => r.orgId),
+    mfa: person?.mfaEnabled ?? false,
     supportCaseIds,
     grants: grants.map((g) => ({ granteeOrgId: g.granteeOrgId, docVersionIds: g.scopeDocVersionIds })),
     mandateOrgIds: mandates.filter((m) => m.kind === "AGENCY_MANDATE").map((m) => m.orgId),
@@ -176,8 +178,8 @@ export async function guard(
   return { ok: true, actor: actor!, acting: acting!, ...(decision.breakGlass && { breakGlass: true as const }) };
 }
 
-// For the actions that bind a firm (offers, approvals, orders): a refusal for a missing identity or
-// representation is recorded with its reason, who tried and for which firm.
+// For the actions that bind a firm (offers, approvals, orders): a refusal for a missing identity,
+// representation or second factor (E03) is recorded with its reason, who tried and for which firm.
 export async function guardAudited(
   userId: string | null,
   action: Action,
@@ -185,7 +187,7 @@ export async function guardAudited(
   environment: AppEnvironment,
 ): ReturnType<typeof guard> {
   const { decision, actor, acting } = await decide(userId, action, target);
-  if (!decision.ok && (decision.code === "IDENTITY_REQUIRED" || decision.code === "REPRESENTATION_REQUIRED")) {
+  if (!decision.ok && (decision.code === "IDENTITY_REQUIRED" || decision.code === "REPRESENTATION_REQUIRED" || decision.code === "MFA_REQUIRED")) {
     await withAudit(async () => ({
       result: undefined,
       audit: {

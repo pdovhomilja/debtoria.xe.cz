@@ -12,7 +12,7 @@ import { orderPackageAction } from "./actions";
 
 const BUTTON =
   "inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
-const RESULTS = ["ORDERED", "PLAN_REQUIRED", "READ_ONLY", "PACKAGE_NOT_AVAILABLE", "NO_PLAN", "NOT_FOUND", "IDENTITY_REQUIRED", "REPRESENTATION_REQUIRED", "PACKAGE_REQUIRED", "PACKAGE_EXHAUSTED", "PACKAGE_EXPIRED"];
+const RESULTS = ["ORDERED", "PLAN_REQUIRED", "READ_ONLY", "PACKAGE_NOT_AVAILABLE", "NO_PLAN", "NOT_FOUND", "IDENTITY_REQUIRED", "REPRESENTATION_REQUIRED", "MFA_REQUIRED", "PACKAGE_REQUIRED", "PACKAGE_EXHAUSTED", "PACKAGE_EXPIRED"];
 
 // Balíčky (B12): packages the firm may order (Config.d6, TEST price labelled ZKUŠEBNÍ) and its
 // balances with units left. Ordering needs the acting person; nothing is ever bought automatically.

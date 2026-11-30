@@ -39,6 +39,9 @@ export default async function PanelLayout({ children, params }: LayoutProps<"/[l
           <Link href={`/${locale}/panel/overeni`} className="py-4 hover:text-accent">
             {t(dict, "common.nav.identity", {}, locale)}
           </Link>
+          <Link href={`/${locale}/panel/zabezpeceni`} className="py-4 hover:text-accent">
+            {t(dict, "common.nav.security", {}, locale)}
+          </Link>
           <Link href={`/${locale}/panel/tarif`} className="py-4 hover:text-accent">
             {t(dict, "common.nav.tariff", {}, locale)}
           </Link>

@@ -24,7 +24,7 @@ const { GET } = await import("@/app/api/admin/audit-export/route");
 const { default: AuditPage } = await import("@/app/[locale]/admin/audit/page");
 
 const get = async (userId: string | null, query: Record<string, string>) => {
-  sessionCookie = userId ? (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id : undefined;
+  sessionCookie = userId ? (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id : undefined;
   return GET(new Request(`https://app.test/api/admin/audit-export?${new URLSearchParams(query)}`));
 };
 
@@ -170,7 +170,7 @@ describe("T36 audit export for an authorised controller", () => {
     expect((await get(f.S.user.id, { caseId: "no-such-case", reason: "x" })).status).toBe(404);
   });
   it("the /admin/audit screen offers support the export form: case ID and reason required, CSV or JSON, to the route", async () => {
-    sessionCookie = (await db.session.create({ data: { userId: w.f.S.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    sessionCookie = (await db.session.create({ data: { userId: w.f.S.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     const html = renderToStaticMarkup(await AuditPage({ params: Promise.resolve({ locale: "cs" }), searchParams: Promise.resolve({}) }));
     expect(html).toContain('action="/api/admin/audit-export" method="get"');
     expect(html).toMatch(/<input(?=[^>]*required)[^>]*name="caseId"/);

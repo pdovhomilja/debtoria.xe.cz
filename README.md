@@ -732,7 +732,14 @@ Per `docs/13-roadmap-and-mvp.md`, explicitly out of scope for this build:
 
 - Generated documents are HTML, not PDF/A.
 - Bidding windows close lazily (on next read) rather than via a background worker/scheduler.
-- MFA/TOTP is not yet implemented (`User.mfaEnabled` exists in the schema but is unused).
+- MFA (TOTP, E03) is per person, not per role: enrol on Zabezpečení (`/panel/zabezpeceni`,
+  `/agency/zabezpeceni`, `/admin/zabezpeceni`). Once on, login asks for a code or a single-use
+  recovery code (`/login/mfa`); 5 wrong codes lock the factor for 15 minutes. Binding actions and
+  publishing an offer refuse with `MFA_REQUIRED` without it. A SUPPORT/ADMIN account without it
+  is sent to `/admin/zabezpeceni` from every admin page and action, gets 403 on admin files and
+  exports, and has no break-glass reads. Seeded accounts start without MFA. The TOTP secret is
+  stored unencrypted in `MfaFactor.secret` (no key env var yet); disabling or resetting MFA has no
+  screen yet.
 - Real QTSP / KYC integrations are pending — see Provider swap notes above.
 - Legal copy in generated documents (mandate, GDPR notice, contracts, etc.) is placeholder text
   pending country-specific counsel review — do not use for real claims.

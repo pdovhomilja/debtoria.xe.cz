@@ -46,7 +46,7 @@ async function sessionUser(): Promise<string | null> {
 
 describe("T06 authority removed mid-deal", () => {
   it("refuses A's next guarded call from the same session once support revokes the representation", async () => {
-    sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     const published = await publishOffer(await sessionUser(), caseOfA, "SELL", "sandbox");
     expect(published).toEqual({ ok: true, offerId: expect.any(String) });
     if (published.ok) sellOfferOfA = published.offerId;
@@ -66,7 +66,7 @@ describe("T06 authority removed mid-deal", () => {
   });
 
   it("refuses B's next guarded call from the same session once support suspends B's identity", async () => {
-    sessionCookie = (await db.session.create({ data: { userId: f.B.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    sessionCookie = (await db.session.create({ data: { userId: f.B.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     await seedPriceList(db);
     await db.config.upsert({
       where: { key_environment: { key: "d1", environment: "sandbox" } },
@@ -109,7 +109,7 @@ describe("T06 authority removed between the two approvals", () => {
 
   it("refuses Z's final confirmation from the old session once Z's representation is revoked: no deal, no fee, audited with the reason", async () => {
     const { caseId, v1 } = await dealAwaitingZ("CZ-T06-C1");
-    sessionCookie = (await db.session.create({ data: { userId: f.Z.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    sessionCookie = (await db.session.create({ data: { userId: f.Z.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     const rep = (await representationStatus(f.Z.user.id, f.Z.org.id))!;
     expect(await revokeRepresentation(f.S.user.id, rep.id, "Plná moc odvolána", "sandbox")).toEqual({ ok: true });
 

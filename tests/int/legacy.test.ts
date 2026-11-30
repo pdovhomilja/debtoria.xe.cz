@@ -34,7 +34,7 @@ const { default: AdminConfigPage } = await import("@/app/[locale]/admin/config/p
 const { default: CardPage } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/page");
 
 const signIn = async (userId: string) => {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
 };
 const page = async (Page: (p: never) => Promise<React.ReactElement>, params: Record<string, string>) =>
   renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "cs", ...params }), searchParams: Promise.resolve({}) } as never));
@@ -47,7 +47,7 @@ beforeAll(async () => {
   await db.config.create({
     data: { key: "d2", environment: "sandbox", status: "TEST", value: { bindingMoment: "SECOND_APPROVAL", feePaidBeforeU3: false, purchasePriceBeforeU3: true, contractSignature: "SANDBOX_QES", completionVerifiedBy: "SUPPORT" } },
   });
-  adminId = (await db.user.create({ data: { email: "admin-c04@example.com", role: "ADMIN", locale: "CS" } })).id;
+  adminId = (await db.user.create({ data: { email: "admin-c04@example.com", role: "ADMIN", locale: "CS", mfaEnabled: true } })).id;
 });
 
 describe("C04 commission and admin award retired", () => {

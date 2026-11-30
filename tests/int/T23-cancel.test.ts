@@ -18,7 +18,7 @@ const { default: StornaPage } = await import("@/app/[locale]/admin/storna/page")
 const { default: DealPage } = await import("@/app/[locale]/(panel)/panel/dohoda/[id]/page");
 
 const signIn = async (userId: string) => {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
 };
 const storna = async (userId: string) => {
   await signIn(userId);

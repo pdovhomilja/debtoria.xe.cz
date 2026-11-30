@@ -95,6 +95,14 @@ export default async function CaseOverviewPage({ params, searchParams }: PagePro
             ) : null}
           </form>
         </Card>
+      ) : sell.code === "MFA_REQUIRED" ? (
+        <Card className="mt-8">
+          <h2 className="mb-2 text-lg">{tl("title")}</h2>
+          <p className="mb-2 max-w-2xl text-sm text-ink/70">{tl("mfaRequired")}</p>
+          <Link href={`/${locale}/panel/zabezpeceni`} className="text-[13px] underline hover:text-accent">
+            {tl("mfaLink")}
+          </Link>
+        </Card>
       ) : sell.code === "IDENTITY_REQUIRED" || sell.code === "REPRESENTATION_REQUIRED" ? (
         <Card className="mt-8">
           <h2 className="mb-2 text-lg">{tl("title")}</h2>

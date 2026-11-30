@@ -332,7 +332,7 @@ const { orderLegalReview, respondToOrder, answerInfoRequest, verifyAttorney, ver
 const { GET: getDoc } = await import("@/app/api/doc/[id]/route");
 
 async function signIn(userId: string) {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000), mfaVerifiedAt: new Date() } })).id;
 }
 // HTTP status of /api/doc/[id] for this user.
 async function download(userId: string, id: string): Promise<number> {

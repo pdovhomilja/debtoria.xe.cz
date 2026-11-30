@@ -27,7 +27,7 @@ const { GET: getDoc } = await import("@/app/api/doc/[id]/route");
 const { default: DealPage } = await import("@/app/[locale]/(panel)/panel/dohoda/[id]/page");
 
 async function as(userId: string) {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
 }
 const download = async (userId: string, id: string) => {
   await as(userId);

@@ -14,7 +14,8 @@
       "panel": "Panel",
       "identity": "Ověření",
       "tariff": "Tarif",
-      "packages": "Balíčky"
+      "packages": "Balíčky",
+      "security": "Zabezpečení"
     },
     "actions": {
       "save": "Uložit",
@@ -460,7 +461,8 @@
       "repoRates": "Repo sazby",
       "outbox": "Odchozí e-maily",
       "attorneys": "Advokáti",
-      "completion": "Dokončení prodeje"
+      "completion": "Dokončení prodeje",
+      "security": "Zabezpečení"
     },
     "dashboard": {
       "title": "Fronty",
@@ -1359,7 +1361,8 @@
           "WRONG_STATUS": "Zakázka je v jiném stavu.",
           "IDENTITY_REQUIRED": "Nejdřív ověřte svou totožnost.",
           "REPRESENTATION_REQUIRED": "Nejdřív musí podpora ověřit, že můžete jednat za firmu.",
-          "FORBIDDEN": "Na tuto akci nemáte oprávnění."
+          "FORBIDDEN": "Na tuto akci nemáte oprávnění.",
+          "MFA_REQUIRED": "Nejdřív si v Zabezpečení zapněte dvoufázové ověření."
         },
         "issued": "Vydáno advokátem {firm}, {date}"
       },
@@ -1384,7 +1387,9 @@
         "refused": {
           "EVIDENCE_LEVEL": "Toto doložení nelze u případu zvolit.",
           "other": "Akci nelze provést ({code})."
-        }
+        },
+        "mfaRequired": "Nejdřív si v Zabezpečení zapněte dvoufázové ověření.",
+        "mfaLink": "Zabezpečení"
       }
     },
     "offers": {
@@ -1718,7 +1723,8 @@
         "REPRESENTATION_REQUIRED": "Tarif objedná jen osoba s ověřeným zastoupením firmy.",
         "FORBIDDEN": "K této akci nemáte oprávnění.",
         "CHECKOUT_PENDING": "Platbu ověřujeme. Tarif se aktivuje, jakmile ji platební brána potvrdí.",
-        "PORTAL_UNAVAILABLE": "Správa plateb je teď nedostupná, zkuste to později."
+        "PORTAL_UNAVAILABLE": "Správa plateb je teď nedostupná, zkuste to později.",
+        "MFA_REQUIRED": "Nejdřív si v Zabezpečení zapněte dvoufázové ověření."
       }
     },
     "packages": {
@@ -1750,7 +1756,8 @@
         "FORBIDDEN": "K této akci nemáte oprávnění.",
         "PACKAGE_REQUIRED": "Automatická SMS potřebuje balíček.",
         "PACKAGE_EXHAUSTED": "Balíček je vyčerpaný, automatické SMS se neodesílají.",
-        "PACKAGE_EXPIRED": "Balíček propadl, automatické SMS se neodesílají."
+        "PACKAGE_EXPIRED": "Balíček propadl, automatické SMS se neodesílají.",
+        "MFA_REQUIRED": "Nejdřív si v Zabezpečení zapněte dvoufázové ověření."
       }
     },
     "proposals": {
@@ -1868,5 +1875,28 @@
     "issueTitle": "Vydat dokument",
     "issueNote": "Nahrajte vydanou verzi jako PDF (vaše jméno a datum, bez označení pracovní návrh). Klient ji uvidí jako „Vydáno advokátem“. Připomínky bez vydání pošlete přes „Vrátit s připomínkami“.",
     "issue": "Nahrát vydanou verzi"
+  },
+  "mfa": {
+    "title": "Zabezpečení",
+    "intro": "Dvoufázové ověření (TOTP) chrání vaše jednání za firmu: bez něj nelze zveřejnit nabídku, objednat, schválit dohodu ani udělit přístup. Podpora ho potřebuje pro každý zásah.",
+    "on": "Dvoufázové ověření je zapnuté",
+    "off": "Dvoufázové ověření je vypnuté",
+    "recoveryLeft": "Zbývající záložní kódy: {count}",
+    "start": "Zapnout dvoufázové ověření",
+    "scan": "Naskenujte QR kód v aplikaci pro ověřování (Google Authenticator, Microsoft Authenticator, 1Password…) a opište šestimístný kód.",
+    "manual": "Nebo zadejte klíč ručně:",
+    "code": "Kód",
+    "confirm": "Potvrdit a zapnout",
+    "enabled": "Dvoufázové ověření je zapnuté.",
+    "recoveryIntro": "Záložní kódy si uložte na bezpečné místo. Každý platí jednou, místo kódu z aplikace. Znovu je neuvidíte.",
+    "loginTitle": "Ověřovací kód",
+    "loginIntro": "Zadejte šestimístný kód z aplikace pro ověřování, nebo jeden ze záložních kódů.",
+    "verify": "Přihlásit",
+    "result": {
+      "INVALID_CODE": "Kód nesouhlasí.",
+      "RATE_LIMITED": "Příliš mnoho chybných kódů. Zkuste to znovu za 15 minut.",
+      "NOT_STARTED": "Nejdřív zapněte dvoufázové ověření.",
+      "ALREADY_ENABLED": "Dvoufázové ověření už je zapnuté."
+    }
   }
 }

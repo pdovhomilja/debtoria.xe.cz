@@ -293,7 +293,7 @@ describe("billing provider selection (B03)", () => {
 describe("plan picker with Stripe (B03)", () => {
   async function renderTariff(userId: string, searchParams: Record<string, string> = {}): Promise<string> {
     const { default: TariffPage } = await import("@/app/[locale]/(panel)/panel/tarif/page");
-    sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     return renderToStaticMarkup(await TariffPage({ params: Promise.resolve({ locale: "cs" }), searchParams: Promise.resolve(searchParams) }));
   }
 

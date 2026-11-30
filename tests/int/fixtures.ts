@@ -78,6 +78,7 @@ export async function createFixtures(db: PrismaClient): Promise<Fixtures> {
         locale: "CS",
         memberships: { create: { organizationId: org.id, role: spec.membership } },
         kyc: { create: { status: spec.kyc } },
+        mfaEnabled: true, // E03: every fixture person has a confirmed second factor; tests without it turn it off
         // Bank iD result (A05): verified and suspended people have a settled sandbox row; unverified none.
         ...((spec.kyc === "VERIFIED" || spec.kyc === "SUSPENDED") && {
           identities: {

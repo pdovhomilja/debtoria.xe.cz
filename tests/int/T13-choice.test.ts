@@ -18,7 +18,7 @@ const { default: AgencyListingPage } = await import("@/app/[locale]/agency/listi
 const { default: OwnSellOfferPage } = await import("@/app/[locale]/(panel)/panel/prodat/nabizim/[offerId]/page");
 
 async function signIn(userId: string) {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
 }
 
 // Row count of every table: picking must write nothing (no approval, reservation, fee or audit row).

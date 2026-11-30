@@ -16,7 +16,7 @@ const { startTrial, checkout } = await import("@/lib/services/subscriptions");
 const { default: TariffPage } = await import("@/app/[locale]/(panel)/panel/tarif/page");
 
 async function renderTariff(userId: string, searchParams: Record<string, string> = {}): Promise<string> {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
   const html = renderToStaticMarkup(await TariffPage({ params: Promise.resolve({ locale: "cs" }), searchParams: Promise.resolve(searchParams) }));
   return html.replace(/\s/g, " ");
 }

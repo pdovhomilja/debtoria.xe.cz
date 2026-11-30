@@ -5,8 +5,10 @@ import { z } from "zod";
 import type { UserRole } from "@prisma/client";
 import { defaultLocale, isLocale, type Locale } from "@/lib/i18n/locales";
 import { audit } from "@/lib/audit";
-import { createSession, destroySession, getSession } from "./session";
+import { env } from "@/lib/env";
+import { createSession, currentSessionId, destroySession, getSession } from "./session";
 import { loginCore, signupCore } from "./core";
+import { completeMfaLogin, confirmMfaEnrolment, startMfaEnrolment } from "./mfa";
 
 export type AuthFormState = { error?: string } | undefined;
 
@@ -85,7 +87,41 @@ export async function loginAction(
   if (!result.ok) return { error: result.error };
 
   await createSession(result.userId);
+  // E03: with MFA the session counts only after the code (getSession returns null until then).
+  redirect(result.mfa ? `/${locale}/login/mfa` : roleHome(result.role, locale));
+}
+
+// E03 second login step: a TOTP code or a recovery code.
+export async function mfaLoginAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const locale = parseLocale(formData.get("locale"));
+  const sessionId = await currentSessionId();
+  if (!sessionId) redirect(`/${locale}/login`);
+  const result = await completeMfaLogin(sessionId, String(formData.get("code") ?? ""), env.APP_ENV);
+  if (!result.ok) {
+    if (result.code === "NOT_FOUND") redirect(`/${locale}/login`);
+    return { error: `mfa.result.${result.code}` };
+  }
   redirect(roleHome(result.role, locale));
+}
+
+// E03 enrolment (Zabezpečení): any signed-in person; the page reads the unconfirmed secret back.
+export async function startMfaAction(formData: FormData): Promise<void> {
+  const locale = parseLocale(formData.get("locale"));
+  const back = String(formData.get("back") ?? "");
+  const session = await getSession();
+  if (!session) redirect(`/${locale}/login`);
+  await startMfaEnrolment(session.user.id);
+  redirect(back.startsWith(`/${locale}/`) ? back : `/${locale}`);
+}
+
+export type MfaConfirmState = { error?: string; recoveryCodes?: string[] } | undefined;
+
+export async function confirmMfaAction(_prev: MfaConfirmState, formData: FormData): Promise<MfaConfirmState> {
+  const locale = parseLocale(formData.get("locale"));
+  const session = await getSession();
+  if (!session) redirect(`/${locale}/login`);
+  const result = await confirmMfaEnrolment(session.user.id, String(formData.get("code") ?? ""), session.sessionId, env.APP_ENV);
+  return result.ok ? { recoveryCodes: result.recoveryCodes } : { error: `mfa.result.${result.code}` };
 }
 
 export async function logoutAction(formData: FormData): Promise<void> {

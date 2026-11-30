@@ -21,7 +21,7 @@ const { default: CaseOverviewPage } = await import("@/app/[locale]/(panel)/panel
 const { default: AgencyFeedPage } = await import("@/app/[locale]/agency/feed/page");
 
 async function signIn(userId: string) {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000), mfaVerifiedAt: new Date() } })).id;
 }
 
 let f: Fixtures;

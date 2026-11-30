@@ -17,7 +17,7 @@ const { sendFree, sendStructured, moderateMessage } = await import("@/lib/servic
 const { expressInterest } = await import("@/lib/services/offers");
 const { default: DealPage } = await import("@/app/[locale]/(panel)/panel/dohoda/[id]/page");
 const page = async (userId: string, id: string) => {
-  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
   return renderToStaticMarkup(await DealPage({ params: Promise.resolve({ locale: "cs", id }), searchParams: Promise.resolve({}) }));
 };
 

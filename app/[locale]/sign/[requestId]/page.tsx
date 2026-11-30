@@ -4,6 +4,7 @@ import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
+import { isStaffWithMfa } from "@/lib/authz";
 import { storage } from "@/lib/providers/storage";
 import { validateToken as validateDebtorToken } from "@/lib/services/debtor";
 import { signAction } from "./actions";
@@ -39,7 +40,7 @@ export default async function SignPage({
     if (caseId && caseId === request.document.caseId) isAuthorized = true;
   } else if (session) {
     const isParty = request.signatures.some((s) => s.signerUserId === session.user.id);
-    if (isParty || session.user.role === "ADMIN" || session.user.role === "SUPPORT") {
+    if (isParty || isStaffWithMfa(session.user)) {
       isAuthorized = true;
     }
   }

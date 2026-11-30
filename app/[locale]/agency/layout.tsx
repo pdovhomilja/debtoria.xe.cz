@@ -44,6 +44,9 @@ export default async function AgencyLayout({
           <Link href={`/${locale}/agency/cases`} className="py-4 hover:text-accent">
             {t(dict, "agency.nav.cases", {}, locale)}
           </Link>
+          <Link href={`/${locale}/agency/zabezpeceni`} className="py-4 hover:text-accent">
+            {t(dict, "common.nav.security", {}, locale)}
+          </Link>
           <Link href={`/${locale}/agency/notifications`} className="py-4 hover:text-accent">
             {t(dict, "agency.nav.notifications", {}, locale)}
             {unread > 0 ? (

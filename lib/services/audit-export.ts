@@ -5,7 +5,7 @@ import { sha256hex } from "@/lib/ids";
 import { isSupport } from "@/lib/services/support";
 
 // Audit export for an authorised controller (A20, T36). One flat row shape for CSV and JSON:
-// `chain` rows walk case → documents → offers → grants → deals → versions → approvals → fee charges
+// `chain` rows walk case → claim items → documents → offers → grants → deals → versions → approvals → fee charges
 // → handover → rights, each pointing at its parent; `audit` rows are every AuditLog row about an ID
 // of that chain. IDs and hashes only: free text (reasons, metadata) leaves as sha256.
 export type AuditExportRow = {
@@ -39,6 +39,7 @@ const row = (l: Link): AuditExportRow => ({
 
 async function chain(tx: Prisma.TransactionClient, kase: { id: string; ownerOrgId: string; createdAt: Date }): Promise<AuditExportRow[]> {
   const caseId = kase.id;
+  const items = await tx.claimItem.findMany({ where: { caseId }, orderBy: { createdAt: "asc" } });
   const docs = await tx.documentVersion.findMany({ where: { caseId }, orderBy: { createdAt: "asc" } });
   const offers = await tx.offer.findMany({ where: { caseId }, orderBy: { createdAt: "asc" } });
   const offerIds = offers.map((o) => o.id);
@@ -53,6 +54,7 @@ async function chain(tx: Prisma.TransactionClient, kase: { id: string; ownerOrgI
   const rights = await tx.caseRight.findMany({ where: { caseId }, orderBy: { grantedAt: "asc" } });
   return [
     row({ stage: "CASE", entityType: "Case", entityId: caseId, orgId: kase.ownerOrgId, at: kase.createdAt }),
+    ...items.map((i) => row({ stage: "CLAIM_ITEM", entityType: "ClaimItem", entityId: i.id, parentId: caseId, actorId: i.confirmedById, orgId: i.ownerOrgId, at: i.createdAt })),
     ...docs.map((d) => row({ stage: "DOCUMENT", entityType: "DocumentVersion", entityId: d.id, parentId: caseId, actorId: d.authorUserId, hash: d.sha256, at: d.createdAt })),
     ...offers.map((o) => row({ stage: "OFFER", entityType: "Offer", entityId: o.id, parentId: caseId, actorId: o.publishedById, at: o.createdAt })),
     ...channels.map((c) => row({ stage: "CHANNEL", entityType: "Channel", entityId: c.id, parentId: c.offerId, orgId: c.counterpartyOrgId, at: c.createdAt })),

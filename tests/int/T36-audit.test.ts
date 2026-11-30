@@ -33,7 +33,7 @@ let caseId: string;
 let console_: string[] = [];
 
 // A COLLECT deal of A with B on its own case, with a document and a U1 grant, agreed and handed over:
-// the whole chain document → offer → grant → deal → versions → approvals → fee charge → handover → right.
+// the whole chain claim item → document → offer → grant → deal → versions → approvals → fee charge → handover → right.
 beforeAll(async () => {
   w = await dealWorld(db);
   const { f } = w;
@@ -48,6 +48,9 @@ beforeAll(async () => {
       caseId, docType: "INVOICE", version: 1, authorUserId: f.A.user.id, authorRole: "OWNER", purpose: "TEXT-OF-INVOICE-4711",
       visibility: "OWNER_ONLY", origin: "UPLOADED", objectKey: `cases/${caseId}/faktura-dluznik.pdf`, sha256: "a".repeat(64),
     },
+  });
+  await db.claimItem.create({
+    data: { caseId, ownerOrgId: f.A.org.id, sourceId: "FV-A20-1", principal: "1000.00", currency: "CZK", dueDate: new Date("2026-06-29"), description: "TEXT-OF-INVOICE-4711", confirmedById: f.A.user.id, confirmedAt: new Date() },
   });
   const versionId = await dealOnCase(db, caseId, f.A, f.B);
   const offer = await db.offer.findFirstOrThrow({ where: { caseId } });
@@ -77,7 +80,7 @@ describe("T36 audit export for an authorised controller", () => {
     const r = await exportCaseAudit(w.f.S.user.id, caseId, "kontrola ČNB", "sandbox");
     if (!r.ok) throw new Error(r.code);
     const chain = r.rows.filter((x) => x.section === "chain");
-    expect(chain.map((x) => x.stage)).toEqual(["CASE", "DOCUMENT", "OFFER", "CHANNEL", "GRANT", "DEAL", "VERSION", "APPROVAL", "APPROVAL", "FEE_CHARGE", "HANDOVER", "RIGHT"]);
+    expect(chain.map((x) => x.stage)).toEqual(["CASE", "CLAIM_ITEM", "DOCUMENT", "OFFER", "CHANNEL", "GRANT", "DEAL", "VERSION", "APPROVAL", "APPROVAL", "FEE_CHARGE", "HANDOVER", "RIGHT"]);
 
     // Every link points at a row of the export, up to the case.
     const byId = new Map(chain.map((x) => [x.entityId, x]));

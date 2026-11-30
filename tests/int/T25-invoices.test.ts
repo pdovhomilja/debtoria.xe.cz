@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { db } from "@/lib/db";
 import { fmtMoney } from "@/lib/i18n/format";
 import { F1, syntheticInvoicePdf } from "@/prisma/f1";
+import { seedPriceList } from "@/prisma/price-list";
 import { createFixtures, type Fixtures } from "./fixtures";
 
 // MinIO is the outside boundary: an in-memory bucket stands in for it.
@@ -45,6 +46,8 @@ async function counts() {
 beforeAll(async () => {
   f = await createFixtures(db);
   await db.config.create({ data: { key: "modules", environment: "sandbox", status: "TEST", value: { manage: true, collect: true, sell: true } } });
+  await db.config.create({ data: { key: "d6", environment: "sandbox", status: "TEST", value: { graceDays: 7 } } });
+  await seedPriceList(db); // a firm without a subscription is on FREE (TEST, limit 1)
 });
 
 describe("T25 four invoices into one case, re-import, one slot", () => {
@@ -141,5 +144,73 @@ describe("T25 four invoices into one case, re-import, one slot", () => {
   it("a CaseSlot is never deleted or changed", async () => {
     await expect(db.caseSlot.deleteMany({ where: { caseId } })).rejects.toThrow(/append-only|never/i);
     await expect(db.caseSlot.updateMany({ where: { caseId }, data: { period: "2000-01" } })).rejects.toThrow(/append-only|never/i);
+  });
+});
+
+// A draft case of one confirmed item, ready to activate.
+async function readyDraft(userId: string, orgId: string, sourceId: string): Promise<string> {
+  const created = await createClaimCase(userId, orgId, { debtor: F1.debtor, debtorKind: F1.debtorKind }, "sandbox");
+  if (!created.ok) throw new Error(created.code);
+  const added = await addClaimItem(userId, created.caseId, { ...F1.invoices[0], sourceId }, pdf(sourceId), "sandbox");
+  if (!added.ok) throw new Error(added.code);
+  expect(await confirmClaimItem(userId, added.itemId, "sandbox")).toEqual({ ok: true });
+  return created.caseId;
+}
+
+describe("T25 slot: the monthly case limit", () => {
+  it("on a TEST plan with limit 1: the first activation is OK, the second → CASE_LIMIT_REACHED and the case stays DRAFT", async () => {
+    await db.plan.create({ data: { code: "T25", name: "Test 1", monthlyCaseLimit: 1, priceMonthly: "1.00", priceYearly: "10.00", vatPct: "21.00", trialDays: 0, includedDocTypes: [], environment: "sandbox" } });
+    await db.subscription.create({ data: { orgId: f.C.org.id, planCode: "T25", period: "MONTH", status: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 10 * 86_400_000) } });
+
+    const first = await readyDraft(f.C.user.id, f.C.org.id, "T25-C-1");
+    expect((await activateCase(f.C.user.id, first, "sandbox")).ok).toBe(true);
+
+    const second = await readyDraft(f.C.user.id, f.C.org.id, "T25-C-2");
+    expect(await activateCase(f.C.user.id, second, "sandbox")).toEqual({ ok: false, code: "CASE_LIMIT_REACHED" });
+    expect((await db.case.findUniqueOrThrow({ where: { id: second } })).manageStage).toBe("DRAFT");
+    expect(await db.caseSlot.count({ where: { orgId: f.C.org.id } })).toBe(1);
+
+    // Archiving the first case does not free its slot.
+    await db.case.update({ where: { id: first }, data: { manageStage: "WRITTEN_OFF", status: "CLOSED" } });
+    expect(await activateCase(f.C.user.id, second, "sandbox")).toEqual({ ok: false, code: "CASE_LIMIT_REACHED" });
+
+    // The wizard says why and points at the plan picker.
+    const html = await renderItemsStep(f.C.user.id, second, { result: "CASE_LIMIT_REACHED" });
+    expect(html).toContain("měsíční limit");
+    expect(html).toContain('href="/cs/panel/tarif"');
+  });
+
+  it("a slot used last month does not count: the first activation in the new Prague month is OK", async () => {
+    const third = await readyDraft(f.C.user.id, f.C.org.id, "T25-C-3");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const nextMonth = new Date();
+      nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1, 15);
+      vi.setSystemTime(nextMonth);
+      // the paid period runs on: move it past the new date too
+      await db.subscription.update({ where: { orgId: f.C.org.id }, data: { currentPeriodEnd: new Date(nextMonth.getTime() + 10 * 86_400_000) } });
+      expect((await activateCase(f.C.user.id, third, "sandbox")).ok).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("two activations at once on the last free slot → exactly one wins", async () => {
+    const [a, b] = [await readyDraft(f.Z.user.id, f.Z.org.id, "T25-Z-1"), await readyDraft(f.Z.user.id, f.Z.org.id, "T25-Z-2")];
+    const results = await Promise.all([activateCase(f.Z.user.id, a, "sandbox"), activateCase(f.Z.user.id, b, "sandbox")]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, code: "CASE_LIMIT_REACHED" }]);
+    expect(await db.caseSlot.count({ where: { orgId: f.Z.org.id } })).toBe(1);
+  });
+
+  it("no plan rows for the environment → NO_PLAN, nothing activated", async () => {
+    const draft = await readyDraft(f.L.user.id, f.L.org.id, "T25-L-1");
+    await db.plan.delete({ where: { code_environment: { code: "FREE", environment: "sandbox" } } });
+    try {
+      expect(await activateCase(f.L.user.id, draft, "sandbox")).toEqual({ ok: false, code: "NO_PLAN" });
+      expect(await db.caseSlot.count({ where: { orgId: f.L.org.id } })).toBe(0);
+    } finally {
+      await seedPriceList(db);
+    }
   });
 });

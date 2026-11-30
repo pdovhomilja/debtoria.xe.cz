@@ -71,6 +71,11 @@ export default async function ClaimItemsStepPage({ params, searchParams }: PageP
       {result ? (
         <Card className={["ADDED", "CONFIRMED", "UPDATED"].includes(result) ? "border-signal-green" : "border-signal"}>
           <p className="text-sm" role="status">{tr(`result.${result}`)}</p>
+          {["CASE_LIMIT_REACHED", "READ_ONLY"].includes(result) ? (
+            <Link href={`/${locale}/panel/tarif`} className="mt-3 inline-block text-sm underline hover:text-accent">
+              {tr("upgrade")}
+            </Link>
+          ) : null}
         </Card>
       ) : null}
 

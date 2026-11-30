@@ -1025,6 +1025,54 @@
         "at": "When",
         "empty": "No events yet."
       }
+    },
+    "offers": {
+      "title": "Offers",
+      "intro": "Summaries of other firms' claims: amount band, age, type, district, dispute and evidence. No names, company IDs, addresses or documents.",
+      "empty": "No published offers yet.",
+      "open": "Detail",
+      "back": "Back to offers",
+      "own": "Your offer",
+      "interest": "I'm interested",
+      "interestSent": "You have expressed interest. Communication happens in a private channel.",
+      "interestNote": "Expressing interest is free and binds nothing.",
+      "refused": "This action cannot be done ({code}).",
+      "type": {
+        "COLLECT": "Collection",
+        "SELL": "Sale"
+      },
+      "field": {
+        "amountBand": "Amount",
+        "ageDays": "Overdue",
+        "claimType": "Claim type",
+        "district": "District",
+        "disputeState": "Dispute",
+        "evidenceLevel": "Evidence",
+        "publishedAt": "Published"
+      },
+      "days": "{n} days",
+      "unknown": "not stated",
+      "band": {
+        "<10k": "under 10k",
+        "10k-50k": "10k–50k",
+        "50k-250k": "50k–250k",
+        ">250k": "over 250k"
+      },
+      "claimType": {
+        "BUSINESS": "business to business",
+        "CONSUMER": "against a consumer"
+      },
+      "disputeState": {
+        "NONE": "undisputed",
+        "DISPUTED": "disputed",
+        "RESUMED": "dispute closed, resumed"
+      },
+      "evidenceLevel": {
+        "CLAIMED": "claimed",
+        "DOCUMENTED": "documented",
+        "DISPUTED": "disputed",
+        "TITLE": "enforceable title"
+      }
     }
   },
   "qr": {

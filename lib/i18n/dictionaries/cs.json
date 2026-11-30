@@ -434,7 +434,8 @@
       "representation": "Zastoupení firem",
       "ledgers": "Účetnictví",
       "moderation": "Moderace",
-      "redaction": "Začernění"
+      "redaction": "Začernění",
+      "cancellations": "Storna"
     },
     "dashboard": {
       "title": "Fronty",
@@ -707,6 +708,20 @@
       "open": "Otevřít",
       "approve": "Schválit",
       "reject": "Zamítnout"
+    },
+    "cancellations": {
+      "title": "Storna dohod",
+      "intro": "Žádosti o zrušení sjednané dohody. Zrušit nebo zamítnout lze jen s důvodem. Dohoda, schválení i původní poplatek zůstanou; změna poplatku se zapíše jako oprava.",
+      "empty": "Žádné otevřené žádosti.",
+      "refused": "Rozhodnutí nelze provést ({code}).",
+      "case": "Případ",
+      "requestedBy": "Žádá",
+      "reason": "Důvod žádosti",
+      "decision": "Rozhodnutí",
+      "fee": "Poplatek, který zůstane: {payer} (účtováno {amount})",
+      "decisionReason": "Důvod rozhodnutí",
+      "cancel": "Zrušit dohodu",
+      "reject": "Zamítnout žádost"
     }
   },
   "debtor": {
@@ -1288,6 +1303,14 @@
         "rightsNote": "Práva k případu vzniknou až po posledním kroku.",
         "retry": "Zopakovat",
         "continue": "Pokračovat v předání"
+      },
+      "cancel": {
+        "title": "Zrušení dohody",
+        "note": "Sjednanou dohodu může zrušit jen podpora Debtoria, s důvodem. Poplatek se nevrací automaticky: o jeho výši rozhodne podpora.",
+        "reason": "Proč chcete dohodu zrušit",
+        "submit": "Požádat o zrušení",
+        "requested": "Žádost o zrušení byla odeslána podpoře.",
+        "cancelled": "Dohodu zrušila podpora. Přístupy ke sdíleným podkladům skončily; historie a poplatek zůstávají v evidenci."
       }
     }
   },

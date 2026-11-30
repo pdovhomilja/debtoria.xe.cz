@@ -10,7 +10,7 @@ import { env } from "@/lib/env";
 import { proposableDocuments, readConfirmation } from "@/lib/services/deals";
 import { readHandover } from "@/lib/services/handover";
 import { Badge, Card } from "@/components/ui";
-import { approveDealAction, endDealAction, proposeTermsAction, runHandoverAction } from "./actions";
+import { approveDealAction, endDealAction, proposeTermsAction, requestCancellationAction, runHandoverAction } from "./actions";
 
 const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
 const FIELD = "rounded-[5px] border border-rule bg-transparent p-2 text-sm outline-none focus:border-accent";
@@ -28,7 +28,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
   const s = r.screen;
   const docs = await proposableDocuments(user.id, org.id, s.channelId);
   const handover = await readHandover(user.id, org.id, s.dealId);
-  const refused = (await searchParams).refused;
+  const { refused, cancel } = await searchParams;
   const tr = (key: string, vars: Record<string, string | number> = {}) => t(dict, `panel.deal.${key}`, vars, locale);
   const docLabel = (d: { docType: string; version: number }) => `${d.docType} v${d.version}`;
   const open = s.status === "NEGOTIATING" || s.status === "AWAITING_COUNTERPARTY";
@@ -56,6 +56,11 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
       {typeof refused === "string" ? (
         <Card className="border-signal-yellow">
           <p className="text-sm">{tr(refused === "STALE_VERSION" ? "stale" : "refused", { code: refused })}</p>
+        </Card>
+      ) : null}
+      {s.status === "CANCELLED" ? (
+        <Card className="border-signal-yellow">
+          <p className="text-sm">{tr("cancel.cancelled")}</p>
         </Card>
       ) : null}
       {lapsed ? (
@@ -219,6 +224,21 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
               </>
             ) : null}
           </div>
+        </Card>
+      ) : null}
+
+      {s.status === "AGREED" || s.status === "HANDING_OVER" ? (
+        <Card>
+          {/* After agreement only support cancels, with a reason (A19, Config.d7); the fee charge stays, a change is a correction. */}
+          <form action={requestCancellationAction} className="flex flex-col gap-3 text-sm" data-cancel={cancel === "REQUESTED" ? "REQUESTED" : "NONE"}>
+            {hidden}
+            <h2 className="font-display text-2xl font-medium">{tr("cancel.title")}</h2>
+            <p className="text-ink/70">{tr(cancel === "REQUESTED" ? "cancel.requested" : "cancel.note")}</p>
+            <textarea name="reason" required aria-label={tr("cancel.reason")} placeholder={tr("cancel.reason")} className={FIELD} />
+            <button type="submit" className={`${BUTTON} self-start`}>
+              {tr("cancel.submit")}
+            </button>
+          </form>
         </Card>
       ) : null}
 

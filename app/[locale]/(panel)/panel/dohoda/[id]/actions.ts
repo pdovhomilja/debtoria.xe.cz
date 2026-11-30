@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { guard } from "@/lib/services/guard";
 import { approveDeal, proposeTerms, rejectDeal, withdrawDeal } from "@/lib/services/deals";
 import { runHandover } from "@/lib/services/handover";
+import { requestCancellation } from "@/lib/services/corrections";
 
 const str = (formData: FormData, k: string) => String(formData.get(k) ?? "");
 
@@ -69,4 +70,15 @@ export async function runHandoverAction(formData: FormData): Promise<void> {
   if (!allowed.ok) redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}?refused=${allowed.code}`);
   const result = await runHandover(user.id, org.id, dealId, env.APP_ENV);
   redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}${result.ok ? "" : `?refused=${result.code}`}`);
+}
+
+// After agreement either side's owner asks support to cancel the deal, with a reason (A19, Config.d7).
+export async function requestCancellationAction(formData: FormData): Promise<void> {
+  const { user, org } = await requireCreditorOrg();
+  const locale = str(formData, "locale") || "cs";
+  const dealId = str(formData, "dealId");
+  const allowed = await guard(user.id, "deal.propose", { kind: "channel", channelId: str(formData, "channelId"), orgId: org.id });
+  if (!allowed.ok) redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}?refused=${allowed.code}`);
+  const result = await requestCancellation(user.id, org.id, dealId, str(formData, "reason"), env.APP_ENV);
+  redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}${result.ok ? "?cancel=REQUESTED" : `?refused=${result.code}`}`);
 }

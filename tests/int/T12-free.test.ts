@@ -63,7 +63,7 @@ describe("T12 notifications and interest always free", () => {
 
   it("delivers 102 messages and moderation decisions for a firm with no plan, an expired package and a used-up package, charging nothing", async () => {
     await seedPriceList(db);
-    // Subscriptions arrive with the B tickets; until then a firm without one is on FREE.
+    // A firm without a subscription is on FREE (B02).
     const pkg = async (orgId: string, userId: string, validUntil: Date, unitsTotal: number) => {
       const order = await db.order.create({
         data: { orgId, kind: "PACKAGE", ref: "SMS_100", priceSnapshot: {}, confirmedById: userId, confirmedAt: new Date(), idempotencyKey: `t12-${orgId}` },
@@ -99,4 +99,45 @@ describe("T12 notifications and interest always free", () => {
     expect(await chargeable()).toEqual(before);
     expect(before).toEqual({ feeCharges: 0, orders: 2, packageUsages: 0 });
   }, 120_000);
+
+  it("in READ_ONLY (unpaid past the grace period): activation refused, message and notification delivered both ways, 0 FeeCharge", async () => {
+    const { activateCase } = await import("@/lib/services/claims");
+    await db.config.create({ data: { key: "d6", environment: "sandbox", status: "TEST", value: { graceDays: 7 } } });
+    // A paid START until 8 days ago and never renewed: past the 7 grace days.
+    await db.subscription.create({ data: { orgId: f.A.org.id, planCode: "START", period: "MONTH", status: "ACTIVE", currentPeriodEnd: new Date(Date.now() - 8 * 86_400_000) } });
+    const draft = await db.case.create({
+      data: {
+        reference: "CZ-T12-RO",
+        ownerOrgId: f.A.org.id,
+        debtorId: f.D.id,
+        jurisdiction: "CZ",
+        language: "CS",
+        amount: "1000.00",
+        currency: "CZK",
+        manageStage: "DRAFT",
+        claimItems: { create: { ownerOrgId: f.A.org.id, sourceId: "T12-RO-1", principal: "1000.00", currency: "CZK", dueDate: new Date("2026-01-31"), confirmedById: f.A.user.id, confirmedAt: new Date() } },
+      },
+      select: { id: true },
+    });
+    const before = await chargeable();
+
+    expect(await activateCase(f.A.user.id, draft.id, "sandbox")).toEqual({ ok: false, code: "READ_ONLY" });
+    expect((await db.case.findUniqueOrThrow({ where: { id: draft.id } })).manageStage).toBe("DRAFT");
+    expect(await db.caseSlot.count({ where: { orgId: f.A.org.id } })).toBe(0);
+
+    const ch = await expressInterest(f.B.user.id, f.B.org.id, offerId, "sandbox");
+    if (!ch.ok) throw new Error(ch.code);
+    const inbox = (userId: string) => db.notification.count({ where: { userId, template: "channel.message", channel: "inapp" } });
+    const [aBefore, bBefore] = [await inbox(f.A.user.id), await inbox(f.B.user.id)];
+    const toA = await sendStructured(f.B.user.id, f.B.org.id, ch.channelId, { type: "PROPOSE_TERMS", values: { price: 5000, currency: "CZK" } }, "sandbox");
+    const fromA = await sendStructured(f.A.user.id, f.A.org.id, ch.channelId, { type: "PROPOSE_TERMS", values: { price: 6000, currency: "CZK" } }, "sandbox");
+    expect(toA.ok && fromA.ok).toBe(true);
+    const seen = await listMessages(f.A.user.id, f.A.org.id, ch.channelId);
+    expect(seen.ok && seen.messages.map((m) => m.id)).toEqual(expect.arrayContaining([toA.ok && toA.messageId, fromA.ok && fromA.messageId]));
+    expect(await inbox(f.A.user.id)).toBe(aBefore + 1);
+    expect(await inbox(f.B.user.id)).toBe(bBefore + 1);
+
+    expect(await chargeable()).toEqual(before);
+    expect(await db.feeCharge.count()).toBe(0);
+  });
 });

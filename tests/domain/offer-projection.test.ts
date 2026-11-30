@@ -49,7 +49,7 @@ describe("projectOffer: what a counterparty receives", () => {
     const stored = { ...buildOfferSummary(f1, now).summary, debtorName: "Dlužník D s.r.o.", caseId: "c1" };
     const view = projectOffer(
       { id: "o1", type: "SELL", publishedAt: now, summary: stored, case: { ownerOrgId: "org-a" } },
-      { viewerOrgId: "org-b", interested: false },
+      { viewerOrgId: "org-b", interested: false, highlighted: false },
       new Date("2026-07-19T12:00:00Z"),
     );
     expect(view).toEqual({
@@ -58,6 +58,7 @@ describe("projectOffer: what a counterparty receives", () => {
       publishedAt: now,
       own: false,
       interested: false,
+      highlighted: false,
       summary: { ...buildOfferSummary(f1, now).summary, ageDays: 20 },
     });
   });
@@ -69,7 +70,7 @@ describe("projectOffer: age of a claim published before its due date (A11 review
   const ageOn = (day: number) =>
     projectOffer(
       { id: "o1", type: "SELL", publishedAt, summary: stored, case: { ownerOrgId: "org-a" } },
-      { viewerOrgId: "org-b", interested: false },
+      { viewerOrgId: "org-b", interested: false, highlighted: false },
       new Date(publishedAt.getTime() + day * 24 * 60 * 60 * 1000),
     ).summary.ageDays;
 

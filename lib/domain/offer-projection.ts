@@ -29,9 +29,10 @@ export function buildOfferSummary(
     evidenceCount: number;
   },
   now: Date,
+  label?: EvidenceLevel,
 ): { summary: OfferSummary; evidenceLevel: EvidenceLevel } {
-  // TITLE (a judgment) is not derivable from case data yet; the owner's label arrives with D01.
-  const evidenceLevel: EvidenceLevel = c.disputeState === "DISPUTED" ? "DISPUTED" : c.evidenceCount > 0 ? "DOCUMENTED" : "CLAIMED";
+  // TITLE (a judgment) is not derivable from case data: only the owner's label (D01) sets it.
+  const evidenceLevel: EvidenceLevel = label ?? derivedEvidenceLevel(c);
   // District only: a city or street can be finer than a district, so there is no fallback.
   const district = (c.debtorAddress as { district?: unknown } | null)?.district;
   return {
@@ -48,19 +49,32 @@ export function buildOfferSummary(
   };
 }
 
+function derivedEvidenceLevel(c: { disputeState: DisputeState; evidenceCount: number }): EvidenceLevel {
+  return c.disputeState === "DISPUTED" ? "DISPUTED" : c.evidenceCount > 0 ? "DOCUMENTED" : "CLAIMED";
+}
+
+// D01: the labels the owner may put on a SELL offer. A disputed claim stays "sporná"; "doložená
+// smlouvou" needs a document on the case; "přiznaná titulem" is the owner's statement (audited);
+// "tvrzená" is always allowed.
+export function evidenceLabelsAllowed(c: { disputeState: DisputeState; evidenceCount: number }): EvidenceLevel[] {
+  if (c.disputeState === "DISPUTED") return ["DISPUTED"];
+  return c.evidenceCount > 0 ? ["CLAIMED", "DOCUMENTED", "TITLE"] : ["CLAIMED", "TITLE"];
+}
+
 export type OfferView = {
   id: string;
   type: DealType;
   publishedAt: Date | null;
   own: boolean; // the viewer's firm owns the case
   interested: boolean; // the viewer's firm already has a channel
+  highlighted: boolean; // the owner ordered the listing ad (D01)
   summary: OfferSummary;
 };
 
 // The stored summary passes the whitelist again on every read (zod drops unknown keys).
 export function projectOffer(
   row: { id: string; type: DealType; publishedAt: Date | null; summary: unknown; case: { ownerOrgId: string } },
-  viewer: { viewerOrgId: string; interested: boolean },
+  viewer: { viewerOrgId: string; interested: boolean; highlighted: boolean },
   now: Date,
 ): OfferView {
   const summary = OfferSummary.parse(row.summary);
@@ -71,6 +85,7 @@ export function projectOffer(
     publishedAt: row.publishedAt,
     own: row.case.ownerOrgId === viewer.viewerOrgId,
     interested: viewer.interested,
+    highlighted: viewer.highlighted,
     summary: { ...summary, ageDays: summary.ageDays === null ? null : Math.max(0, summary.ageDays + aged) },
   };
 }

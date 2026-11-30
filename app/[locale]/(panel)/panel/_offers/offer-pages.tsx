@@ -76,6 +76,7 @@ export async function OfferListPage({ type, params }: { type: DealType; params: 
                   <Badge>{t(dict, `panel.offers.type.${o.type}`, {}, locale)}</Badge>
                   {o.own ? <Badge tone="warning">{t(dict, "panel.offers.own", {}, locale)}</Badge> : null}
                   {o.interested ? <Badge tone="success">{t(dict, "panel.offers.interest", {}, locale)}</Badge> : null}
+                  {o.highlighted ? <Badge tone="success">{t(dict, "panel.offers.highlighted", {}, locale)}</Badge> : null}
                 </div>
                 <Summary offer={o} dict={dict} locale={locale} />
                 <Link href={`/${locale}/panel/${SLUG[type]}/nabidky/${o.id}`} className="mt-4 inline-block text-[13px] underline hover:text-accent">

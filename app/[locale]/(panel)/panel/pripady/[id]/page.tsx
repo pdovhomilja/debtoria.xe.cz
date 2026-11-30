@@ -1,9 +1,13 @@
+import Link from "next/link";
 import { t } from "@/lib/i18n/t";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { requireCreditorOrg } from "@/lib/authz";
 import { debtorActivity } from "@/lib/services/debtor";
+import { env } from "@/lib/env";
 import { guard } from "@/lib/services/guard";
+import { sellLabels } from "@/lib/services/offers";
 import { searchAgencyAction } from "../../vymahat/actions";
+import { sellAction } from "../../prodat/nabizim/actions";
 import { Card } from "@/components/ui";
 import { CardShell, openCard } from "./card-shell";
 
@@ -14,7 +18,10 @@ export default async function CaseOverviewPage({ params, searchParams }: PagePro
   const portal = await debtorActivity(user.id, o.id);
   // "Hledat agenturu" (C01): shown to whoever may publish the COLLECT offer; the D4 rule is checked on click.
   const canSearchAgency = (await guard(user.id, "offer.publishCollect", { kind: "case", caseId: o.id })).ok;
-  const refused = (await searchParams).refused;
+  // "Prodat" (D01): shown to owners while PRODAT is on; an unverified owner gets the verification hint.
+  const sell = await sellLabels(user.id, o.id, env.APP_ENV);
+  const { refused, sellRefused } = await searchParams;
+  const tl = (k: string, vars: Record<string, string | number> = {}) => t(dict, `panel.card.sell.${k}`, vars, locale);
   const ts = (k: string, vars: Record<string, string | number> = {}) => t(dict, `panel.card.searchAgency.${k}`, vars, locale);
   const tp = (k: string, vars: Record<string, string | number> = {}) => t(dict, `panel.card.debtorPortal.${k}`, vars, locale);
   const rows: [string, string][] = [
@@ -61,6 +68,40 @@ export default async function CaseOverviewPage({ params, searchParams }: PagePro
               <span className="text-[12px]">{refused === "ENTRY_RULE" || refused === "MISSING_REPO_RATE" ? ts(`refused.${refused}`) : ts("refused.other", { code: refused })}</span>
             ) : null}
           </form>
+        </Card>
+      ) : null}
+      {sell.ok ? (
+        <Card className="mt-8">
+          <h2 className="mb-2 text-lg">{tl("title")}</h2>
+          <p className="mb-4 max-w-2xl text-sm text-ink/70">{tl("intro")}</p>
+          <form action={sellAction} className="flex flex-col items-start gap-3">
+            <input type="hidden" name="locale" value={locale} />
+            <input type="hidden" name="caseId" value={o.id} />
+            <label className="flex items-center gap-2 text-sm">
+              {tl("label")}
+              <select name="evidenceLevel" defaultValue={sell.suggested} className="border border-ink bg-paper px-2 py-1">
+                {sell.allowed.map((l) => (
+                  <option key={l} value={l}>
+                    {t(dict, `panel.offers.evidenceLevel.${l}`, {}, locale)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className="rounded-[32px] border border-ink bg-ink px-5 py-2 text-[13px] text-paper hover:bg-accent">
+              {tl("button")}
+            </button>
+            {typeof sellRefused === "string" ? (
+              <span className="text-[12px]">{sellRefused === "EVIDENCE_LEVEL" ? tl("refused.EVIDENCE_LEVEL") : tl("refused.other", { code: sellRefused })}</span>
+            ) : null}
+          </form>
+        </Card>
+      ) : sell.code === "IDENTITY_REQUIRED" || sell.code === "REPRESENTATION_REQUIRED" ? (
+        <Card className="mt-8">
+          <h2 className="mb-2 text-lg">{tl("title")}</h2>
+          <p className="mb-2 max-w-2xl text-sm text-ink/70">{tl("verify")}</p>
+          <Link href={`/${locale}/panel/overeni`} className="text-[13px] underline hover:text-accent">
+            {tl("verifyLink")}
+          </Link>
         </Card>
       ) : null}
       {portal.ok ? (

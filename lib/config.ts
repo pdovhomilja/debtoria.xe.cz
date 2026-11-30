@@ -57,6 +57,15 @@ const schemas = {
         }),
       )
       .default([]),
+    // Paid listing ad "Zvýraznit" on a SELL offer (D01): one price; missing = the ad cannot be ordered.
+    listingAd: z
+      .object({
+        price: z.string().regex(/^\d+\.\d{2}$/),
+        currency: z.string().length(3),
+        vatPct: z.string().regex(/^\d+\.\d{2}$/),
+      })
+      .nullable()
+      .default(null),
   }),
   // Panel sections SPRAVOVAT / VYMÁHAT / PRODAT; off = "Připravujeme" and FEATURE_DISABLED.
   modules: z.object({ manage: z.boolean(), collect: z.boolean(), sell: z.boolean() }),

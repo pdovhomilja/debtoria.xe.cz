@@ -34,7 +34,6 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgresql://debtoria:debtoria@localhost:5432/debtoria_test
-      GOTENBERG_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils # T09 flattener
@@ -49,3 +48,5 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm test:int
+        env:
+          GOTENBERG_URL: http://localhost:3000 # only here: unit tests assert behaviour without it

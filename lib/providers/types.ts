@@ -44,15 +44,6 @@ export interface ScreeningProvider {
   screen(name: string): Promise<{ hit: boolean; lists: string[] }>;
 }
 
-export interface PspProvider {
-  createPaymentIntent(i: { caseId: string; amount: string; currency: string }): Promise<{
-    externalRef: string;
-    payUrl: string;
-  }>;
-  getPayment(externalRef: string): Promise<{ status: "PENDING" | "RECEIVED"; amount: string }>;
-  confirm(externalRef: string): Promise<void>; // fake-only
-}
-
 // A provider webhook event whose signature was checked (B03). `livemode` false = test mode, which
 // belongs to the sandbox environment only.
 export type BillingEvent = { id: string; type: string; livemode: boolean; data: { object: Record<string, unknown> } };

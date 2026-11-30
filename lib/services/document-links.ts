@@ -25,26 +25,35 @@ export type LinkResolution =
   | { kind: "card"; caseId: string }
   | { kind: "work"; caseId: string }
   | { kind: "denied" }
-  | { kind: "superseded" };
+  | { kind: "superseded" }
+  | { kind: "debtor" };
+
+// A version that went out to the debtor (accepted by the e-mail provider): its QR opens the debtor page.
+export const SENT_TO_DEBTOR = { dispatches: { some: { status: { in: ["ACCEPTED", "DELIVERED"] } } } } satisfies Prisma.DocumentVersionWhereInput;
 
 // Where /q/<token> sends this reader. It only reads: it never approves, pays or grants anything.
-// Anonymous readers learn nothing, not even whether the token exists.
+// Anonymous readers learn nothing, not even whether the token exists, unless the document was sent to
+// the debtor: then they get the debtor page, which shows only what the letter shows (O13).
 export async function resolveDocumentLink(userId: string | null, token: string): Promise<LinkResolution> {
-  if (!userId) return { kind: "login" };
   const link = await db.documentLink.findUnique({
     where: { tokenHash: sha256hex(token) },
-    select: { revokedAt: true, documentVersion: { select: { caseId: true, supersededAt: true } } },
+    select: { revokedAt: true, documentVersion: { select: { caseId: true, supersededAt: true, _count: { select: { dispatches: { where: SENT_TO_DEBTOR.dispatches.some } } } } } },
   });
+  const toDebtor = !!link && link.documentVersion._count.dispatches > 0;
+  if (!userId && !toDebtor) return { kind: "login" };
   if (!link) return { kind: "denied" };
   if (link.revokedAt || link.documentVersion.supersededAt) return { kind: "superseded" };
 
   const { caseId } = link.documentVersion;
-  if ((await guard(userId, "case.read", { kind: "case", caseId })).ok) return { kind: "card", caseId };
-  // A counterparty goes to its work screen only if it holds a live right and that screen admits it.
-  // Only AGENCY_MANDATE has a work screen so far; attorney (B14) and archive (D05) rights get denied.
-  const right = await db.caseRight.findFirst({
-    where: { caseId, case: { deletedAt: null }, kind: "AGENCY_MANDATE", revokedAt: null, org: { memberships: { some: { userId } } } },
-    select: { id: true },
-  });
-  return right && (await agencyWorkspaceAdmits(userId, caseId)) ? { kind: "work", caseId } : { kind: "denied" };
+  if (userId && (await guard(userId, "case.read", { kind: "case", caseId })).ok) return { kind: "card", caseId };
+  if (userId) {
+    // A counterparty goes to its work screen only if it holds a live right and that screen admits it.
+    // Only AGENCY_MANDATE has a work screen so far; attorney (B14) and archive (D05) rights get denied.
+    const right = await db.caseRight.findFirst({
+      where: { caseId, case: { deletedAt: null }, kind: "AGENCY_MANDATE", revokedAt: null, org: { memberships: { some: { userId } } } },
+      select: { id: true },
+    });
+    if (right && (await agencyWorkspaceAdmits(userId, caseId))) return { kind: "work", caseId };
+  }
+  return toDebtor ? { kind: "debtor" } : { kind: "denied" };
 }

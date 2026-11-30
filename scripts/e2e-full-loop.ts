@@ -12,7 +12,7 @@ import { signupCore } from "@/lib/auth/core";
 import { submitKyc, createDraftCase, attachEvidence, submitCase, onMandateSigned } from "@/lib/services/cases";
 import { completeCeremony } from "@/lib/services/signing";
 import { validateCase, placeBid, closeListing, awardCase, onAwardSigned } from "@/lib/services/marketplace";
-import { debtorView, debtorInitiatePayment, debtorConfirmPayment } from "@/lib/services/debtor";
+import { readDebtorLetter } from "@/lib/services/debtor";
 import { recordDebtorPayment } from "@/lib/services/collection";
 import { reconcilePayment, settleCase, closeCase } from "@/lib/services/payments";
 import { rateAgency } from "@/lib/services/ratings";
@@ -130,7 +130,7 @@ async function main() {
   afterSubmit = await db.case.findUniqueOrThrow({ where: { id: caseId } });
   checkpoint("case IN_COLLECTION after award signed", afterSubmit.status === "IN_COLLECTION", { status: afterSubmit.status });
 
-  // ---------- debtor portal: parse the raw token from the CaseEvent, pay partial ----------
+  // ---------- debtor portal: parse the raw token from the CaseEvent; payments are recorded, never taken (B10) ----------
 
   const portalEvent = await db.caseEvent.findFirstOrThrow({ where: { caseId, type: "debtor_portal_issued" } });
   const portalUrl = (portalEvent.payload as { debtorPortalUrl: string }).debtorPortalUrl;
@@ -139,15 +139,13 @@ async function main() {
   if (!tokenMatch) throw new Error("could not parse debtor token from portal URL");
   const debtorToken = tokenMatch[1];
 
-  const view = await debtorView(debtorToken);
-  checkpoint("debtor portal view loads", view !== null && view.case.reference === draft.reference);
+  const letter = await readDebtorLetter(debtorToken);
+  checkpoint("debtor portal letter loads", letter !== null && letter.reference === draft.reference);
 
-  const { payUrl } = await debtorInitiatePayment(debtorToken, "20000.00");
-  const externalRef = new URL(payUrl, "http://localhost").searchParams.get("ref");
-  checkpoint("debtor payment initiated", !!externalRef, { payUrl });
-  if (!externalRef) throw new Error("no externalRef on pay confirm URL");
-
-  await debtorConfirmPayment(debtorToken, externalRef);
+  await recordDebtorPayment(
+    { caseId, agencyId: agency1.id, amount: "20000.00", currency: "CZK", method: "bank_transfer", receivedAt: new Date() },
+    agency1User.id,
+  );
   afterSubmit = await db.case.findUniqueOrThrow({ where: { id: caseId } });
   checkpoint("partial payment (20000/45000) -> PARTIALLY_RECOVERED", afterSubmit.status === "PARTIALLY_RECOVERED", {
     status: afterSubmit.status,

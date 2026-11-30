@@ -1,198 +1,184 @@
-import Link from "next/link";
+import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
+import QRCode from "qrcode";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
-import { notFound } from "next/navigation";
 import { t } from "@/lib/i18n/t";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
-import { debtorView } from "@/lib/services/debtor";
-import { Card, Badge, Table } from "@/components/ui";
+import { DEBTOR_GRANT_COOKIE, debtorDocuments, hasDebtorGrant, readDebtorLetter } from "@/lib/services/debtor";
+import { Card, Table } from "@/components/ui";
+import { disputeAction, instalmentsAction, notifyPaymentAction, sendOtpAction, verifyOtpAction } from "./actions";
 
-export default async function DebtorPortalPage({
-  params,
-  searchParams,
-}: PageProps<"/[locale]/d/[token]">) {
+const RESULTS = [
+  "NOTICE_RECORDED", "NOTHING_DUE", "OTP_SENT", "NO_EMAIL", "TOO_MANY", "SEND_FAILED", "OTP_VERIFIED", "EXPIRED",
+  "LOCKED", "WRONG_CODE", "INSTALMENTS_REQUESTED", "DISPUTED", "OTP_REQUIRED", "INVALID", "NOT_FOUND",
+];
+const BUTTON = "inline-flex items-center gap-3 self-start rounded-[32px] border border-ink px-5 py-2 text-[13px] transition-colors hover:bg-ink hover:text-paper";
+const PRIMARY = "inline-flex items-center gap-3 self-start rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
+const FIELD = "w-full border-b border-rule bg-transparent pb-2 outline-none focus:border-accent";
+const LABEL = "text-[11px] uppercase tracking-[0.14em] text-ink/70";
+const day = (d: string) => new Date(`${d}T00:00:00Z`);
+
+// The debtor page (B10, T33): only what the letter shows (creditor, reference, invoices, amount due) and
+// the payee's payment instructions with QR Platba. No offer, channel, note or other party ever appears.
+// An unknown, altered or superseded token is a 404.
+export default async function DebtorPortalPage({ params, searchParams }: PageProps<"/[locale]/d/[token]">) {
   const { locale, token } = await params;
   if (!isLocale(locale)) notFound();
+  const letter = await readDebtorLetter(token);
+  if (!letter) notFound();
+
   const sp = await searchParams;
-
+  const result = typeof sp.result === "string" && RESULTS.includes(sp.result) ? sp.result : null;
   const dict = await getDictionary(locale);
-  const view = await debtorView(token);
-
-  if (!view) {
-    return (
-      <Card>
-        <h1 className="mb-2 font-display text-xl font-medium tracking-[-0.01em]">
-          {t(dict, "debtor.invalidToken.title", {}, locale)}
-        </h1>
-        <p className="text-sm text-ink/70">{t(dict, "debtor.invalidToken.body", {}, locale)}</p>
-      </Card>
-    );
-  }
-
-  const { case: claim, payments, settlementOffer } = view;
-  const statusTone = claim.status === "paid" ? "success" : claim.status === "disputed" ? "danger" : "default";
-
-  const pendingSettlement =
-    settlementOffer?.signatureReq && settlementOffer.signatureReq.status === "PENDING";
+  const tr = (k: string, vars: Record<string, string | number> = {}) => t(dict, `debtor.${k}`, vars, locale);
+  const money = (v: string) => fmtMoney(v, letter.currency, locale);
+  const grant = (await cookies()).get(DEBTOR_GRANT_COOKIE)?.value;
+  const granted = await hasDebtorGrant(token, grant);
+  const docs = granted ? await debtorDocuments(token, grant) : null;
+  const qr = letter.payment ? await QRCode.toString(letter.payment.spayd, { type: "svg", margin: 1 }) : null;
+  const hidden = (
+    <>
+      <input type="hidden" name="token" value={token} />
+      <input type="hidden" name="locale" value={locale} />
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-10">
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <h1 className="font-display text-[clamp(36px,5vw,64px)] font-medium leading-[0.9] tracking-[-0.02em]">
-          {t(dict, "debtor.title", {}, locale)}.
-        </h1>
-        <Badge tone={statusTone}>{t(dict, `debtor.status.${claim.status}`, {}, locale)}</Badge>
-      </div>
+      <h1 className="font-display text-[clamp(32px,4.5vw,56px)] font-medium leading-[0.95] tracking-[-0.02em]">
+        {tr("title", { reference: letter.reference })}
+      </h1>
 
-      {sp.paid === "1" ? (
-        <p className="border-b border-rule pb-3 text-sm text-signal-green">
-          {t(dict, "debtor.banners.paid", {}, locale)}
-        </p>
-      ) : null}
-      {sp.disputed === "1" ? (
-        <p className="border-b border-rule pb-3 text-sm text-signal-green">
-          {t(dict, "debtor.banners.disputed", {}, locale)}
-        </p>
-      ) : null}
+      {result ? <p className="border-b border-rule pb-3 text-sm">{tr(`result.${result}`)}</p> : null}
+      {letter.disputed ? <p className="text-sm text-signal">{tr("disputed")}</p> : null}
 
-      <div>
-        <p className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
-          {t(dict, "debtor.claim.remaining", {}, locale)}
-        </p>
-        <p className="font-mono text-[clamp(32px,5vw,56px)] leading-none">
-          {fmtMoney(claim.remaining, claim.currency, locale)}
-        </p>
-      </div>
-
-      <dl className="rounded-[5px] bg-navy p-6 text-white">
-        <div className="flex justify-between gap-4 border-b border-white/20 py-2 font-mono text-sm">
-          <dt className="text-[11px] uppercase tracking-[0.1em] text-white/70">
-            {t(dict, "debtor.claim.creditor", {}, locale)}
-          </dt>
-          <dd className="text-right">{claim.creditorName}</dd>
-        </div>
-        <div className="flex justify-between gap-4 border-b border-white/20 py-2 font-mono text-sm">
-          <dt className="text-[11px] uppercase tracking-[0.1em] text-white/70">
-            {t(dict, "debtor.claim.reference", {}, locale)}
-          </dt>
-          <dd className="text-right">{claim.reference}</dd>
-        </div>
-        <div className="flex justify-between gap-4 border-b border-white/20 py-2 font-mono text-sm">
-          <dt className="text-[11px] uppercase tracking-[0.1em] text-white/70">
-            {t(dict, "debtor.claim.amount", {}, locale)}
-          </dt>
-          <dd className="text-right">{fmtMoney(claim.amount, claim.currency, locale)}</dd>
-        </div>
-        <div className="flex justify-between gap-4 border-b border-white/20 py-2 font-mono text-sm last:border-0">
-          <dt className="text-[11px] uppercase tracking-[0.1em] text-white/70">
-            {t(dict, "debtor.claim.totalPaid", {}, locale)}
-          </dt>
-          <dd className="text-right">{fmtMoney(claim.totalPaid, claim.currency, locale)}</dd>
-        </div>
-        {claim.dueDate ? (
-          <div className="flex justify-between gap-4 border-b border-white/20 py-2 font-mono text-sm last:border-0">
-            <dt className="text-[11px] uppercase tracking-[0.1em] text-white/70">
-              {t(dict, "debtor.claim.dueDate", {}, locale)}
-            </dt>
-            <dd className="text-right">{fmtDate(new Date(claim.dueDate), locale)}</dd>
-          </div>
-        ) : null}
-        {claim.description ? (
-          <div className="flex justify-between gap-4 py-2 font-mono text-sm">
-            <dt className="text-[11px] uppercase tracking-[0.1em] text-white/70">
-              {t(dict, "debtor.claim.description", {}, locale)}
-            </dt>
-            <dd className="text-right">{claim.description}</dd>
-          </div>
-        ) : null}
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-3 text-sm">
+        <dt className={LABEL}>{tr("creditor")}</dt>
+        <dd>{letter.creditorName}</dd>
+        <dt className={LABEL}>{tr("reference")}</dt>
+        <dd className="font-mono">{letter.reference}</dd>
       </dl>
 
-      <section>
-        <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
-          <span>{t(dict, "debtor.payments.title", {}, locale)}</span>
-          <span aria-hidden>({payments.length})</span>
-        </div>
-        {payments.length === 0 ? (
-          <p className="py-3 text-sm text-ink/70">{t(dict, "debtor.payments.empty", {}, locale)}</p>
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <th>{t(dict, "debtor.payments.date", {}, locale)}</th>
-                <th>{t(dict, "debtor.payments.amount", {}, locale)}</th>
-                <th>{t(dict, "debtor.payments.method", {}, locale)}</th>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg">{tr("items.title")}</h2>
+        <Table>
+          <thead>
+            <tr>
+              <th>{tr("items.invoice")}</th>
+              <th>{tr("items.dueDate")}</th>
+              <th>{tr("items.principal")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {letter.items.map((i, n) => (
+              <tr key={n}>
+                <td className="font-mono">{i.sourceId ?? letter.reference}</td>
+                <td className="font-mono">{i.dueDate ? fmtDate(day(i.dueDate), locale) : "—"}</td>
+                <td className="font-mono">{money(i.principal)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {payments.map((p, i) => (
-                <tr key={i}>
-                  <td className="font-mono">{p.receivedAt ? fmtDate(p.receivedAt, locale) : "—"}</td>
-                  <td className="font-mono">{fmtMoney(p.amount, claim.currency, locale)}</td>
-                  <td>{p.method}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
+            ))}
+          </tbody>
+        </Table>
+        <p className={LABEL}>{tr("total")}</p>
+        <p className="font-mono text-[clamp(28px,4vw,48px)] leading-none">{letter.total === null ? "—" : money(letter.total)}</p>
+        {letter.total === null ? <p className="text-sm text-ink/70">{tr("noTotal")}</p> : null}
       </section>
 
-      {claim.status === "open" ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href={`/${locale}/d/${token}/pay`}
-            className="inline-flex items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover"
-          >
-            <span>{t(dict, "debtor.actions.pay", {}, locale)}</span>
-            <span aria-hidden>→</span>
-          </Link>
-          {pendingSettlement ? (
-            <Link
-              href={`/${locale}/sign/${settlementOffer!.signatureReq!.id}?dt=${token}`}
-              className="inline-flex items-center gap-3 rounded-[32px] border border-ink px-5 py-2 text-[13px] transition-colors hover:bg-ink hover:text-paper"
-            >
-              <span>{t(dict, "debtor.actions.continueSigning", {}, locale)}</span>
-              <span aria-hidden>→</span>
-            </Link>
+      {letter.total !== "0.00" && letter.total !== null ? (
+        <Card>
+          <h2 className="mb-4 text-lg">{tr("pay.title")}</h2>
+          {letter.payment ? (
+            <div className="flex flex-wrap items-start gap-8">
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-3 text-sm">
+                <dt className={LABEL}>{tr("pay.account")}</dt>
+                <dd className="font-mono">{letter.payment.iban.replace(/\s+/g, "").replace(/(.{4})(?=.)/g, "$1 ")}</dd>
+                <dt className={LABEL}>{tr("pay.vs")}</dt>
+                <dd className="font-mono">{letter.payment.vs ?? "—"}</dd>
+                <dt className={LABEL}>{tr("pay.amount")}</dt>
+                <dd className="font-mono">{money(letter.payment.amount)}</dd>
+              </dl>
+              <figure className="w-40">
+                <div dangerouslySetInnerHTML={{ __html: qr! }} />
+                <figcaption className="mt-2 text-xs text-ink/70">{tr("pay.qr")}</figcaption>
+              </figure>
+            </div>
           ) : (
-            <Link
-              href={`/${locale}/d/${token}/settle`}
-              className="inline-flex items-center gap-3 rounded-[32px] border border-ink px-5 py-2 text-[13px] transition-colors hover:bg-ink hover:text-paper"
-            >
-              <span>{t(dict, "debtor.actions.requestSettlement", {}, locale)}</span>
-              <span aria-hidden>→</span>
-            </Link>
+            <p className="text-sm">{tr("pay.noAccount")}</p>
           )}
-          <Link
-            href={`/${locale}/d/${token}/dispute`}
-            className="inline-flex items-center gap-3 rounded-[32px] border border-ink px-5 py-2 text-[13px] transition-colors hover:bg-ink hover:text-paper"
-          >
-            <span>{t(dict, "debtor.actions.dispute", {}, locale)}</span>
-            <span aria-hidden>→</span>
-          </Link>
-        </div>
+          <p className="mt-4 text-sm text-ink/70">{tr("pay.direct")}</p>
+          <form action={notifyPaymentAction} className="mt-4 flex flex-col gap-2">
+            {hidden}
+            <button type="submit" className={PRIMARY}>{tr("pay.notice")}</button>
+            <span className="text-xs text-ink/70">{tr("pay.noticeHint")}</span>
+          </form>
+        </Card>
       ) : null}
 
-      {claim.agencyContact ? (
-        <section>
-          <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
-            <span>{t(dict, "debtor.agency.title", {}, locale)}</span>
-          </div>
-          <dl className="text-sm">
-            <div className="flex justify-between gap-4 border-b border-rule py-3">
-              <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
-                {t(dict, "debtor.agency.name", {}, locale)}
-              </dt>
-              <dd className="text-right">{claim.agencyContact.name}</dd>
+      <section className="flex flex-col gap-6">
+        <h2 className="text-lg">{tr("otp.title")}</h2>
+        {granted ? (
+          <>
+            <form action={instalmentsAction} className="flex flex-col gap-4">
+              {hidden}
+              <h3 className="font-medium">{tr("instalments.title")}</h3>
+              <label className="flex flex-col gap-2">
+                <span className={LABEL}>{tr("instalments.count")}</span>
+                <input type="number" name="instalments" min={2} max={24} required className={FIELD} />
+              </label>
+              <label className="flex flex-col gap-2">
+                <span className={LABEL}>{tr("instalments.message")}</span>
+                <textarea name="message" required rows={3} maxLength={2000} className={FIELD} />
+              </label>
+              <button type="submit" className={BUTTON}>{tr("instalments.submit")}</button>
+            </form>
+            <form action={disputeAction} className="flex flex-col gap-4">
+              {hidden}
+              <h3 className="font-medium">{tr("dispute.title")}</h3>
+              <label className="flex flex-col gap-2">
+                <span className={LABEL}>{tr("dispute.message")}</span>
+                <textarea name="message" required rows={3} maxLength={2000} className={FIELD} />
+              </label>
+              <button type="submit" className={BUTTON}>{tr("dispute.submit")}</button>
+            </form>
+            <div className="flex flex-col gap-2">
+              <h3 className="font-medium">{tr("documents.title")}</h3>
+              {docs?.ok && docs.value.length > 0 ? (
+                <ul className="text-sm">
+                  {docs.value.map((d) => (
+                    <li key={d.id} className="border-b border-rule py-2">
+                      <a href={`/${locale}/d/${token}/dokument/${d.id}`} className="underline hover:text-accent">
+                        {tr(`documents.types.${d.docType}`)} v{d.version}
+                      </a>{" "}
+                      <span className="text-ink/70">{tr("documents.sentAt", { date: fmtDate(d.sentAt, locale) })}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-ink/70">{tr("documents.empty")}</p>
+              )}
             </div>
-            <div className="flex justify-between gap-4 border-b border-rule py-3">
-              <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
-                {t(dict, "debtor.agency.email", {}, locale)}
-              </dt>
-              <dd className="text-right font-mono">{claim.agencyContact.email}</dd>
-            </div>
-          </dl>
-        </section>
-      ) : null}
+          </>
+        ) : letter.canVerify ? (
+          <>
+            <p className="text-sm">{tr("otp.body")}</p>
+            <form action={sendOtpAction}>
+              {hidden}
+              <button type="submit" className={BUTTON}>{tr("otp.send")}</button>
+            </form>
+            <form action={verifyOtpAction} className="flex flex-col gap-4">
+              {hidden}
+              <label className="flex flex-col gap-2">
+                <span className={LABEL}>{tr("otp.code")}</span>
+                <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required className={`${FIELD} font-mono`} />
+              </label>
+              <button type="submit" className={BUTTON}>{tr("otp.verify")}</button>
+            </form>
+          </>
+        ) : (
+          <p className="text-sm">{tr("otp.noEmail")}</p>
+        )}
+      </section>
     </div>
   );
 }

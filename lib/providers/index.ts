@@ -1,7 +1,6 @@
 import { fakeSignatureProvider } from "@/lib/providers/fakes/signature";
 import { fakeIdentityProvider } from "@/lib/providers/fakes/identity";
 import { fakeScreeningProvider } from "@/lib/providers/fakes/screening";
-import { fakePspProvider } from "@/lib/providers/fakes/psp";
 import { fakeEmailProvider } from "@/lib/providers/fakes/email";
 import { fakeDocumentRenderer } from "@/lib/providers/fakes/renderer";
 import { fakeBillingProvider } from "@/lib/providers/fakes/billing";
@@ -16,7 +15,6 @@ import type {
   SignatureProvider,
   KycProvider,
   ScreeningProvider,
-  PspProvider,
   NotificationEmailProvider,
   DocumentRenderer,
 } from "@/lib/providers/types";
@@ -28,7 +26,6 @@ type ProviderSet = {
   signature: SignatureProvider;
   identity: KycProvider;
   screening: ScreeningProvider;
-  psp: PspProvider;
   email: NotificationEmailProvider;
   renderer: DocumentRenderer;
 };
@@ -37,7 +34,6 @@ const fakes: ProviderSet = {
   signature: fakeSignatureProvider,
   identity: fakeIdentityProvider,
   screening: fakeScreeningProvider,
-  psp: fakePspProvider,
   email: fakeEmailProvider,
   renderer: fakeDocumentRenderer,
 };

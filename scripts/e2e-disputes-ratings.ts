@@ -1,6 +1,6 @@
 // End-to-end continuation of Task 11's settlement flow: builds a fresh
 // creditor+agency+case, drives it to PARTIALLY_RECOVERED, raises a dispute as
-// the debtor, exercises Task 12's admin resolution loop (markUnderReview,
+// the debtor (stand-in row), exercises Task 12's admin resolution loop (markUnderReview,
 // addDisputeMessage as admin + creditor, resolveDispute back to the prior
 // state), then drives the case on to SETTLED and exercises rateAgency.
 // Run with: npx tsx scripts/e2e-disputes-ratings.ts
@@ -8,7 +8,6 @@ import { db } from "@/lib/db";
 import { validateCase, placeBid, awardCase, onAwardSigned } from "@/lib/services/marketplace";
 import { completeCeremony } from "@/lib/services/signing";
 import { agencyOnboard, recordDebtorPayment } from "@/lib/services/collection";
-import { debtorRaiseDispute } from "@/lib/services/debtor";
 import { markUnderReview, addDisputeMessage, resolveDispute } from "@/lib/services/disputes";
 import { reconcilePayment, settleCase } from "@/lib/services/payments";
 import { rateAgency } from "@/lib/services/ratings";
@@ -97,14 +96,13 @@ async function main() {
   console.log("status after partial payment:", current.status); // PARTIALLY_RECOVERED
   if (current.status !== "PARTIALLY_RECOVERED") throw new Error("Expected case to be PARTIALLY_RECOVERED");
 
-  // Debtor raises a dispute via the token portal -> DISPUTED. onAwardSigned
-  // already minted a DebtorAccessToken (unique on tokenHash) and logged the
-  // portal URL on a caseEvent; reuse that raw token rather than minting a
-  // second one for the same case.
-  const portalEvent = await db.caseEvent.findFirstOrThrow({ where: { caseId: kase.id, type: "debtor_portal_issued" } });
-  const portalUrl = (portalEvent.payload as { debtorPortalUrl: string }).debtorPortalUrl;
-  const raw = portalUrl.split("/d/")[1];
-  const dispute = await debtorRaiseDispute(raw, "I already paid part of this via bank transfer directly.");
+  // A legacy debtor dispute -> DISPUTED. The v1 debtor portal (B10) sets Case.disputeState and no
+  // longer opens legacy Dispute rows, so this script writes the row the old portal wrote.
+  const dispute = await db.dispute.create({
+    data: { caseId: kase.id, type: "DEBT_DISPUTED", status: "OPEN", raisedBy: "debtor", messages: { create: { body: "I already paid part of this via bank transfer directly." } } },
+  });
+  await db.case.update({ where: { id: kase.id }, data: { status: "DISPUTED" } });
+  await db.caseEvent.create({ data: { caseId: kase.id, type: "state_change", fromState: "PARTIALLY_RECOVERED", toState: "DISPUTED" } });
 
   current = await db.case.findUniqueOrThrow({ where: { id: kase.id } });
   console.log("status after dispute raised:", current.status); // DISPUTED

@@ -5,9 +5,10 @@ agencies bid on them in the open, the platform QES-signs every contract, and pay
 commission, and invoicing are tracked end to end. This repo is the MVP build proving the whole
 loop — submit → sign → bid → award → collect → settle — in Czech and Slovak.
 
-> ⚠️ **Sandbox build.** Every external integration (signing/QTSP, KYC/AML, payments/PSP) is a
+> ⚠️ **Sandbox build.** Every external integration (signing/QTSP, KYC/AML, billing) is a
 > fake provider behind an interface — see [Provider swap notes](#provider-swap-notes). Nothing
-> here is a real signature, a real KYC check, or a real payment. Legal copy in the generated
+> here is a real signature, a real KYC check, or a real payment. Debtor payments are never taken:
+> the debtor pays the creditor's account and the payment is recorded from the bank statement. Legal copy in the generated
 > documents is placeholder text pending counsel sign-off.
 
 ## Architecture
@@ -23,7 +24,6 @@ loop — submit → sign → bid → award → collect → settle — in Czech a
   - *Identity* — rejects any legal/company name containing `REJECT`.
   - *Screening* (AML/sanctions) — flags any name containing `sanctioned`.
   - *Signature* (QES) — a fake QTSP that signs instantly and stamps a sandbox certificate.
-  - *PSP* — an in-memory payment intent/confirm flow, no real money movement.
   - *Storage* — real MinIO, so uploaded evidence/generated documents/invoices are genuinely
     stored and retrievable, just not on a production bucket.
 - **What's real vs. sandboxed:** auth/sessions/RBAC, the case state machine, fee/commission math,
@@ -432,10 +432,9 @@ oral order), `ACTIVE` with one slot, 400 000 Kč. A rerun finds F1's invoice num
    for collection and a debtor access token is issued.
 9. **Debtor portal link** — visible on the admin case view (`/cs/admin/cases/{id}`) as a
    `debtor_portal_issued` timeline event, and emailed (fake) to the debtor. It looks like
-   `/cs/d/{token}` — open it to view the claim, pay (partial or full), raise a dispute, or
-   request an installment settlement.
+   `/cs/d/{token}` — see "Debtor portal" below.
 10. **Agency records collection** — `/cs/agency/cases/{id}`: log actions, promises to pay, and
-    any payments received outside the PSP flow.
+    the payments the debtor made (recorded from the bank statement).
 11. **Admin reconciles + settles** — `/cs/admin/payments`: reconcile received payments, then
     settle the case once fully recovered — computes the agency fee / platform commission /
     creditor payout, issues the commission invoice.
@@ -474,8 +473,6 @@ change:
 
 - `SignatureProvider` → a real QTSP (qualified trust service provider) for eIDAS-compliant QES.
 - `IdentityProvider` / `ScreeningProvider` → a real KYC/KYB + AML/sanctions screening vendor.
-- `PspProvider` → a real payment service provider (or escrow provider, if the money-flow model
-  changes from direct-to-agency-plus-commission-invoicing).
 - `BillingProvider` → selected by `PROVIDER_BILLING` (not by country): the fake by default, Stripe
   with `PROVIDER_BILLING=stripe` (`billingProvider()`, see Stripe billing above).
 - `EmailProvider` (e-mail to debtors, B09) → selected by `PROVIDER_EMAIL` (not by country):
@@ -491,6 +488,17 @@ change:
   adapter only when `SMTP_TEST_URL` and `MAILPIT_API` are set (CI starts mailpit; locally
   `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.34.0`). Notifications (`notify()`) still
   use the fake only (`NotificationEmailProvider`).
+- Debtor portal (B10, `/d/<token>`, `lib/services/debtor.ts`): the QR of a letter that went out to
+  the debtor (a `DocumentLink` of a dispatched version), or a legacy portal token, opens a page with
+  only what the letter shows: creditor, case number, invoices, the amount due, and the payee's
+  payment details (the case's IBAN set on the Platby tab, VS = the digits of the case reference, a
+  QR Platba/SPAYD code, `lib/domain/spayd.ts`). There is no payment provider: "Zaplatil(a) jsem"
+  writes a `PaymentNotice`, which never changes the balance. An instalment request, a dispute
+  (`Case.disputeState = DISPUTED`, which stops the reminder send) and the list of documents sent to
+  the debtor need a 6-digit code e-mailed through `EmailProvider` to the debtor's recorded address
+  (15 minutes, 5 tries, 3 codes per 15 minutes; a right code opens these for 30 minutes via the
+  `debtor_grant` cookie). Everything shows on the case card under "Z portálu dlužníka". An unknown,
+  altered or superseded token is a 404.
 - `DocumentRenderer` → selected by `PROVIDER_RENDERER` (not by country): stored HTML by default;
   `PROVIDER_RENDERER=gotenberg` renders PDFs through a Gotenberg container
   (`lib/providers/gotenberg-renderer.ts`, B07) and needs `GOTENBERG_URL`. The compose files run
@@ -519,7 +527,7 @@ Per `docs/13-roadmap-and-mvp.md`, explicitly out of scope for this build:
 - Generated documents are HTML, not PDF/A.
 - Bidding windows close lazily (on next read) rather than via a background worker/scheduler.
 - MFA/TOTP is not yet implemented (`User.mfaEnabled` exists in the schema but is unused).
-- Real QTSP / KYC / PSP / escrow integrations are pending — see Provider swap notes above.
+- Real QTSP / KYC integrations are pending — see Provider swap notes above.
 - Legal copy in generated documents (mandate, GDPR notice, contracts, etc.) is placeholder text
   pending country-specific counsel review — do not use for real claims.
 

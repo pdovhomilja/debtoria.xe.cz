@@ -757,76 +757,72 @@
     }
   },
   "debtor": {
-    "title": "Debtor portal",
-    "payNow": "Pay now",
-    "dispute": "Dispute this case",
-    "amountDue": "Amount due",
-    "invalidToken": {
-      "title": "This link is no longer valid",
-      "body": "The link you followed is invalid or has expired. Please contact the collection agency or your creditor for a new one."
-    },
-    "status": {
-      "open": "Open",
-      "paid": "Paid",
-      "disputed": "In dispute"
-    },
-    "claim": {
-      "creditor": "Creditor",
-      "reference": "Reference",
-      "amount": "Original amount",
-      "totalPaid": "Paid so far",
-      "remaining": "Remaining balance",
+    "title": "Claim {reference}",
+    "creditor": "Creditor",
+    "reference": "Case number",
+    "items": {
+      "title": "Invoices",
+      "invoice": "Invoice",
       "dueDate": "Due date",
-      "description": "Description"
+      "principal": "Principal"
     },
-    "payments": {
-      "title": "Payment history",
-      "empty": "No payments received yet.",
-      "date": "Date",
-      "amount": "Amount",
-      "method": "Method"
-    },
-    "actions": {
-      "pay": "Pay",
-      "requestSettlement": "Request installment plan",
-      "continueSigning": "Continue signing",
-      "dispute": "Dispute this debt"
-    },
-    "agency": {
-      "title": "Collection agency contact",
-      "name": "Name",
-      "email": "Email"
-    },
-    "banners": {
-      "paid": "Your payment has been received. Thank you.",
-      "disputed": "Your dispute has been submitted. Someone will contact you shortly."
-    },
+    "total": "Amount due",
+    "noTotal": "The amount cannot be calculated right now. Please contact the creditor.",
+    "disputed": "You dispute this claim. The creditor will get in touch.",
     "pay": {
-      "title": "Make a payment",
-      "amountLabel": "Amount",
-      "submit": "Continue to payment",
-      "errorTooHigh": "The amount cannot exceed the remaining balance.",
-      "errorInvalid": "Please enter a valid amount."
+      "title": "Payment details",
+      "account": "Account",
+      "vs": "Variable symbol",
+      "amount": "Amount",
+      "qr": "QR Platba: scan it in your banking app.",
+      "direct": "You pay the creditor directly to their account. Debtoria does not receive any money.",
+      "noAccount": "The creditor has not entered an account for payments. Please contact them.",
+      "notice": "I have paid",
+      "noticeHint": "The creditor gets a message. The payment counts once the creditor sees it on their account."
     },
-    "payConfirm": {
-      "title": "Confirm payment (sandbox)",
-      "amountLabel": "You are about to pay",
-      "payButton": "Pay now (sandbox)",
-      "backLink": "Back to portal"
+    "otp": {
+      "title": "Instalments, dispute and documents",
+      "body": "For these steps we send a verification code to the e-mail address the creditor has on record.",
+      "send": "Send code",
+      "code": "Code from the e-mail",
+      "verify": "Verify",
+      "noEmail": "The creditor has no e-mail address for you. Please contact them directly."
     },
-    "disputeForm": {
-      "title": "Dispute this debt",
-      "bodyLabel": "Tell us why you dispute this debt",
-      "submit": "Submit dispute"
+    "instalments": {
+      "title": "Request instalments",
+      "count": "Number of instalments (2–24)",
+      "message": "Message to the creditor",
+      "submit": "Send request"
     },
-    "settle": {
-      "title": "Request an installment plan",
-      "installmentsLabel": "Number of installments (2-24)",
-      "monthlyAmountLabel": "Monthly amount",
-      "hint": "The total of all installments must cover the remaining balance.",
-      "submit": "Request plan",
-      "errorTooLow": "The installments do not cover the remaining balance.",
-      "pendingNotice": "A settlement plan is already awaiting signature."
+    "dispute": {
+      "title": "Dispute the claim",
+      "message": "Why do you dispute the claim",
+      "submit": "Send dispute"
+    },
+    "documents": {
+      "title": "Documents you received",
+      "empty": "None yet.",
+      "sentAt": "sent {date}",
+      "types": {
+        "reminder": "Reminder"
+      }
+    },
+    "result": {
+      "NOTICE_RECORDED": "Thank you. The creditor has been told that you sent the payment.",
+      "NOTHING_DUE": "Nothing is due.",
+      "OTP_SENT": "We sent the code to your e-mail. It is valid for 15 minutes.",
+      "NO_EMAIL": "The creditor has no e-mail address for you.",
+      "TOO_MANY": "Too many codes sent. Try again in 15 minutes.",
+      "SEND_FAILED": "The code could not be sent. Please try again.",
+      "OTP_VERIFIED": "Verified.",
+      "EXPIRED": "The code has expired. Request a new one.",
+      "LOCKED": "Too many wrong attempts. Request a new code.",
+      "WRONG_CODE": "The code does not match.",
+      "INSTALMENTS_REQUESTED": "Your instalment request was passed to the creditor.",
+      "DISPUTED": "Your dispute was passed to the creditor. Until it is settled, the creditor will not send reminders.",
+      "OTP_REQUIRED": "Please verify with the code from the e-mail first.",
+      "INVALID": "Please check what you entered.",
+      "NOT_FOUND": "Not found."
     }
   },
   "notify": {
@@ -860,7 +856,8 @@
       "case.pending_validation": "Case {reference} is awaiting validation.",
       "debtor.notice": "A new case notice was issued to the debtor.",
       "debtor.payment_reminder": "A payment reminder was sent to the debtor.",
-      "debtor.final_notice": "A final notice was sent to the debtor."
+      "debtor.final_notice": "A final notice was sent to the debtor.",
+      "debtor.request": "The debtor sent a request about case {reference} from the portal."
     }
   },
   "sign": {
@@ -1169,7 +1166,9 @@
           "INVALID": "Check the date, amount and reference (and the reason for principal only).",
           "CASE_CLOSED": "The case is closed; no more payments can be recorded.",
           "FORBIDDEN": "You are not allowed to do this.",
-          "INTEREST_SET": "Interest settings saved."
+          "INTEREST_SET": "Interest settings saved.",
+          "PAYEE_SET": "Payment account saved.",
+          "INVALID_IBAN": "Invalid IBAN. Please check the account number."
         },
         "interest": {
           "title": "Late interest and costs",
@@ -1201,6 +1200,12 @@
             "recoveryCosts": "Between businesses: CZK 1,200 per claim (§ 3 Gov. Reg. 351/2013)",
             "submit": "Save interest settings"
           }
+        },
+        "payee": {
+          "title": "Account for the debtor's payments",
+          "iban": "IBAN",
+          "hint": "The debtor sees it on their page with the variable symbol and a QR Platba code. They pay you directly.",
+          "submit": "Save account"
         }
       },
       "history": {
@@ -1208,6 +1213,13 @@
         "change": "Change",
         "at": "When",
         "empty": "No events yet."
+      },
+      "debtorPortal": {
+        "title": "From the debtor portal",
+        "empty": "The debtor has not sent anything yet.",
+        "notice": "The debtor reported a payment of {amount}. Not received: the balance stays until you record the payment from the bank statement.",
+        "INSTALMENTS": "Instalment request ({count}×)",
+        "DISPUTE": "Debtor's dispute"
       }
     },
     "offers": {

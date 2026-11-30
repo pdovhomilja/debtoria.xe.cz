@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { guard } from "@/lib/services/guard";
 import { recordPayment, setAllocationMode } from "@/lib/services/debtor-payments";
 import { setInterestSettings } from "@/lib/services/interest";
+import { setPayeeIban } from "@/lib/services/debtor";
 
 const field = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -65,4 +66,17 @@ export async function setInterestSettingsAction(formData: FormData): Promise<voi
     env.APP_ENV,
   );
   back(result.ok ? "INTEREST_SET" : result.code);
+}
+
+// The payee account the debtor page shows with VS and QR Platba (B10).
+export async function setPayeeIbanAction(formData: FormData): Promise<void> {
+  const { user } = await requireCreditorOrg();
+  const locale = field(formData, "locale") || "cs";
+  const caseId = field(formData, "caseId");
+  const back = (code: string) => redirect(`/${locale}/panel/pripady/${caseId}/platby?result=${code}`);
+
+  const allowed = await guard(user.id, "payment.record", { kind: "case", caseId });
+  if (!allowed.ok) back(allowed.code);
+  const result = await setPayeeIban(user.id, caseId, field(formData, "iban"), env.APP_ENV);
+  back(result.ok ? "PAYEE_SET" : result.code === "INVALID" ? "INVALID_IBAN" : result.code);
 }

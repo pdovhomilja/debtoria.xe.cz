@@ -17,6 +17,7 @@ export default async function DocumentLinkPage({ params }: PageProps<"/[locale]/
   if (where.kind === "login") redirect(`/${locale}/login`);
   if (where.kind === "card") redirect(`/${locale}/panel/pripady/${where.caseId}`);
   if (where.kind === "work") redirect(`/${locale}/agency/cases/${where.caseId}`);
+  if (where.kind === "debtor") redirect(`/${locale}/d/${token}`);
 
   const dict = await getDictionary(locale);
   const key = where.kind === "superseded" ? "qr.superseded" : "qr.denied";

@@ -758,76 +758,72 @@
     }
   },
   "debtor": {
-    "title": "Portál dlužníka",
-    "payNow": "Zaplatit nyní",
-    "dispute": "Podat námitku",
-    "amountDue": "Splatná částka",
-    "invalidToken": {
-      "title": "Tento odkaz již není platný",
-      "body": "Odkaz, který jste použili, je neplatný nebo vypršel. Kontaktujte prosím vymáhací agenturu nebo věřitele a vyžádejte si nový."
+    "title": "Pohledávka {reference}",
+    "creditor": "Věřitel",
+    "reference": "Číslo případu",
+    "items": {
+      "title": "Faktury",
+      "invoice": "Faktura",
+      "dueDate": "Splatnost",
+      "principal": "Jistina"
     },
-    "status": {
-      "open": "Otevřeno",
-      "paid": "Zaplaceno",
-      "disputed": "V námitkovém řízení"
-    },
-    "claim": {
-      "creditor": "Věřitel",
-      "reference": "Číslo případu",
-      "amount": "Původní částka",
-      "totalPaid": "Dosud zaplaceno",
-      "remaining": "Zbývající částka",
-      "dueDate": "Datum splatnosti",
-      "description": "Popis"
-    },
-    "payments": {
-      "title": "Historie plateb",
-      "empty": "Zatím nebyly přijaty žádné platby.",
-      "date": "Datum",
-      "amount": "Částka",
-      "method": "Způsob"
-    },
-    "actions": {
-      "pay": "Zaplatit",
-      "requestSettlement": "Požádat o splátkový kalendář",
-      "continueSigning": "Pokračovat v podpisu",
-      "dispute": "Podat námitku k dluhu"
-    },
-    "agency": {
-      "title": "Kontakt na vymáhací agenturu",
-      "name": "Název",
-      "email": "E-mail"
-    },
-    "banners": {
-      "paid": "Vaše platba byla přijata. Děkujeme.",
-      "disputed": "Vaše námitka byla odeslána. Brzy vás budeme kontaktovat."
-    },
+    "total": "Zbývá uhradit",
+    "noTotal": "Částku teď nejde spočítat. Kontaktujte věřitele.",
+    "disputed": "Pohledávku rozporujete. Věřitel se vám ozve.",
     "pay": {
-      "title": "Provést platbu",
-      "amountLabel": "Částka",
-      "submit": "Pokračovat k platbě",
-      "errorTooHigh": "Částka nemůže překročit zbývající zůstatek.",
-      "errorInvalid": "Zadejte prosím platnou částku."
+      "title": "Platební údaje",
+      "account": "Účet",
+      "vs": "Variabilní symbol",
+      "amount": "Částka",
+      "qr": "QR Platba: naskenujte v aplikaci své banky.",
+      "direct": "Platíte přímo věřiteli na jeho účet. Debtoria peníze nepřijímá.",
+      "noAccount": "Věřitel u pohledávky nezadal účet pro platby. Kontaktujte jej.",
+      "notice": "Zaplatil(a) jsem",
+      "noticeHint": "Věřitel dostane zprávu. Platba se započítá, až ji věřitel uvidí na svém účtu."
     },
-    "payConfirm": {
-      "title": "Potvrzení platby (sandbox)",
-      "amountLabel": "Chystáte se zaplatit",
-      "payButton": "Zaplatit nyní (sandbox)",
-      "backLink": "Zpět na portál"
+    "otp": {
+      "title": "Splátky, námitka a dokumenty",
+      "body": "Pro tyto kroky vám pošleme ověřovací kód na e-mail, který věřitel u pohledávky vede.",
+      "send": "Poslat kód",
+      "code": "Kód z e-mailu",
+      "verify": "Ověřit",
+      "noEmail": "Věřitel u pohledávky nemá váš e-mail. Kontaktujte jej přímo."
     },
-    "disputeForm": {
-      "title": "Podat námitku k dluhu",
-      "bodyLabel": "Sdělte nám, proč dluh rozporujete",
+    "instalments": {
+      "title": "Požádat o splátky",
+      "count": "Počet splátek (2–24)",
+      "message": "Zpráva věřiteli",
+      "submit": "Odeslat žádost"
+    },
+    "dispute": {
+      "title": "Rozporovat pohledávku",
+      "message": "Proč pohledávku rozporujete",
       "submit": "Odeslat námitku"
     },
-    "settle": {
-      "title": "Požádat o splátkový kalendář",
-      "installmentsLabel": "Počet splátek (2–24)",
-      "monthlyAmountLabel": "Měsíční splátka",
-      "hint": "Součet všech splátek musí pokrýt zbývající zůstatek.",
-      "submit": "Požádat o splátky",
-      "errorTooLow": "Splátky nepokrývají zbývající zůstatek.",
-      "pendingNotice": "Splátkový kalendář již čeká na podpis."
+    "documents": {
+      "title": "Dokumenty, které jste obdrželi",
+      "empty": "Zatím žádné.",
+      "sentAt": "odesláno {date}",
+      "types": {
+        "reminder": "Upomínka"
+      }
+    },
+    "result": {
+      "NOTICE_RECORDED": "Děkujeme. Věřitel dostal zprávu, že jste platbu odeslali.",
+      "NOTHING_DUE": "Není co platit.",
+      "OTP_SENT": "Kód jsme poslali na váš e-mail. Platí 15 minut.",
+      "NO_EMAIL": "Věřitel u pohledávky nemá váš e-mail.",
+      "TOO_MANY": "Kódů bylo posláno příliš mnoho. Zkuste to za 15 minut.",
+      "SEND_FAILED": "Kód se nepodařilo odeslat. Zkuste to znovu.",
+      "OTP_VERIFIED": "Ověřeno.",
+      "EXPIRED": "Kód vypršel. Požádejte o nový.",
+      "LOCKED": "Příliš mnoho chybných pokusů. Požádejte o nový kód.",
+      "WRONG_CODE": "Kód nesouhlasí.",
+      "INSTALMENTS_REQUESTED": "Žádost o splátky jsme předali věřiteli.",
+      "DISPUTED": "Námitku jsme předali věřiteli. Do vyřízení vás věřitel nebude upomínat.",
+      "OTP_REQUIRED": "Nejdřív se ověřte kódem z e-mailu.",
+      "INVALID": "Zkontrolujte vyplněné údaje.",
+      "NOT_FOUND": "Nenalezeno."
     }
   },
   "notify": {
@@ -861,7 +857,8 @@
       "case.pending_validation": "Případ {reference} čeká na validaci.",
       "debtor.notice": "Dlužníkovi bylo zasláno oznámení o případu.",
       "debtor.payment_reminder": "Dlužníkovi byla zaslána upomínka platby.",
-      "debtor.final_notice": "Dlužníkovi byla zaslána poslední výzva."
+      "debtor.final_notice": "Dlužníkovi byla zaslána poslední výzva.",
+      "debtor.request": "Dlužník poslal z portálu žádost k případu {reference}."
     }
   },
   "sign": {
@@ -1170,7 +1167,9 @@
           "INVALID": "Zkontrolujte datum, částku a referenci (u „jen na jistinu“ i důvod).",
           "CASE_CLOSED": "Případ je uzavřený, platbu už nelze zapsat.",
           "FORBIDDEN": "K této akci nemáte oprávnění.",
-          "INTEREST_SET": "Nastavení úroku uloženo."
+          "INTEREST_SET": "Nastavení úroku uloženo.",
+          "PAYEE_SET": "Účet pro platby uložen.",
+          "INVALID_IBAN": "Neplatný IBAN. Zkontrolujte číslo účtu."
         },
         "interest": {
           "title": "Úrok z prodlení a náklady",
@@ -1202,6 +1201,12 @@
             "recoveryCosts": "Vzájemný závazek podnikatelů: 1 200 Kč za každou pohledávku (§ 3 NV 351/2013)",
             "submit": "Uložit nastavení úroku"
           }
+        },
+        "payee": {
+          "title": "Účet pro platby dlužníka",
+          "iban": "IBAN",
+          "hint": "Dlužník ho uvidí na své stránce s variabilním symbolem a QR Platbou. Platí přímo vám.",
+          "submit": "Uložit účet"
         }
       },
       "history": {
@@ -1209,6 +1214,13 @@
         "change": "Změna",
         "at": "Kdy",
         "empty": "Zatím žádné události."
+      },
+      "debtorPortal": {
+        "title": "Z portálu dlužníka",
+        "empty": "Dlužník zatím nic neposlal.",
+        "notice": "Dlužník oznámil platbu {amount}. Nepřipsáno, zůstatek se nemění, dokud platbu nezaznamenáte z výpisu.",
+        "INSTALMENTS": "Žádost o splátky ({count}×)",
+        "DISPUTE": "Námitka dlužníka"
       }
     },
     "offers": {

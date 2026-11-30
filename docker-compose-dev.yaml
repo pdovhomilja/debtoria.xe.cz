@@ -32,6 +32,13 @@ services:
     volumes:
       - minio_data:/data
 
+  gotenberg:
+    # HTML → PDF for generated documents (B07); used when PROVIDER_RENDERER=gotenberg.
+    image: gotenberg/gotenberg:8.34.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3100:3000"
+
   nextjs:
     image: node:26.13.1
     restart: unless-stopped
@@ -42,6 +49,7 @@ services:
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}"
       MINIO_ENDPOINT: minio
       MINIO_PORT: "9000"
+      GOTENBERG_URL: http://gotenberg:3000
     ports:
       - "3000:3000"
     volumes:
@@ -52,6 +60,7 @@ services:
     depends_on:
       - postgres
       - minio
+      - gotenberg
 
 volumes:
   postgres_data:

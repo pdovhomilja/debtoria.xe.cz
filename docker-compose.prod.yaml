@@ -3,7 +3,8 @@
 # Postgres and MinIO are NOT published to the host; only the app listens
 # (3000). Set the variables referenced below in the deployment environment
 # (Coolify env UI or a server-side .env): POSTGRES_*, MINIO_*, SESSION_SECRET,
-# APP_URL (public URL), SEED_* if you plan to seed.
+# APP_URL (public URL), SEED_* if you plan to seed. PROVIDER_RENDERER=gotenberg
+# switches generated documents to PDF (default html).
 services:
   postgres:
     image: postgres:17.12
@@ -38,6 +39,16 @@ services:
     volumes:
       - minio_data:/data
 
+  gotenberg:
+    # HTML → PDF for generated documents (B07); internal only, used when PROVIDER_RENDERER=gotenberg.
+    image: gotenberg/gotenberg:8.34.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   nextjs:
     build:
       context: .
@@ -52,6 +63,8 @@ services:
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
       MINIO_BUCKET: ${MINIO_BUCKET}
       APP_URL: ${APP_URL}
+      PROVIDER_RENDERER: ${PROVIDER_RENDERER:-html}
+      GOTENBERG_URL: http://gotenberg:3000
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
       SEED_CREDITOR_PASSWORD: ${SEED_CREDITOR_PASSWORD}
       SEED_AGENCY_PASSWORD: ${SEED_AGENCY_PASSWORD}
@@ -62,6 +75,9 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      # started, not healthy: the HTML renderer (default) must not wait for it
+      gotenberg:
+        condition: service_started
 
 volumes:
   postgres_data:

@@ -10,6 +10,7 @@ import { caseInterest, pragueToday } from "@/lib/services/interest";
 import { missingFields, requiredFieldsSchema, type TemplateField } from "@/lib/domain/template-fields";
 import { providers } from "@/lib/providers";
 import { storage } from "@/lib/providers/storage";
+import { RENDER_TIMEOUT_MS } from "@/lib/providers/gotenberg-renderer";
 import { renderLayout, templateFrame, formatMoney, formatDate, type TemplateLanguage } from "@/lib/templates/layout";
 import { claimStatement, type DocumentInputs } from "@/lib/templates/claim-statement";
 import { reminder } from "@/lib/templates/reminder";
@@ -297,6 +298,8 @@ export async function generateCaseDocument(
   const { actor, acting } = allowed;
   const { docType, render } = GENERATED[type];
 
+  // The render (Gotenberg: up to RENDER_TIMEOUT_MS) runs inside this transaction, so its timeout is
+  // sized past the render's rather than Prisma's 5 s default.
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM "Case" WHERE id = ${caseId} FOR UPDATE`;
     const c = await tx.case.findUniqueOrThrow({
@@ -390,5 +393,5 @@ export async function generateCaseDocument(
       metadata: { caseId, templateId: template.id, templateVersion: template.version, templateStatus: template.status },
     });
     return { ok: true as const, id: row.id, version };
-  });
+  }, { timeout: RENDER_TIMEOUT_MS + 10_000 });
 }

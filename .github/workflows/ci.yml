@@ -23,6 +23,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      gotenberg: # B07 renderer test (tests/int/renderer.test.ts)
+        image: gotenberg/gotenberg:8.34.0
+        ports:
+          - 3000:3000
+        options: >-
+          --health-cmd "curl --fail --silent http://localhost:3000/health"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
       DATABASE_URL: postgresql://debtoria:debtoria@localhost:5432/debtoria_test
     steps:
@@ -39,3 +48,5 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm test:int
+        env:
+          GOTENBERG_URL: http://localhost:3000 # only here: unit tests assert behaviour without it

@@ -6,6 +6,7 @@ import { fakeEmailProvider } from "@/lib/providers/fakes/email";
 import { fakeDocumentRenderer } from "@/lib/providers/fakes/renderer";
 import { fakeBillingProvider } from "@/lib/providers/fakes/billing";
 import { StripeBillingProvider } from "@/lib/providers/stripe-billing";
+import { GotenbergRenderer } from "@/lib/providers/gotenberg-renderer";
 import { env } from "@/lib/env";
 import type {
   BillingProvider,
@@ -45,8 +46,11 @@ const providersByCountry: Record<string, ProviderSet> = {
   SK: fakes,
 };
 
+// The renderer is chosen by env (PROVIDER_RENDERER), never by country; stored HTML stays the default (B07).
 export function providers(countryCode: string): ProviderSet {
-  return providersByCountry[countryCode] ?? fakes;
+  const set = providersByCountry[countryCode] ?? fakes;
+  if (env.PROVIDER_RENDERER !== "gotenberg") return set;
+  return { ...set, renderer: new GotenbergRenderer({ url: env.GOTENBERG_URL! }) };
 }
 
 // Billing is chosen by env (PROVIDER_BILLING), never by country; the fake stays the default (B03).

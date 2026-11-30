@@ -34,7 +34,7 @@ loop — submit → sign → bid → award → collect → settle — in Czech a
 
 ```bash
 cp .env.example .env      # then fill in every <placeholder> value
-docker compose up -d      # Postgres (5464) + MinIO (9000/9001) — reads credentials from .env
+docker compose up -d      # Postgres (5464) + MinIO (9000/9001) + Gotenberg (3100) — reads credentials from .env
 pnpm install
 pnpm db:migrate
 pnpm db:seed
@@ -467,7 +467,13 @@ change:
 - `BillingProvider` → selected by `PROVIDER_BILLING` (not by country): the fake by default, Stripe
   with `PROVIDER_BILLING=stripe` (`billingProvider()`, see Stripe billing above).
 - `EmailProvider` → a transactional email provider.
-- `DocumentRenderer` → currently renders HTML documents; swap/extend for real PDF/A generation.
+- `DocumentRenderer` → selected by `PROVIDER_RENDERER` (not by country): stored HTML by default;
+  `PROVIDER_RENDERER=gotenberg` renders PDFs through a Gotenberg container
+  (`lib/providers/gotenberg-renderer.ts`, B07) and needs `GOTENBERG_URL`. The compose files run
+  `gotenberg/gotenberg:8.34.0` (host port 3100 in `docker-compose.yml`, so
+  `GOTENBERG_URL=http://localhost:3100` for `pnpm dev`; internal `http://gotenberg:3000` in the dev and
+  prod stacks). `tests/int/renderer.test.ts` runs only when `GOTENBERG_URL` is set (CI starts the
+  service) and needs `pdftotext` (poppler) locally. Not PDF/A.
 - `Storage` (`lib/providers/storage.ts`) already talks to real MinIO/S3 — point it at a
   production bucket + credentials.
 

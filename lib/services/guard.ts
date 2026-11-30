@@ -75,6 +75,21 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
           select: { granteeOrgId: true, scopeDocVersionIds: true },
         })
       : [];
+  // B14: versions the client shared in this person's legal orders on the document's case, while the
+  // order's ATTORNEY right is unrevoked and support still holds the attorney VERIFIED. Read on every call.
+  const attorneyRights =
+    target.kind === "document"
+      ? await db.caseRight.findMany({
+          where: { caseId: doc!.caseId, kind: "ATTORNEY", revokedAt: null, sourceLegalOrderId: { not: null }, org: { memberships: { some: { userId } } } },
+          select: { orgId: true, sourceLegalOrderId: true },
+        })
+      : [];
+  const attorneyOrders = attorneyRights.length
+    ? await db.legalOrder.findMany({
+        where: { id: { in: attorneyRights.map((r) => r.sourceLegalOrderId!) }, attorneyUserId: userId, attorney: { deletedAt: null, attorneyProfile: { status: "VERIFIED" } } },
+        select: { id: true, sharedDocVersionIds: true },
+      })
+    : [];
   const actor: Actor = {
     userId,
     memberships: memberships.map((m) => ({ orgId: m.organizationId, role: m.role })),
@@ -84,6 +99,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     supportCaseIds,
     grants: grants.map((g) => ({ granteeOrgId: g.granteeOrgId, docVersionIds: g.scopeDocVersionIds })),
     mandateOrgIds: mandates.map((m) => m.orgId),
+    attorneyShares: attorneyOrders.map((o) => ({ orgId: attorneyRights.find((r) => r.sourceLegalOrderId === o.id)!.orgId, docVersionIds: o.sharedDocVersionIds })),
   };
   const resource: Resource =
     target.kind === "case"
@@ -92,7 +108,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
         ? { kind: "document", documentVersionId: target.documentVersionId, caseId: doc!.caseId, ownerOrgId: doc!.case.ownerOrgId }
         : target;
   const decision = can(actor, action, resource);
-  const orgId = (decision.ok && (decision.viaGrantOrgId || decision.viaMandateOrgId)) || (resource.kind === "org" ? resource.orgId : resource.ownerOrgId);
+  const orgId = (decision.ok && (decision.viaGrantOrgId || decision.viaMandateOrgId || decision.viaAttorneyOrgId)) || (resource.kind === "org" ? resource.orgId : resource.ownerOrgId);
   const acting: Acting = {
     actingForOrgId: orgId,
     identityVerificationId: identity.id,

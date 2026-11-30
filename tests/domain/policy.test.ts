@@ -26,6 +26,9 @@ const doc2: Resource = { kind: "document", documentVersionId: "v-2", caseId: CAS
 // Support with a live break-glass row (SupportAccess) for case 1 only (A08).
 const support: Actor = { ...nobody, userId: "s", memberships: [{ orgId: "org-s", role: "OWNER" }], supportCaseIds: [CASE_1] };
 
+// An attorney (own firm org-l) holding an order on case 1 that shares version v-1 only (B14).
+const attorney: Actor = { ...nobody, userId: "l", memberships: [{ orgId: "org-l", role: "OWNER" }], attorneyShares: [{ orgId: "org-l", docVersionIds: ["v-1"] }] };
+
 const ALLOW: Decision = { ok: true };
 const FORBIDDEN: Decision = { ok: false, code: "FORBIDDEN" };
 const NOT_FOUND: Decision = { ok: false, code: "NOT_FOUND" };
@@ -145,6 +148,15 @@ const table: [string, Actor, Action, Resource, Decision][] = [
   ["grantee owner reads a version outside the scope", { ...other, grants: [{ granteeOrgId: ORG_Z, docVersionIds: ["v-1"] }] }, "document.read", doc2, NOT_FOUND],
   ["suspended grantee owner reads a version in scope", { ...other, identity: "SUSPENDED", grants: [{ granteeOrgId: ORG_Z, docVersionIds: ["v-1"] }] }, "document.read", doc1, NOT_FOUND],
   ["grantee worker reads a version in scope", { ...other, memberships: [{ orgId: ORG_Z, role: "WORKER" }], grants: [{ granteeOrgId: ORG_Z, docVersionIds: ["v-1"] }] }, "document.read", doc1, NOT_FOUND],
+  // Attorney (B14): an unrevoked ATTORNEY right from a legal order lets the attorney read exactly the
+  // versions the client shared in it; never the case card, other versions or a binding action.
+  ["attorney reads a version shared in the order", attorney, "document.read", doc1, { ok: true, viaAttorneyOrgId: "org-l" }],
+  ["attorney reads a version not shared", attorney, "document.read", doc2, NOT_FOUND],
+  ["attorney reads the case card", attorney, "case.read", case1, NOT_FOUND],
+  ["attorney uploads to the case", attorney, "document.upload", case1, NOT_FOUND],
+  ["worker orders an attorney", worker, "legal.order", case1, FORBIDDEN],
+  ["owner orders an attorney", owner, "legal.order", case1, ALLOW],
+  ["unrepresented owner orders an attorney", unrepresented, "legal.order", case1, REPRESENTATION_REQUIRED],
 ];
 
 describe("can(actor, action, resource)", () => {

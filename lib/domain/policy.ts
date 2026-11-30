@@ -12,6 +12,7 @@ export type Actor = {
   supportCaseIds?: string[]; // cases a live support account holds an unexpired SupportAccess for (A08)
   grants?: { granteeOrgId: string; docVersionIds: string[] }[]; // U1 grants in force for the person's firms (A13)
   mandateOrgIds?: string[]; // the person's firms holding an unrevoked AGENCY_MANDATE on the target case (B04)
+  attorneyShares?: { orgId: string; docVersionIds: string[] }[]; // the person's legal orders on the target's case with an unrevoked ATTORNEY right (B14)
 };
 
 export type Action =
@@ -38,6 +39,7 @@ export type Action =
   | "plan.choose" // start a trial or pay a plan for the firm (B02): binding, like an order
   | "payment.record" // record a debtor payment, set the allocation mode (B04): owners, or an agency owner with a mandate
   | "dispatch.send" // send a document to the debtor ("Odeslat upomínku", B09), or activate automatic reminders (B11): owners only, on an explicit click
+  | "legal.order" // order an attorney's review on the case and choose the shared documents (B14): binding, owners only
   | "dispute.resume"; // resume escalation and scheduled debtor messages after a dispute, with a reason (B11): owners only
 
 // Actions that bind the firm: only a person with a VERIFIED identity ("who") and a VERIFIED
@@ -50,6 +52,7 @@ const BINDING: ReadonlySet<Action> = new Set([
   "offer.placeBinding",
   "assessment.grant",
   "assessment.accept",
+  "legal.order",
 ]);
 
 // What a WORKER may do, on assigned cases only.
@@ -64,7 +67,8 @@ export type Resource =
 // breakGlass: allowed only through a SupportAccess row; the caller audits the read.
 // viaGrantOrgId: a document read by a firm outside the case under a U1 grant in force (A13).
 // viaMandateOrgId: the agency firm acting on the case under its AGENCY_MANDATE (B04).
-export type Decision = { ok: true; breakGlass?: true; viaGrantOrgId?: string; viaMandateOrgId?: string } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" };
+// viaAttorneyOrgId: the attorney's firm reading a version the client shared in a legal order (B14).
+export type Decision = { ok: true; breakGlass?: true; viaGrantOrgId?: string; viaMandateOrgId?: string; viaAttorneyOrgId?: string } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" };
 
 const ALLOW: Decision = { ok: true };
 const FORBIDDEN: Decision = { ok: false, code: "FORBIDDEN" };
@@ -86,6 +90,10 @@ export function can(actor: Actor, action: Action, resource: Resource): Decision 
         (x) => x.docVersionIds.includes(resource.documentVersionId) && actor.memberships.some((m) => m.orgId === x.granteeOrgId && m.role === "OWNER"),
       );
       if (g) return { ok: true, viaGrantOrgId: g.granteeOrgId };
+    }
+    if (action === "document.read" && resource.kind === "document") {
+      const share = actor.attorneyShares?.find((x) => x.docVersionIds.includes(resource.documentVersionId));
+      if (share) return { ok: true, viaAttorneyOrgId: share.orgId };
     }
     if (action === "payment.record" && resource.kind === "case") {
       const agency = actor.mandateOrgIds?.find((id) => actor.memberships.some((m) => m.orgId === id && m.role === "OWNER"));

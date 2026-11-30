@@ -12,6 +12,7 @@ export type SignupInput = {
   countryCode: "CZ" | "SK";
   locale: Locale;
   asAgency: boolean;
+  cakNumber?: string; // B14: an attorney signs up with their ČAK number; support verifies it by hand
 };
 
 export type SignupResult =
@@ -19,11 +20,13 @@ export type SignupResult =
   | { ok: false; error: string };
 
 export async function signupCore(input: SignupInput): Promise<SignupResult> {
+  const cakNumber = input.cakNumber?.trim();
+  if (cakNumber && input.asAgency) return { ok: false, error: "auth.invalidInput" };
   const existing = await db.user.findUnique({ where: { email: input.email } });
   if (existing) return { ok: false, error: "auth.emailTaken" };
 
   const passwordHash = await hashPassword(input.password);
-  const role: UserRole = input.asAgency ? "AGENCY_MEMBER" : "CREDITOR";
+  const role: UserRole = input.asAgency ? "AGENCY_MEMBER" : cakNumber ? "ATTORNEY" : "CREDITOR";
   const language = input.locale.toUpperCase() as Uppercase<Locale>;
 
   const userId = await db.$transaction(async (tx) => {
@@ -51,6 +54,10 @@ export async function signupCore(input: SignupInput): Promise<SignupResult> {
     await tx.kycVerification.create({
       data: { userId: user.id, status: "NOT_STARTED", tier: "NONE" },
     });
+
+    if (cakNumber) {
+      await tx.attorneyProfile.create({ data: { userId: user.id, cakNumber, firmName: input.legalName } });
+    }
 
     if (input.asAgency) {
       await tx.agency.create({

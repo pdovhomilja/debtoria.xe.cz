@@ -320,6 +320,21 @@ form's idempotency key makes a repeat or a double click charge nothing more. Pri
 in `Config.d6.documents` (pre-suit 290 Kč, lawsuit 490 Kč, evidence list 190 Kč); a type without a price
 → `DOCUMENT_NOT_AVAILABLE`, production refuses TEST prices. Audit row: `document.ordered`.
 
+Attorney orders (B14, `lib/services/legal-orders.ts`). An attorney signs up with a ČAK number (signup
+field 07): role `ATTORNEY`, an own firm (OWNER) and an `AttorneyProfile` in `PENDING`. Support checks the
+number in the ČAK register by hand on `/admin/advokati` and verifies or rejects it (`attorney.verified` /
+`attorney.rejected`). On the case card's Advokát tab the acting person (`legal.order`, binding: verified
+identity + representation; a worker gets `FORBIDDEN`) picks a verified attorney, "posouzení předžalobní
+výzvy" or "posouzení žaloby" and exactly the document versions to share. The order writes one
+`LegalOrder` and one `CaseRight` (`ATTORNEY`, the attorney's firm, `sourceLegalOrderId`) in one
+transaction, audited as `legalOrder.created` with the scope and the shared version IDs. The attorney
+(`/attorney`) reads only those versions through `/api/doc/[id]` while the right is unrevoked and the
+profile `VERIFIED`; everything else is 403, and the case card stays closed. The attorney accepts (no
+conflict declared, optional own price note), declines (closes the order and revokes the right) or, once
+accepted, asks for more information; the client's answer may share more versions and returns the order to
+`ACCEPTED`. The attorney invoices the client outside the platform: no `FeeCharge`, fee or commission is
+written.
+
 Stripe billing (B03, `lib/providers/stripe-billing.ts`). `PROVIDER_BILLING=stripe` (default `fake`)
 switches billing to Stripe and needs `STRIPE_SECRET_KEY` (test mode only: an `sk_live_` key is refused
 for now) and `STRIPE_WEBHOOK_SECRET`. Price IDs come from `Plan.stripePriceIds`

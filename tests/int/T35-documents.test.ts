@@ -11,9 +11,18 @@ import { createFixtures, type Fixtures } from "./fixtures";
 // run as production.
 const bucket = vi.hoisted(() => new Map<string, { content: Buffer; contentType: string }>());
 vi.mock("@/lib/providers/storage", () => ({
-  storage: { put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }) },
+  storage: {
+    put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }),
+    get: async (key: string) => bucket.get(key)!,
+  },
 }));
 vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox", APP_URL: "https://debtoria.test" } }));
+// /api/doc/[id] reads the session cookie through next/headers; the session row itself is real (B14).
+let sessionCookie: string | undefined;
+vi.mock("server-only", () => ({}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
+}));
 
 // Decodes the QR the way a phone would (as in T32): qrcode's `M x y.5 h n` runs → pixels → jsQR.
 function decodeQrSvg(svg: string): string | undefined {
@@ -314,5 +323,213 @@ describe("T35 working drafts up to the lawsuit (B08)", () => {
     expect(await generateCaseDocument(f.A.user.id, caseId, "LAWSUIT_DRAFT", "sandbox", ASOF)).toEqual({ ok: false, code: "MISSING_FIELDS", fields: ["debtor.address"] });
     expect(await db.documentVersion.count({ where: { caseId } })).toBe(0);
     expect(await stage(caseId)).toBe("PRESUIT_SENT");
+  });
+});
+
+// ---------- attorney orders (B14) ----------
+
+const { orderLegalReview, respondToOrder, answerInfoRequest, verifyAttorney, verifiedAttorneys } = await import("@/lib/services/legal-orders");
+const { GET: getDoc } = await import("@/app/api/doc/[id]/route");
+
+async function signIn(userId: string) {
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000) } })).id;
+}
+// HTTP status of /api/doc/[id] for this user.
+async function download(userId: string, id: string): Promise<number> {
+  await signIn(userId);
+  return (await getDoc(new Request(`http://localhost/api/doc/${id}`), { params: Promise.resolve({ id }) })).status;
+}
+
+let lawyers = 0;
+// An attorney account as signup creates it (own firm, OWNER), with a profile in the given status.
+async function attorney(status: "PENDING" | "VERIFIED" | "REJECTED" = "VERIFIED") {
+  const n = ++lawyers;
+  const user = await db.user.create({ data: { email: `advokat${n}@t35.test`, role: "ATTORNEY" } });
+  const org = await db.organization.create({ data: { type: "COMPANY", legalName: `AK Advokát ${n}`, countryCode: "CZ" } });
+  await db.membership.create({ data: { userId: user.id, organizationId: org.id, role: "OWNER" } });
+  const profile = await db.attorneyProfile.create({ data: { userId: user.id, cakNumber: `T35-${n}`, firmName: org.legalName, status } });
+  return { user, org, profile };
+}
+
+// F1 up to the lawsuit draft (stand-in stages as above) plus an uploaded invoice.
+async function lawsuitCase() {
+  const caseId = await statutoryF1();
+  const invoice = await uploadDocumentVersion(f.A.user.id, caseId, { docType: "invoice", file: { name: "f.pdf", type: "application/pdf", bytes: syntheticInvoicePdf("F1-B14") } }, "sandbox");
+  if (!invoice.ok) throw new Error(invoice.code);
+  await sentStandIn(caseId, "REMINDED");
+  await generateCaseDocument(f.A.user.id, caseId, "PRESUIT_DRAFT", "sandbox", ASOF);
+  await sentStandIn(caseId, "PRESUIT_SENT");
+  const draft = await generateCaseDocument(f.A.user.id, caseId, "LAWSUIT_DRAFT", "sandbox", ASOF);
+  if (!draft.ok) throw new Error(draft.code);
+  return { caseId, draftId: draft.id, invoiceId: invoice.id };
+}
+
+async function order(caseId: string, attorneyUserId: string, docVersionIds: string[]) {
+  const r = await orderLegalReview(f.A.user.id, caseId, { attorneyUserId, scope: "REVIEW_LAWSUIT", docVersionIds }, "sandbox");
+  if (!r.ok) throw new Error(r.code);
+  return r.orderId;
+}
+
+describe("T35 attorney order (B14)", () => {
+  it("after the order the attorney reads the shared lawsuit draft (200) and not the unshared invoice (403); 0 FeeCharge; the audit shows the client's order", async () => {
+    const { caseId, draftId, invoiceId } = await lawsuitCase();
+    const l = await attorney();
+    expect(await download(l.user.id, draftId)).toBe(403); // nothing before the order
+    const fees = await db.feeCharge.count();
+
+    const orderId = await order(caseId, l.user.id, [draftId]);
+    expect(await download(l.user.id, draftId)).toBe(200);
+    expect(await download(l.user.id, invoiceId)).toBe(403);
+    expect(await db.feeCharge.count()).toBe(fees);
+    expect(await db.legalOrder.findUniqueOrThrow({ where: { id: orderId } })).toMatchObject({ caseId, clientOrgId: f.A.org.id, attorneyUserId: l.user.id, status: "REQUESTED", sharedDocVersionIds: [draftId] });
+    expect(await db.caseRight.count({ where: { caseId, kind: "ATTORNEY", orgId: l.org.id, sourceLegalOrderId: orderId, revokedAt: null } })).toBe(1);
+    const row = await db.auditLog.findFirstOrThrow({ where: { action: "legalOrder.created", entityId: orderId } });
+    expect(row).toMatchObject({ actorId: f.A.user.id, actingForOrgId: f.A.org.id, environment: "sandbox" });
+    expect(row.identityVerificationId).not.toBeNull();
+    expect(row.representationId).not.toBeNull();
+    expect(row.metadata).toEqual({ caseId, attorneyUserId: l.user.id, scope: "REVIEW_LAWSUIT", sharedDocVersionIds: [draftId] });
+  });
+
+  it("another attorney, or the attorney's firm on another case, reads nothing", async () => {
+    const { caseId, draftId } = await lawsuitCase();
+    const l = await attorney();
+    const other = await attorney();
+    await order(caseId, l.user.id, [draftId]);
+    expect(await download(other.user.id, draftId)).toBe(403);
+    const second = await lawsuitCase();
+    expect(await download(l.user.id, second.draftId)).toBe(403);
+  });
+
+  it("a decline closes the order and the right: the shared draft is 403 again", async () => {
+    const { caseId, draftId } = await lawsuitCase();
+    const l = await attorney();
+    const orderId = await order(caseId, l.user.id, [draftId]);
+    expect(await respondToOrder(l.user.id, orderId, { decision: "DECLINE" }, "sandbox")).toEqual({ ok: true, status: "DECLINED" });
+    expect((await db.legalOrder.findUniqueOrThrow({ where: { id: orderId } })).status).toBe("DECLINED");
+    expect(await db.caseRight.count({ where: { sourceLegalOrderId: orderId, revokedAt: null } })).toBe(0);
+    expect(await download(l.user.id, draftId)).toBe(403);
+    expect(await respondToOrder(l.user.id, orderId, { decision: "ACCEPT", conflictFree: true }, "sandbox")).toEqual({ ok: false, code: "WRONG_STATUS", status: "DECLINED" });
+    expect(await db.auditLog.count({ where: { action: "legalOrder.declined", entityId: orderId, actorId: l.user.id } })).toBe(1);
+  });
+
+  it("accepting needs the no-conflict declaration; the price is the attorney's own note; asking for information and the client's answer share one more document", async () => {
+    const { caseId, draftId, invoiceId } = await lawsuitCase();
+    const l = await attorney();
+    const orderId = await order(caseId, l.user.id, [draftId]);
+    expect(await respondToOrder(l.user.id, orderId, { decision: "ACCEPT", conflictFree: false }, "sandbox")).toEqual({ ok: false, code: "CONFLICT_NOT_DECLARED" });
+    expect(await respondToOrder(l.user.id, orderId, { decision: "NEEDS_INFO", question: "Smlouva?" }, "sandbox")).toEqual({ ok: false, code: "WRONG_STATUS", status: "REQUESTED" });
+    expect(await respondToOrder(l.user.id, orderId, { decision: "ACCEPT", conflictFree: true, priceNote: "4 000 Kč bez DPH, fakturuji přímo" }, "sandbox")).toEqual({ ok: true, status: "ACCEPTED" });
+    const accepted = await db.legalOrder.findUniqueOrThrow({ where: { id: orderId } });
+    expect(accepted.conflictDeclaredAt).not.toBeNull();
+    expect(accepted.attorneyPriceNote).toBe("4 000 Kč bez DPH, fakturuji přímo");
+
+    expect(await respondToOrder(l.user.id, orderId, { decision: "NEEDS_INFO", question: "Pošlete fakturu." }, "sandbox")).toEqual({ ok: true, status: "NEEDS_INFO" });
+    expect(await answerInfoRequest(f.A_w.user.id, orderId, { reply: "x", addDocVersionIds: [invoiceId] }, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await download(l.user.id, invoiceId)).toBe(403);
+    expect(await answerInfoRequest(f.A.user.id, orderId, { reply: "Posílám.", addDocVersionIds: [invoiceId] }, "sandbox")).toEqual({ ok: true, status: "ACCEPTED" });
+    expect(await db.legalOrder.findUniqueOrThrow({ where: { id: orderId } })).toMatchObject({ infoRequest: "Pošlete fakturu.", infoReply: "Posílám.", sharedDocVersionIds: [draftId, invoiceId] });
+    expect(await download(l.user.id, invoiceId)).toBe(200);
+  });
+
+  it("only the order's attorney answers it: anyone else → NOT_FOUND, nothing changes", async () => {
+    const { caseId, draftId } = await lawsuitCase();
+    const l = await attorney();
+    const orderId = await order(caseId, l.user.id, [draftId]);
+    const other = await attorney();
+    for (const u of [other.user.id, f.A.user.id, f.B.user.id]) {
+      expect(await respondToOrder(u, orderId, { decision: "DECLINE" }, "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
+    }
+    expect((await db.legalOrder.findUniqueOrThrow({ where: { id: orderId } })).status).toBe("REQUESTED");
+  });
+
+  it("a worker cannot order (FORBIDDEN, even assigned); another firm → NOT_FOUND; nothing written", async () => {
+    const { caseId, draftId } = await lawsuitCase();
+    const l = await attorney();
+    const input = { attorneyUserId: l.user.id, scope: "REVIEW_LAWSUIT" as const, docVersionIds: [draftId] };
+    await db.caseAssignment.create({ data: { caseId, userId: f.A_w.user.id } });
+    expect(await orderLegalReview(f.A_w.user.id, caseId, input, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await orderLegalReview(f.B.user.id, caseId, input, "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await db.legalOrder.count({ where: { caseId } })).toBe(0);
+    expect(await db.caseRight.count({ where: { caseId, kind: "ATTORNEY" } })).toBe(0);
+  });
+
+  it("refused orders: attorney not verified, no document, a document of another case, a second open order for the same review", async () => {
+    const { caseId, draftId } = await lawsuitCase();
+    const other = await lawsuitCase();
+    const order1 = (attorneyUserId: string, docVersionIds: string[]) => orderLegalReview(f.A.user.id, caseId, { attorneyUserId, scope: "REVIEW_LAWSUIT", docVersionIds }, "sandbox");
+    for (const status of ["PENDING", "REJECTED"] as const) {
+      expect(await order1((await attorney(status)).user.id, [draftId])).toEqual({ ok: false, code: "ATTORNEY_NOT_VERIFIED" });
+    }
+    expect(await order1(f.B.user.id, [draftId])).toEqual({ ok: false, code: "ATTORNEY_NOT_VERIFIED" });
+    const l = await attorney();
+    expect(await order1(l.user.id, [])).toEqual({ ok: false, code: "NO_DOCUMENTS" });
+    expect(await order1(l.user.id, [other.draftId])).toEqual({ ok: false, code: "DOCUMENT_NOT_IN_CASE" });
+    expect(await db.legalOrder.count({ where: { caseId } })).toBe(0);
+    expect(await order1(l.user.id, [draftId])).toMatchObject({ ok: true });
+    expect(await order1(l.user.id, [draftId])).toEqual({ ok: false, code: "ORDER_OPEN" });
+    expect(await db.legalOrder.count({ where: { caseId } })).toBe(1);
+  });
+
+  it("signing up with a ČAK number makes an ATTORNEY account with its own firm and a PENDING profile", async () => {
+    const { signupCore } = await import("@/lib/auth/core");
+    const input = { email: "nova@ak.test", password: "x".repeat(12), accountType: "COMPANY" as const, legalName: "AK Nová", countryCode: "CZ" as const, locale: "cs" as const, asAgency: false };
+    const r = await signupCore({ ...input, cakNumber: " 12345 " });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.role).toBe("ATTORNEY");
+    const user = await db.user.findUniqueOrThrow({ where: { id: r.userId }, include: { attorneyProfile: true, memberships: { include: { organization: true } } } });
+    expect(user.attorneyProfile).toMatchObject({ cakNumber: "12345", firmName: "AK Nová", status: "PENDING" });
+    expect(user.memberships).toMatchObject([{ role: "OWNER", organization: { legalName: "AK Nová" } }]);
+    expect(await signupCore({ ...input, email: "both@ak.test", asAgency: true, cakNumber: "1" })).toEqual({ ok: false, error: "auth.invalidInput" });
+  });
+
+  it("support verifies the profile (ČAK checked by hand); only then the attorney is in the client's list", async () => {
+    const l = await attorney("PENDING");
+    expect((await verifiedAttorneys()).map((a) => a.userId)).not.toContain(l.user.id);
+    expect(await verifyAttorney(f.A.user.id, l.profile.id, "VERIFIED", "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await verifyAttorney(f.S.user.id, l.profile.id, "VERIFIED", "sandbox")).toEqual({ ok: true });
+    expect(await db.attorneyProfile.findUniqueOrThrow({ where: { id: l.profile.id } })).toMatchObject({ status: "VERIFIED", verifiedById: f.S.user.id });
+    expect(await db.auditLog.count({ where: { action: "attorney.verified", entityId: l.profile.id, actorId: f.S.user.id } })).toBe(1);
+    expect(await verifiedAttorneys()).toContainEqual({ userId: l.user.id, firmName: l.profile.firmName, cakNumber: l.profile.cakNumber });
+  });
+
+  it("support rejecting a verified attorney ends the reads at once", async () => {
+    const { caseId, draftId } = await lawsuitCase();
+    const l = await attorney();
+    await order(caseId, l.user.id, [draftId]);
+    expect(await download(l.user.id, draftId)).toBe(200);
+    expect(await verifyAttorney(f.S.user.id, l.profile.id, "REJECTED", "sandbox")).toEqual({ ok: true });
+    expect(await download(l.user.id, draftId)).toBe(403);
+  });
+
+  it("the attorney's order screen lists the shared draft only; the case card tab shows the order to the client; another attorney gets 404", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { default: OrderPage } = await import("@/app/[locale]/attorney/zakazky/[id]/page");
+    const { default: CardTab } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/advokat/page");
+    const { caseId, draftId, invoiceId } = await lawsuitCase();
+    const l = await attorney();
+    const orderId = await order(caseId, l.user.id, [draftId]);
+    const render = (id: string) => OrderPage({ params: Promise.resolve({ locale: "cs", id }), searchParams: Promise.resolve({}) } as never);
+
+    await signIn(l.user.id);
+    const html = renderToStaticMarkup(await render(orderId));
+    expect(html).toContain(`/api/doc/${draftId}`);
+    expect(html).not.toContain(invoiceId);
+    expect(html).toContain("Posouzení žaloby");
+    expect(html).toContain("střet zájmů");
+
+    await signIn((await attorney()).user.id);
+    await expect(render(orderId)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+
+    await signIn(f.A.user.id);
+    const tab = renderToStaticMarkup(await CardTab({ params: Promise.resolve({ locale: "cs", id: caseId }), searchParams: Promise.resolve({}) } as never));
+    expect(tab).toContain(l.profile.firmName);
+    expect(tab).toContain("Objednáno");
+    expect(tab).toContain('name="docVersionIds"');
+  });
+
+  it("no fee, charge or commission column on the order", async () => {
+    const cols = await db.$queryRaw<{ column_name: string }[]>`SELECT column_name FROM information_schema.columns WHERE table_name = 'LegalOrder'`;
+    expect(cols.length).toBeGreaterThan(0);
+    expect(cols.map((c) => c.column_name).filter((c) => /fee|charge|commission|provize/i.test(c))).toEqual([]);
   });
 });

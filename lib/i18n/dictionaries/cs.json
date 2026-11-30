@@ -122,7 +122,8 @@
     "invalidCredentials": "Neplatný e-mail nebo heslo.",
     "rateLimited": "Příliš mnoho neúspěšných pokusů. Zkuste to později.",
     "invalidInput": "Zkontrolujte prosím formulář a zkuste to znovu.",
-    "protectedNote": "Chráněná zóna. Přístup je protokolován."
+    "protectedNote": "Chráněná zóna. Přístup je protokolován.",
+    "cakNumber": "Číslo ČAK (jen advokáti)"
   },
   "wizard": {
     "title": "Nový případ",
@@ -439,7 +440,8 @@
       "redaction": "Začernění",
       "cancellations": "Storna",
       "repoRates": "Repo sazby",
-      "outbox": "Odchozí e-maily"
+      "outbox": "Odchozí e-maily",
+      "attorneys": "Advokáti"
     },
     "dashboard": {
       "title": "Fronty",
@@ -756,6 +758,23 @@
       "to": "Příjemce",
       "message": "Zpráva",
       "attachments": "Přílohy"
+    },
+    "attorneys": {
+      "title": "Advokáti",
+      "intro": "Ověřte číslo v seznamu advokátů ČAK ručně, pak advokáta ověřte nebo odmítněte. Klientům se nabízejí jen ověření advokáti; odmítnutí okamžitě ukončí jejich přístup k dokumentům.",
+      "empty": "Žádné profily advokátů.",
+      "firm": "Kancelář",
+      "cak": "Číslo ČAK",
+      "email": "E-mail",
+      "statusLabel": "Stav",
+      "submitted": "Registrace",
+      "verify": "Ověřit",
+      "reject": "Odmítnout",
+      "status": {
+        "PENDING": "Čeká na ověření",
+        "VERIFIED": "Ověřen",
+        "REJECTED": "Odmítnut"
+      }
     }
   },
   "debtor": {
@@ -1005,7 +1024,8 @@
         "items": "Položky",
         "documents": "Dokumenty",
         "payments": "Platby",
-        "history": "Historie"
+        "history": "Historie",
+        "attorney": "Advokát"
       },
       "legacyNote": "Případ z původní verze aplikace. Údaje jsou zobrazené beze změny.",
       "origin": {
@@ -1249,6 +1269,50 @@
         "notice": "Dlužník oznámil platbu {amount}. Nepřipsáno, zůstatek se nemění, dokud platbu nezaznamenáte z výpisu.",
         "INSTALMENTS": "Žádost o splátky ({count}×)",
         "DISPUTE": "Námitka dlužníka"
+      },
+      "attorney": {
+        "intro": "Objednejte si posouzení u ověřeného advokáta. Advokát uvidí jen dokumenty, které vyberete. Cenu si stanoví advokát a fakturuje vám ji přímo; Debtoria si za zprostředkování nic neúčtuje.",
+        "none": "K tomuto případu zatím nejsou žádné zakázky advokáta.",
+        "attorney": "Advokát",
+        "scope": "Posouzení",
+        "docs": "Sdílené dokumenty",
+        "statusLabel": "Stav",
+        "priceNote": "Cena podle advokáta",
+        "question": "Dotaz advokáta: {text}",
+        "reply": "Vaše odpověď: {text}",
+        "replyLabel": "Odpověď advokátovi",
+        "replyButton": "Odpovědět a sdílet vybrané",
+        "orderTitle": "Objednat posouzení",
+        "noAttorneys": "Zatím není ověřen žádný advokát.",
+        "chooseDocs": "Které dokumenty advokát uvidí",
+        "noDocuments": "K případu zatím nejsou žádné dokumenty.",
+        "consent": "Odesláním výslovně objednáváte posouzení u vybraného advokáta a sdílíte s ním vybrané dokumenty.",
+        "submit": "Objednat posouzení",
+        "scopeName": {
+          "REVIEW_PRESUIT": "Posouzení předžalobní výzvy",
+          "REVIEW_LAWSUIT": "Posouzení žaloby"
+        },
+        "status": {
+          "REQUESTED": "Objednáno",
+          "ACCEPTED": "Přijato",
+          "DECLINED": "Odmítnuto",
+          "NEEDS_INFO": "Advokát žádá doplnění",
+          "ISSUED": "Vydáno advokátem",
+          "CLOSED": "Uzavřeno"
+        },
+        "result": {
+          "ORDERED": "Posouzení je objednáno. Advokát vidí jen vybrané dokumenty.",
+          "ANSWERED": "Odpověď je odeslána advokátovi.",
+          "INVALID": "Neplatný vstup.",
+          "ATTORNEY_NOT_VERIFIED": "Tento advokát není ověřen.",
+          "NO_DOCUMENTS": "Vyberte alespoň jeden dokument.",
+          "DOCUMENT_NOT_IN_CASE": "Dokument nepatří k tomuto případu.",
+          "ORDER_OPEN": "U tohoto advokáta už stejné posouzení běží.",
+          "WRONG_STATUS": "Zakázka je v jiném stavu.",
+          "IDENTITY_REQUIRED": "Nejdřív ověřte svou totožnost.",
+          "REPRESENTATION_REQUIRED": "Nejdřív musí podpora ověřit, že můžete jednat za firmu.",
+          "FORBIDDEN": "Na tuto akci nemáte oprávnění."
+        }
       }
     },
     "offers": {
@@ -1610,6 +1674,41 @@
     "superseded": {
       "title": "Dokument nahrazen",
       "body": "Tato verze dokumentu byla nahrazena nebo zneplatněna."
+    }
+  },
+  "attorney": {
+    "title": "Advokát",
+    "orders": "Zakázky",
+    "empty": "Zatím nemáte žádné zakázky.",
+    "case": "Případ",
+    "scope": "Posouzení",
+    "statusLabel": "Stav",
+    "orderedAt": "Objednáno",
+    "client": "Klient",
+    "priceNote": "Vaše cena",
+    "priceNoteLabel": "Vaše cena a podmínky (fakturujete klientovi přímo)",
+    "question": "Dotaz na klienta",
+    "reply": "Odpověď klienta",
+    "docs": "Dokumenty, které klient sdílel",
+    "noDocs": "Žádné sdílené dokumenty.",
+    "conflict": "Prohlašuji, že u této zakázky nemám střet zájmů.",
+    "accept": "Přijmout zakázku",
+    "decline": "Odmítnout",
+    "ask": "Požádat o doplnění",
+    "profile": {
+      "PENDING": "Čeká na ověření podporou",
+      "VERIFIED": "Ověřený advokát",
+      "REJECTED": "Profil byl odmítnut",
+      "MISSING": "Chybí profil advokáta"
+    },
+    "result": {
+      "ACCEPTED": "Zakázka je přijata.",
+      "DECLINED": "Zakázka je odmítnuta a přístup k dokumentům skončil.",
+      "NEEDS_INFO": "Dotaz je odeslán klientovi.",
+      "CONFLICT_NOT_DECLARED": "Bez prohlášení o střetu zájmů nelze zakázku přijmout.",
+      "WRONG_STATUS": "Zakázka je v jiném stavu.",
+      "NOT_FOUND": "Zakázka nenalezena.",
+      "INVALID": "Neplatný vstup."
     }
   }
 }

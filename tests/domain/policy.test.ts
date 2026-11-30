@@ -110,6 +110,12 @@ const table: [string, Actor, Action, Resource, Decision][] = [
   ["counterparty owner writes for own firm", owner, "channel.message", orgA, ALLOW],
   ["counterparty worker writes for own firm", worker, "channel.message", orgA, FORBIDDEN],
   ["other firm writes as firm A", other, "channel.message", orgA, FORBIDDEN],
+  ["unverified owner proposes deal terms (binds nothing)", unverified, "deal.propose", case1, ALLOW],
+  ["worker proposes deal terms on an assigned case", worker, "deal.propose", case1, FORBIDDEN],
+  ["counterparty worker proposes deal terms", worker, "deal.propose", orgA, FORBIDDEN],
+  ["worker reads the deal of an assigned case", worker, "deal.read", case1, ALLOW],
+  ["worker reads the deal of an unassigned case", worker, "deal.read", case2, FORBIDDEN],
+  ["other firm reads the deal of A's case", other, "deal.read", case1, NOT_FOUND],
   // U1 (A13): granting binds the owner's firm, accepting binds the grantee's; only their acting persons.
   ["owner grants U1 on own case", owner, "assessment.grant", case1, ALLOW],
   ["worker grants U1 on an assigned case", worker, "assessment.grant", case1, FORBIDDEN],

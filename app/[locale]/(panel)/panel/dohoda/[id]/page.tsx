@@ -1,0 +1,163 @@
+import type { ReactNode } from "react";
+import { notFound } from "next/navigation";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { isLocale } from "@/lib/i18n/locales";
+import { t } from "@/lib/i18n/t";
+import { fmtMoney } from "@/lib/i18n/format";
+import { requireCreditorOrg } from "@/lib/authz";
+import { env } from "@/lib/env";
+import { proposableDocuments, readConfirmation } from "@/lib/services/deals";
+import { Badge, Card } from "@/components/ui";
+import { approveDealAction, proposeTermsAction } from "./actions";
+
+const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
+const FIELD = "rounded-[5px] border border-rule bg-transparent p-2 text-sm outline-none focus:border-accent";
+
+// The confirmation screen (A15): every term of the current deal version, from the reader's side,
+// with the exact fee per payer and whether this click completes the deal. Below it, either side's
+// owner may propose changed terms; any change is a new version and earlier approvals stop counting.
+export default async function DealPage({ params, searchParams }: PageProps<"/[locale]/panel/dohoda/[id]">) {
+  const { locale, id } = await params;
+  if (!isLocale(locale)) notFound();
+  const { user, org } = await requireCreditorOrg();
+  const dict = await getDictionary(locale);
+  const r = await readConfirmation(user.id, org.id, id, env.APP_ENV);
+  if (!r.ok) notFound();
+  const s = r.screen;
+  const docs = await proposableDocuments(user.id, org.id, s.channelId);
+  const refused = (await searchParams).refused;
+  const tr = (key: string, vars: Record<string, string | number> = {}) => t(dict, `panel.deal.${key}`, vars, locale);
+  const docLabel = (d: { docType: string; version: number }) => `${d.docType} v${d.version}`;
+  const open = s.status === "NEGOTIATING" || s.status === "AWAITING_COUNTERPARTY";
+  const hidden = (
+    <>
+      <input type="hidden" name="locale" value={locale} />
+      <input type="hidden" name="channelId" value={s.channelId} />
+      <input type="hidden" name="dealId" value={s.dealId} />
+    </>
+  );
+  const row = (label: string, value: ReactNode, key: string) => (
+    <div key={key} data-field={key} className="contents">
+      <dt className="text-ink/70">{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="font-display text-[clamp(40px,5vw,72px)] font-medium leading-[0.85] tracking-[-0.03em]">{tr("title")}.</h1>
+        <Badge tone={s.status === "AWAITING_COUNTERPARTY" ? "warning" : "default"}>{tr(`status.${s.status}`)}</Badge>
+      </div>
+      {typeof refused === "string" ? (
+        <Card className="border-signal-yellow">
+          <p className="text-sm">{tr(refused === "STALE_VERSION" ? "stale" : "refused", { code: refused })}</p>
+        </Card>
+      ) : null}
+
+      <Card>
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
+          {row(tr("version"), `${s.version.n} · ${s.version.termsHash.slice(0, 12)}`, "version")}
+          {row(tr("type"), tr(`dealType.${s.type}`), "type")}
+          {row(tr("case"), `${s.case.reference} · ${tr("balance")} ${fmtMoney(s.case.balance, s.case.currency, locale)}`, "case")}
+          {row(tr("counterparty"), s.counterparty.legalName ? `${s.counterparty.pseudonym} · ${s.counterparty.legalName}` : s.counterparty.pseudonym, "counterparty")}
+          {s.price ? row(tr("price"), fmtMoney(s.price.amount, s.price.currency, locale), "price") : null}
+          {s.collection ? row(tr("commission"), `${s.collection.commissionPct} %`, "commission") : null}
+          {row(tr("package"), s.package.length ? s.package.map(docLabel).join(", ") : tr("none"), "package")}
+          {row(
+            tr("conditions"),
+            <ul key="c">
+              {s.conditions.map((c) => (
+                <li key={c}>{tr(`condition.${c}`)}</li>
+              ))}
+            </ul>,
+            "conditions",
+          )}
+          {row(tr("documents"), s.documents.length ? s.documents.map(docLabel).join(", ") : tr("none"), "documents")}
+          {row(
+            tr("payers"),
+            <ul key="p">
+              {s.payers.map((p) => (
+                <li key={p.side}>
+                  {tr(p.mine ? "payerMine" : "payerTheirs")}: {fmtMoney(p.amount, p.currency, locale)}
+                </li>
+              ))}
+            </ul>,
+            "payers",
+          )}
+        </dl>
+      </Card>
+
+      {open ? (
+        <Card>
+          <div className="flex flex-col gap-3 text-sm">
+            <p data-completes={s.completesDeal ? "yes" : "no"}>
+              {s.stale ? tr("changed") : s.approved.mine ? tr("approvedMine") : s.completesDeal ? tr("completes") : tr("firstApproval")}
+            </p>
+            {!s.approved.mine && !s.stale ? (
+              <form action={approveDealAction}>
+                {hidden}
+                <input type="hidden" name="dealVersionId" value={s.version.id} />
+                <button type="submit" className={BUTTON}>
+                  {tr(s.completesDeal ? "confirm" : "approve", { n: s.version.n })}
+                </button>
+              </form>
+            ) : null}
+          </div>
+        </Card>
+      ) : null}
+
+      {open ? (
+        <Card>
+          <form action={proposeTermsAction} className="flex flex-col gap-3 text-sm">
+            {hidden}
+            <h2 className="font-display text-2xl font-medium">{tr("change")}</h2>
+            <p className="text-ink/70">{tr("changeNote")}</p>
+            {s.type === "SELL" ? (
+              <label className="flex flex-col text-[12px]">
+                {tr("price")}
+                <input name="price" type="number" min="1" step="0.01" defaultValue={s.price?.amount} className={FIELD} />
+              </label>
+            ) : (
+              <label className="flex flex-col text-[12px]">
+                {tr("commission")}
+                <input name="commissionPct" type="number" min="0.01" max="100" step="0.01" defaultValue={s.collection?.commissionPct} className={FIELD} />
+              </label>
+            )}
+            <input type="hidden" name="currency" value={s.price?.currency ?? "CZK"} />
+            {docs.length > 0 ? (
+              (["packageDocVersionIds", "documentVersionIds"] as const).map((name) => (
+                <fieldset key={name} className="flex flex-col gap-1">
+                  <legend className="text-[12px]">{tr(name === "packageDocVersionIds" ? "package" : "documents")}</legend>
+                  {docs.map((d) => (
+                    <label key={d.id} className="flex items-center gap-2">
+                      <input type="checkbox" name={name} value={d.id} defaultChecked={(name === "packageDocVersionIds" ? s.package : s.documents).some((x) => x.id === d.id)} />
+                      {docLabel(d)}
+                    </label>
+                  ))}
+                </fieldset>
+              ))
+            ) : (
+              // The counterparty cannot pick the owner's documents: it keeps the current lists.
+              <>
+                {s.package.map((d) => (
+                  <input key={`p${d.id}`} type="hidden" name="packageDocVersionIds" value={d.id} />
+                ))}
+                {s.documents.map((d) => (
+                  <input key={`d${d.id}`} type="hidden" name="documentVersionIds" value={d.id} />
+                ))}
+              </>
+            )}
+            <button type="submit" className={`${BUTTON} self-start`}>
+              {tr("propose")}
+            </button>
+          </form>
+        </Card>
+      ) : null}
+
+      <a href={`/${locale}/panel/kanal/${s.channelId}`} className="text-[13px] underline hover:text-accent">
+        {tr("backToChannel")}
+      </a>
+    </div>
+  );
+}

@@ -18,6 +18,8 @@ export type Action =
   | "document.read"
   | "document.upload"
   | "deal.approve"
+  | "deal.propose" // propose deal terms in a channel (A15): owners of either side, never a worker
+  | "deal.read" // the confirmation screen (A15)
   | "order.place"
   | "offer.publishSell"
   | "offer.publishCollect"
@@ -42,7 +44,7 @@ const BINDING: ReadonlySet<Action> = new Set([
 ]);
 
 // What a WORKER may do, on assigned cases only.
-const WORKER_ACTIONS: ReadonlySet<Action> = new Set(["case.read", "document.read", "document.upload", "channel.message"]);
+const WORKER_ACTIONS: ReadonlySet<Action> = new Set(["case.read", "document.read", "document.upload", "channel.message", "deal.read"]);
 
 export type Resource =
   | { kind: "case"; caseId: string; ownerOrgId: string }

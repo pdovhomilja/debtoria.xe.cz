@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 
 // One schema per config key (v1 spec §9). Later tickets add their keys here.
 const schemas = {
+  // D1 fee (spec §9): the FeeSchedule version a new deal version uses, per deal type.
+  d1: z.object({ feeScheduleVersion: z.object({ COLLECT: z.number().int().positive(), SELL: z.number().int().positive() }) }),
   d4: z.object({
     minManageStage: z.enum(["LAWSUIT_DRAFTED", "ACTIVE"]).nullable(),
     allowOnClientInstruction: z.boolean(),

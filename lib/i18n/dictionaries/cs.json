@@ -1197,7 +1197,63 @@
         "sheetNote": "Protistrana dostane i Výpis pro posouzení: pohledávku a zvolené údaje o dlužníkovi.",
         "grant": "Dát přístup k posouzení",
         "configMissing": "Posouzení není v tomto prostředí nastavené (D3)."
+      },
+      "deal": {
+        "open": "Otevřít dohodu",
+        "start": "Navrhnout dohodu"
       }
+    },
+    "deal": {
+      "title": "Dohoda",
+      "status": {
+        "NEGOTIATING": "Vyjednává se",
+        "AWAITING_COUNTERPARTY": "Čeká na druhou stranu",
+        "AGREED": "Sjednáno",
+        "HANDING_OVER": "Předává se",
+        "HANDED_OVER": "Předáno",
+        "REJECTED": "Odmítnuto",
+        "WITHDRAWN": "Staženo",
+        "EXPIRED": "Vypršelo",
+        "CANCELLED": "Zrušeno"
+      },
+      "version": "Verze",
+      "type": "Typ",
+      "dealType": {
+        "COLLECT": "Vymáhání (mandát agentury)",
+        "SELL": "Prodej pohledávky"
+      },
+      "case": "Případ",
+      "balance": "zůstatek",
+      "counterparty": "Protistrana",
+      "price": "Kupní cena",
+      "commission": "Provize agentury (%)",
+      "package": "Předávací balíček",
+      "conditions": "Podmínky účinnosti",
+      "condition": {
+        "PACKAGE_HANDED_OVER": "Předání balíčku dokumentů",
+        "MANDATE_SIGNED": "Podpis mandátní smlouvy",
+        "FEE_INVOICED": "Vystavení faktury za poplatek",
+        "ASSIGNMENT_SIGNED": "Podpis smlouvy o postoupení",
+        "PURCHASE_PRICE_CONFIRMED": "Potvrzení kupní ceny oběma stranami",
+        "COMPLETION_VERIFIED": "Ověření dokončení podporou"
+      },
+      "documents": "Verze dokumentů",
+      "payers": "Poplatek Debtoria",
+      "payerMine": "platíte vy",
+      "payerTheirs": "platí protistrana",
+      "none": "žádné",
+      "firstApproval": "Vaše schválení dohodu ještě neuzavře: potom musí stejnou verzi potvrdit druhá strana.",
+      "completes": "Druhá strana tuto verzi schválila. Vaše potvrzení dohodu uzavře a vznikne poplatek uvedený výše.",
+      "approvedMine": "Tuto verzi jste schválili. Čeká se na druhou stranu.",
+      "approve": "Schválit verzi {n}",
+      "confirm": "Potvrdit a uzavřít dohodu (verze {n})",
+      "change": "Změnit podmínky",
+      "changeNote": "Každá změna vytvoří novou verzi a dosavadní schválení přestanou platit.",
+      "propose": "Navrhnout novou verzi",
+      "changed": "Podmínky se od této verze změnily (viz údaje výše). Před schválením je třeba navrhnout novou verzi.",
+      "stale": "Podmínky se mezitím změnily. Zkontrolujte novou verzi níže.",
+      "refused": "Akci nelze provést ({code}).",
+      "backToChannel": "Zpět do kanálu"
     }
   },
   "qr": {

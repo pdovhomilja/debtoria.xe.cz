@@ -10,6 +10,7 @@ import { GET as getDoc } from "@/app/api/doc/[id]/route";
 import { uploadDocumentVersion } from "@/lib/services/documents";
 import { openSupportAccess } from "@/lib/services/support-access";
 import { createFixtures, type Fixtures } from "./fixtures";
+import { dealOnCase } from "./deal-setup";
 
 // The routes read the session cookie through next/headers; the session row itself is real.
 let sessionCookie: string | undefined;
@@ -51,6 +52,7 @@ function expectNoCaseData(body: unknown) {
 let f: Fixtures;
 let assigned: string;
 let unassigned: string;
+let dealVersion: string;
 
 beforeAll(async () => {
   f = await createFixtures(db);
@@ -71,6 +73,7 @@ beforeAll(async () => {
   assigned = (await mk("CZ-T03-A1")).id;
   unassigned = (await mk("CZ-T03-A2")).id;
   await db.caseAssignment.create({ data: { caseId: assigned, userId: f.A_w.user.id } });
+  dealVersion = await dealOnCase(db, assigned, f.A, f.B);
 });
 
 describe("T03 firm separation, worker limits", () => {
@@ -98,12 +101,12 @@ describe("T03 firm separation, worker limits", () => {
   });
 
   it("refuses worker A-w approveDeal and placeOrder, even on an assigned case", async () => {
-    expect(await approveDeal(f.A_w.user.id, assigned, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await approveDeal(f.A_w.user.id, f.A.org.id, dealVersion, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
     expect(await placeOrder(f.A_w.user.id, f.A.org.id, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
   });
 
-  it("lets owner A past the policy on approveDeal and placeOrder (stubs: NOT_IMPLEMENTED)", async () => {
-    expect(await approveDeal(f.A.user.id, assigned, "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
+  it("lets owner A past the policy on approveDeal and placeOrder (placeOrder stub: NOT_IMPLEMENTED)", async () => {
+    expect(await approveDeal(f.A.user.id, f.A.org.id, dealVersion, "sandbox")).toEqual({ ok: true, status: "AWAITING_COUNTERPARTY" });
     expect(await placeOrder(f.A.user.id, f.A.org.id, "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
   });
 

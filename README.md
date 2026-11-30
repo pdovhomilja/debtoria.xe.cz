@@ -152,7 +152,23 @@ references. Logged-in panel users see published offers at `/panel/vymahat/nabidk
 `/panel/prodat/nabidky` (a visitor gets the login page); both follow the `modules` switch of their
 section. "Mám zájem" (owner of the interested firm, not a worker, not on its own offer) opens one
 `Channel` per offer and firm; repeated or concurrent clicks return the same channel and nothing
-chargeable is created and the button leads to the channel. "Prodat" (D01) has no button yet.
+chargeable is created and the button leads to the channel.
+
+Manage → Sell (D01). "Prodat" on the case card overview (shown to the owner while PRODAT is on; an
+owner without verified identity or representation sees a link to `/panel/overeni`; action in
+`panel/prodat/nabizim/actions.ts`) publishes the SELL offer of the same case: no new case, the
+case's data, balance and history stay as they are, and the buyer sees only the U0 summary (no card,
+no originals). The owner picks the evidence label: tvrzená (`CLAIMED`, always), doložená smlouvou
+(`DOCUMENTED`, needs a document on the case), přiznaná titulem (`TITLE`, the owner's statement);
+a disputed case can only be sporná (`DISPUTED`). Another label is refused with `EVIDENCE_LEVEL`; the
+chosen one is audited as `offer.publishSell` with `metadata.evidenceLevel`. Nabízím
+(`/panel/prodat/nabizim`) lists the firm's own published SELL offers. On an offer's page
+(`/panel/prodat/nabizim/[offerId]`) the owner can order the paid listing ad "Zvýraznit": the price
+from `Config.d6.listingAd` (migration `listing_ad`: 290 Kč excl. VAT, TEST; missing = cannot be
+ordered, `AD_NOT_AVAILABLE`) is shown first; the order writes one `Order(LISTING_AD, ref = offerId)` +
+one `FeeCharge(LISTING_AD)` in one transaction (policy `order.place`, binding). One ad per offer: a
+repeat, a new key or a parallel click charges nothing more. A highlighted offer is listed first and
+marked "Zvýrazněno" for buyers while it stays published. Publishing without the ad charges nothing.
 
 Manage → Collect (C01). "Hledat agenturu" on the case card overview (`/panel/pripady/[id]`, action in
 `panel/vymahat/actions.ts`) publishes the COLLECT offer of the same case: no new case or claim item,

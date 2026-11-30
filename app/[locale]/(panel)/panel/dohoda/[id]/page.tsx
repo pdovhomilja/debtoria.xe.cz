@@ -92,9 +92,9 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
         <Card>
           <div className="flex flex-col gap-3 text-sm">
             <p data-completes={s.completesDeal ? "yes" : "no"}>
-              {s.approved.mine ? tr("approvedMine") : s.completesDeal ? tr("completes") : tr("firstApproval")}
+              {s.stale ? tr("changed") : s.approved.mine ? tr("approvedMine") : s.completesDeal ? tr("completes") : tr("firstApproval")}
             </p>
-            {!s.approved.mine ? (
+            {!s.approved.mine && !s.stale ? (
               <form action={approveDealAction}>
                 {hidden}
                 <input type="hidden" name="dealVersionId" value={s.version.id} />

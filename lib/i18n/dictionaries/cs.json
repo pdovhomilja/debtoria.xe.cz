@@ -1250,6 +1250,7 @@
       "change": "Změnit podmínky",
       "changeNote": "Každá změna vytvoří novou verzi a dosavadní schválení přestanou platit.",
       "propose": "Navrhnout novou verzi",
+      "changed": "Podmínky se od této verze změnily (viz údaje výše). Před schválením je třeba navrhnout novou verzi.",
       "stale": "Podmínky se mezitím změnily. Zkontrolujte novou verzi níže.",
       "refused": "Akci nelze provést ({code}).",
       "backToChannel": "Zpět do kanálu"

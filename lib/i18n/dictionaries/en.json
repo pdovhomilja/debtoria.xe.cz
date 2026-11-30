@@ -1249,6 +1249,7 @@
       "change": "Change the terms",
       "changeNote": "Every change creates a new version and earlier approvals stop counting.",
       "propose": "Propose a new version",
+      "changed": "The terms changed since this version (see above). A new version must be proposed before approval.",
       "stale": "The terms changed in the meantime. Check the new version below.",
       "refused": "The action was refused ({code}).",
       "backToChannel": "Back to the channel"

@@ -4,6 +4,7 @@ import { withAudit } from "@/lib/audit";
 import { can, type Action, type Actor, type Decision, type Resource } from "@/lib/domain/policy";
 import { identityStatus } from "@/lib/services/identity";
 import { liveSupportCaseIds } from "@/lib/services/support-access";
+import { inForceWhere } from "@/lib/domain/visibility";
 
 export type GuardTarget =
   | { kind: "case"; caseId: string }
@@ -46,7 +47,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     target.kind === "document"
       ? db.documentVersion.findFirst({
           where: { id: target.documentVersionId, case: { deletedAt: null } },
-          select: { caseId: true, case: { select: { ownerOrgId: true } } },
+          select: { caseId: true, visibility: true, case: { select: { ownerOrgId: true } } },
         })
       : null,
     liveSupportCaseIds(userId),
@@ -54,6 +55,20 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
 
   if (target.kind === "case" && !kase) return { decision: { ok: false, code: "NOT_FOUND" } };
   if (target.kind === "document" && !doc) return { decision: { ok: false, code: "NOT_FOUND" } };
+  // U1 grants reach only SHARED_REDACTED versions; read again on every call, so a revoke, the end
+  // of validUntil or a suspended identity refuses the next request (T08, T10).
+  const grants =
+    target.kind === "document" && doc!.visibility === "SHARED_REDACTED"
+      ? await db.accessGrant.findMany({
+          where: {
+            ...inForceWhere(new Date()),
+            granteeOrgId: { in: memberships.map((m) => m.organizationId) },
+            offer: { caseId: doc!.caseId },
+            scopeDocVersionIds: { has: target.documentVersionId },
+          },
+          select: { granteeOrgId: true, scopeDocVersionIds: true },
+        })
+      : [];
   const actor: Actor = {
     userId,
     memberships: memberships.map((m) => ({ orgId: m.organizationId, role: m.role })),
@@ -61,6 +76,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     identity: identity.status,
     representedOrgIds: representations.map((r) => r.orgId),
     supportCaseIds,
+    grants: grants.map((g) => ({ granteeOrgId: g.granteeOrgId, docVersionIds: g.scopeDocVersionIds })),
   };
   const resource: Resource =
     target.kind === "case"
@@ -68,19 +84,20 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
       : target.kind === "document"
         ? { kind: "document", documentVersionId: target.documentVersionId, caseId: doc!.caseId, ownerOrgId: doc!.case.ownerOrgId }
         : target;
-  const orgId = resource.kind === "org" ? resource.orgId : resource.ownerOrgId;
+  const decision = can(actor, action, resource);
+  const orgId = (decision.ok && decision.viaGrantOrgId) || (resource.kind === "org" ? resource.orgId : resource.ownerOrgId);
   const acting: Acting = {
     actingForOrgId: orgId,
     identityVerificationId: identity.id,
     representationId: representations.find((r) => r.orgId === orgId)?.id,
   };
-  return { decision: can(actor, action, resource), actor, acting };
+  return { decision, actor, acting };
 }
 
 // Every panel action and route asks here. Nothing comes from the session except the user id:
 // memberships, case assignments, the person's identity, their representations and the case's owner are
 // read from the database on every call, so a removed member, assignment, suspended identity or revoked
-// representation is refused on the very next request (T06). Rights and grants join with A07, A13.
+// representation is refused on the very next request (T06), and so is a revoked or expired U1 grant (A13).
 // breakGlass: allowed only through support's SupportAccess row; the caller audits the read (A08).
 export async function guard(
   userId: string | null,

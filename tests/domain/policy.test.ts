@@ -110,6 +110,20 @@ const table: [string, Actor, Action, Resource, Decision][] = [
   ["counterparty owner writes for own firm", owner, "channel.message", orgA, ALLOW],
   ["counterparty worker writes for own firm", worker, "channel.message", orgA, FORBIDDEN],
   ["other firm writes as firm A", other, "channel.message", orgA, FORBIDDEN],
+  // U1 (A13): granting binds the owner's firm, accepting binds the grantee's; only their acting persons.
+  ["owner grants U1 on own case", owner, "assessment.grant", case1, ALLOW],
+  ["worker grants U1 on an assigned case", worker, "assessment.grant", case1, FORBIDDEN],
+  ["unrepresented owner grants U1", unrepresented, "assessment.grant", case1, REPRESENTATION_REQUIRED],
+  ["suspended owner grants U1", suspended, "assessment.grant", case1, IDENTITY_REQUIRED],
+  ["other firm grants U1 on A's case", other, "assessment.grant", case1, NOT_FOUND],
+  ["grantee owner accepts U1 for own firm", owner, "assessment.accept", orgA, ALLOW],
+  ["unverified grantee owner accepts U1", unverified, "assessment.accept", orgA, IDENTITY_REQUIRED],
+  ["grantee worker accepts U1", worker, "assessment.accept", orgA, FORBIDDEN],
+  // A U1 grant in force lets the grantee firm's verified owner read the versions in scope, nothing else.
+  ["grantee owner reads a version in scope", { ...other, grants: [{ granteeOrgId: ORG_Z, docVersionIds: ["v-1"] }] }, "document.read", doc1, { ok: true, viaGrantOrgId: ORG_Z }],
+  ["grantee owner reads a version outside the scope", { ...other, grants: [{ granteeOrgId: ORG_Z, docVersionIds: ["v-1"] }] }, "document.read", doc2, NOT_FOUND],
+  ["suspended grantee owner reads a version in scope", { ...other, identity: "SUSPENDED", grants: [{ granteeOrgId: ORG_Z, docVersionIds: ["v-1"] }] }, "document.read", doc1, NOT_FOUND],
+  ["grantee worker reads a version in scope", { ...other, memberships: [{ orgId: ORG_Z, role: "WORKER" }], grants: [{ granteeOrgId: ORG_Z, docVersionIds: ["v-1"] }] }, "document.read", doc1, NOT_FOUND],
 ];
 
 describe("can(actor, action, resource)", () => {

@@ -5,6 +5,7 @@ import { detectContact, parseStructured } from "@/lib/domain/message-kinds";
 import { guard, type Acting, type GuardFailure } from "@/lib/services/guard";
 import { isSupport } from "@/lib/services/support";
 import { notifyChannelMessage } from "@/lib/services/notify";
+import { inForceWhere } from "@/lib/domain/visibility";
 
 // Channels (spec §7, A12): one per offer and counterparty firm. Before U1 only structured messages
 // (lib/domain/message-kinds.ts). After U1, free text and SHARED_REDACTED files wait for support;
@@ -60,11 +61,11 @@ export async function shareableAttachments(userId: string | null, orgId: string,
   });
 }
 
-// U1 for the pair: an AccessGrant both sides signed, not revoked, not expired (A13 adds the
-// grantee's identity re-check and the scoped reads).
+// U1 for the pair: an AccessGrant both sides signed, not revoked, not expired. The scoped reads
+// (debtor fields, documents) also re-check the reader: lib/services/access-grants.ts, guard().
 export async function assessmentOpen(offerId: string, counterpartyOrgId: string, now = new Date()): Promise<boolean> {
   const n = await db.accessGrant.count({
-    where: { offerId, granteeOrgId: counterpartyOrgId, ownerApprovedAt: { not: null }, granteeAcceptedAt: { not: null }, revokedAt: null, validUntil: { gt: now } },
+    where: { offerId, granteeOrgId: counterpartyOrgId, ...inForceWhere(now) },
   });
   return n > 0;
 }

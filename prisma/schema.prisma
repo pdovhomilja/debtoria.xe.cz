@@ -79,6 +79,19 @@ enum DebtorKind {
   CONSUMER
 }
 
+// How debtor payments are allocated (B04): STATUTORY = § 1932(1) for BUSINESS, § 1932(2) for CONSUMER;
+// PRINCIPAL_ONLY = the debtor designated principal and the creditor agreed (allocationReason says so).
+enum AllocationMode {
+  STATUTORY
+  PRINCIPAL_ONLY
+}
+
+enum DebtorPaymentSource {
+  CREDITOR_RECORDED
+  AGENCY_RECORDED
+  IMPORT
+}
+
 enum CaseRightKind {
   OWNER
   AGENCY_MANDATE
@@ -405,6 +418,8 @@ model Case {
   disputeState     DisputeState  @default(NONE)
   activeDealId     String?       @unique
   debtorKind       DebtorKind    @default(BUSINESS)
+  allocationMode   AllocationMode @default(STATUTORY)
+  allocationReason String?
   assignmentMode AssignmentMode       @default(OPEN_BIDDING)
   includeLegal   Boolean              @default(false)
   evidence       Evidence[]
@@ -833,10 +848,12 @@ model Payment {
   status        PaymentStatus @default(PENDING)
   isPartial     Boolean       @default(false)
   receivedAt    DateTime?
-  externalRef   String?
+  externalRef   String? // bank reference; one payment per reference per case (B04)
   recordedById  String?
+  source        DebtorPaymentSource? // null = recorded before v1 (debtor portal, agency workspace)
   createdAt     DateTime      @default(now())
 
+  @@unique([caseId, externalRef])
   @@index([caseId])
 }
 

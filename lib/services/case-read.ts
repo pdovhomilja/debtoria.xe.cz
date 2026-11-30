@@ -80,7 +80,7 @@ export async function loadCaseCard(
       documents: { select: { id: true, type: true, objectKey: true, createdAt: true } },
       versions: { select: { id: true, docType: true, version: true, createdAt: true, visibility: true, origin: true, reviewedAt: true, supersededAt: true } },
       payments: {
-        select: { id: true, amount: true, currency: true, method: true, status: true, receivedAt: true },
+        select: { id: true, amount: true, currency: true, method: true, status: true, receivedAt: true, externalRef: true },
         orderBy: { createdAt: "asc" },
       },
       events: {

@@ -11,6 +11,7 @@ export type Actor = {
   representedOrgIds: string[]; // firms support has VERIFIED this person may act for (A06)
   supportCaseIds?: string[]; // cases a live support account holds an unexpired SupportAccess for (A08)
   grants?: { granteeOrgId: string; docVersionIds: string[] }[]; // U1 grants in force for the person's firms (A13)
+  mandateOrgIds?: string[]; // the person's firms holding an unrevoked AGENCY_MANDATE on the target case (B04)
 };
 
 export type Action =
@@ -34,7 +35,8 @@ export type Action =
   | "case.create" // open a new case for the firm (B01)
   | "claim.edit" // add, correct and confirm claim items (B01)
   | "case.activate" // DRAFT → ACTIVE, uses one of the firm's monthly slots (B01): owners only
-  | "plan.choose"; // start a trial or pay a plan for the firm (B02): binding, like an order
+  | "plan.choose" // start a trial or pay a plan for the firm (B02): binding, like an order
+  | "payment.record"; // record a debtor payment, set the allocation mode (B04): owners, or an agency owner with a mandate
 
 // Actions that bind the firm: only a person with a VERIFIED identity ("who") and a VERIFIED
 // representation of that firm ("for whom") may take them (spec §7, T02, T06).
@@ -59,7 +61,8 @@ export type Resource =
 // NOT_FOUND for another firm's case, so a probe cannot tell whether the case exists.
 // breakGlass: allowed only through a SupportAccess row; the caller audits the read.
 // viaGrantOrgId: a document read by a firm outside the case under a U1 grant in force (A13).
-export type Decision = { ok: true; breakGlass?: true; viaGrantOrgId?: string } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" };
+// viaMandateOrgId: the agency firm acting on the case under its AGENCY_MANDATE (B04).
+export type Decision = { ok: true; breakGlass?: true; viaGrantOrgId?: string; viaMandateOrgId?: string } | { ok: false; code: "FORBIDDEN" | "NOT_FOUND" | "IDENTITY_REQUIRED" | "REPRESENTATION_REQUIRED" };
 
 const ALLOW: Decision = { ok: true };
 const FORBIDDEN: Decision = { ok: false, code: "FORBIDDEN" };
@@ -81,6 +84,10 @@ export function can(actor: Actor, action: Action, resource: Resource): Decision 
         (x) => x.docVersionIds.includes(resource.documentVersionId) && actor.memberships.some((m) => m.orgId === x.granteeOrgId && m.role === "OWNER"),
       );
       if (g) return { ok: true, viaGrantOrgId: g.granteeOrgId };
+    }
+    if (action === "payment.record" && resource.kind === "case") {
+      const agency = actor.mandateOrgIds?.find((id) => actor.memberships.some((m) => m.orgId === id && m.role === "OWNER"));
+      if (agency) return { ok: true, viaMandateOrgId: agency };
     }
     return resource.kind === "org" ? FORBIDDEN : NOT_FOUND;
   }

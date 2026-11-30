@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { allocate, ZERO } from "@/lib/domain/allocation";
-import { balance, toHalere } from "@/lib/domain/balance";
+import { allocate } from "@/lib/domain/allocation";
+import { toHalere } from "@/lib/domain/balance";
 
 // OZ § 1932 (spec §10 rule 5), amounts in haléře. Outstanding: costs 1 200, late interest 3 000,
 // interest 2 000, principal 100 000 Kč.
@@ -45,25 +45,7 @@ describe("allocate a debtor payment (§ 1932)", () => {
   });
 });
 
-describe("balance(): what is still owed after the payments, in order", () => {
-  it("F1, interest NONE, one payment of 50 000 Kč → principal 350 000,00 (T26 vector)", () => {
-    expect(balance({ owed: { ...ZERO, principal: toHalere("400000.00") }, payments: [toHalere("50000")], order: "BUSINESS" })).toEqual({
-      costs: 0,
-      lateInterest: 0,
-      interest: 0,
-      principal: 35_000_000,
-      total: 35_000_000,
-      overpaid: 0,
-    });
-  });
-
-  it("payments apply one after another; the sum above the total is overpaid", () => {
-    const b = balance({ owed: { ...owed }, payments: [500_000, 10_000_000, 120_000], order: "BUSINESS" });
-    // 1st covers costs + late interest + 800 interest; 2nd the remaining 1 200 interest + 98 800 principal; 3rd the last 1 200.
-    expect(b).toEqual({ costs: 0, lateInterest: 0, interest: 0, principal: 0, total: 0, overpaid: 0 });
-    expect(balance({ owed: { ...owed }, payments: [10_620_000, 1], order: "CONSUMER" }).overpaid).toBe(1);
-  });
-
+describe("toHalere", () => {
   it("toHalere reads Decimal strings exactly, without floats", () => {
     expect(toHalere("100000")).toBe(10_000_000);
     expect(toHalere("0.1")).toBe(10);

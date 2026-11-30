@@ -436,7 +436,8 @@
       "ledgers": "Účetnictví",
       "moderation": "Moderace",
       "redaction": "Začernění",
-      "cancellations": "Storna"
+      "cancellations": "Storna",
+      "repoRates": "Repo sazby"
     },
     "dashboard": {
       "title": "Fronty",
@@ -729,6 +730,21 @@
       "decisionReason": "Důvod rozhodnutí",
       "cancel": "Zrušit dohodu",
       "reject": "Zamítnout žádost"
+    },
+    "repoRates": {
+      "title": "Repo sazby ČNB",
+      "intro": "Dvoutýdenní repo sazba ČNB platná k 1. 1. a 1. 7. (zdroj: ČNB „Jak se vyvíjela dvoutýdenní repo sazba ČNB“). Bez řádku pro dané pololetí se zákonný úrok nespočítá. Zadávejte jen ověřenou sazbu se zdrojem.",
+      "validFrom": "Platí od",
+      "ratePct": "Sazba (%)",
+      "sourceUrl": "Zdroj (URL)",
+      "enteredAt": "Zadáno",
+      "empty": "Zatím žádná sazba.",
+      "submit": "Uložit sazbu",
+      "result": {
+        "SAVED": "Sazba uložena.",
+        "INVALID": "Datum musí být 1. 1. nebo 1. 7., sazba číslo a zdroj adresa http(s).",
+        "FORBIDDEN": "K této akci nemáte oprávnění."
+      }
     }
   },
   "debtor": {
@@ -1087,7 +1103,6 @@
           "FAILED": "Neúspěšné"
         },
         "externalRef": "Bankovní reference",
-        "interestPending": "Úroky a náklady se zatím nepočítají; zůstatek je jen jistina po platbách.",
         "balance": {
           "principal": "Jistina",
           "lateInterest": "Úrok z prodlení",
@@ -1116,7 +1131,39 @@
           "DUPLICATE": "Platba s touto bankovní referencí už je zapsaná.",
           "INVALID": "Zkontrolujte datum, částku a referenci (u „jen na jistinu“ i důvod).",
           "CASE_CLOSED": "Případ je uzavřený, platbu už nelze zapsat.",
-          "FORBIDDEN": "K této akci nemáte oprávnění."
+          "FORBIDDEN": "K této akci nemáte oprávnění.",
+          "INTEREST_SET": "Nastavení úroku uloženo."
+        },
+        "interest": {
+          "title": "Úrok z prodlení a náklady",
+          "mode": {
+            "label": "Úrok",
+            "NONE": "Bez úroku",
+            "STATUTORY": "Zákonný úrok z prodlení (NV 351/2013 Sb.: repo sazba ČNB k 1. dni pololetí, v němž prodlení začalo, + 8 p. b.)",
+            "CONTRACTUAL": "Smluvní sazba"
+          },
+          "asOf": "Spočteno ke dni {date}, rok = {basis} dní, zaokrouhleno až na konci na haléře.",
+          "item": "Položka",
+          "principal": "Jistina",
+          "delayFrom": "Prodlení od",
+          "days": "Dní",
+          "rate": "Sazba ročně",
+          "source": "zdroj",
+          "formula": "Výpočet",
+          "amount": "Úrok",
+          "costs": "§ 3 NV",
+          "repo": "repo {repo} + 8 p. b.",
+          "missing": "chybí sazba ČNB k {date}",
+          "missingBalance": "Zůstatek nelze spočítat: chybí sazba ČNB k {dates}. Zadá ji podpora i se zdrojem.",
+          "notDue": "není v prodlení",
+          "choice": "Sazbu, typ dlužníka a § 3 volíte vy; Debtoria jen počítá a ukazuje postup.",
+          "settings": {
+            "title": "Nastavení úroku",
+            "ratePct": "Smluvní sazba ročně (%)",
+            "source": "Zdroj smluvní sazby (např. smlouva čl. 5)",
+            "recoveryCosts": "Vzájemný závazek podnikatelů: 1 200 Kč za každou pohledávku (§ 3 NV 351/2013)",
+            "submit": "Uložit nastavení úroku"
+          }
         }
       },
       "history": {

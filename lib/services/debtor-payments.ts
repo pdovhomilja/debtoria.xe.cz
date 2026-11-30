@@ -3,16 +3,16 @@ import { Prisma, type AppEnvironment, type ManageStage } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx, withAudit } from "@/lib/audit";
 import { manageTransitions } from "@/lib/domain/manage-stage";
-import { ZERO, type AllocationOrder } from "@/lib/domain/allocation";
-import { balance, toHalere, type Balance } from "@/lib/domain/balance";
+import type { AllocationOrder } from "@/lib/domain/allocation";
+import { toHalere, type Balance } from "@/lib/domain/balance";
 import { guard, type GuardFailure } from "@/lib/services/guard";
+import { caseInterest, pragueToday } from "@/lib/services/interest";
 
 // Ledger 4, debtor payments (B04): the owner, or an agency with a mandate, records a payment the
 // debtor made (date, amount, bank reference). One payment per bank reference per case. The balance is
-// derived from the claim total and every received payment, allocated per § 1932.
+// derived from the claim items, late interest and § 3 costs (B05) and every received payment, allocated per § 1932.
 
 const CLOSED: ManageStage[] = ["PAID", "WRITTEN_OFF", "SOLD", "LEGACY"];
-const COUNTED = ["RECEIVED", "RECONCILED"] as const;
 
 export const paymentInputSchema = z.object({
   paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -40,14 +40,11 @@ function orderOf(c: CaseRow): AllocationOrder {
   return c.allocationMode === "PRINCIPAL_ONLY" ? "PRINCIPAL_ONLY" : c.debtorKind;
 }
 
-// Interest and costs come with B05; until then everything owed is principal (interest NONE).
-async function caseBalance(client: Prisma.TransactionClient, caseId: string, c: CaseRow): Promise<Balance> {
-  const payments = await client.payment.findMany({
-    where: { caseId, status: { in: [...COUNTED] } },
-    select: { amount: true },
-    orderBy: [{ receivedAt: "asc" }, { createdAt: "asc" }],
-  });
-  return balance({ owed: { ...ZERO, principal: toHalere(c.amount.toString()) }, payments: payments.map((p) => toHalere(p.amount.toString())), order: orderOf(c) });
+// Interest, § 3 costs and every received payment, as of today (Europe/Prague). null = a repo rate is
+// missing, so there is no number (spec §10 rule 1).
+async function caseBalance(client: Prisma.TransactionClient, caseId: string): Promise<{ ok: true; balance: Balance } | { ok: false; dates: string[] }> {
+  const r = await caseInterest(client, caseId, pragueToday());
+  return r.ok ? { ok: true, balance: r.balance } : { ok: false, dates: r.dates };
 }
 
 const CASE_SELECT = { amount: true, debtorKind: true, allocationMode: true, allocationReason: true, manageStage: true, ownerOrgId: true, currency: true } as const;
@@ -89,8 +86,8 @@ export async function recordPayment(
         select: { id: true },
       });
       // Balance 0 → PAID (spec §6), from any stage that may end there (not DRAFT).
-      const after = await caseBalance(tx, caseId, kase);
-      const paid = after.total === 0 && manageTransitions[kase.manageStage].includes("PAID");
+      const after = await caseBalance(tx, caseId);
+      const paid = after.ok && after.balance.total === 0 && manageTransitions[kase.manageStage].includes("PAID");
       if (paid) await tx.case.update({ where: { id: caseId }, data: { manageStage: "PAID" } });
       await auditTx(tx, {
         actorId: allowed.actor.userId,
@@ -138,11 +135,16 @@ export async function setAllocationMode(
 }
 
 // The card's balance: principal, interest and costs outstanding, and the order used.
-export async function readBalance(userId: string | null, caseId: string): Promise<{ ok: true; value: BalanceView } | GuardFailure> {
+export async function readBalance(
+  userId: string | null,
+  caseId: string,
+): Promise<{ ok: true; value: BalanceView } | GuardFailure | { ok: false; code: "MISSING_REPO_RATE"; dates: string[] }> {
   const allowed = await guard(userId, "case.read", { kind: "case", caseId });
   if (!allowed.ok) return allowed;
   const kase = await db.case.findUniqueOrThrow({ where: { id: caseId }, select: CASE_SELECT });
-  const b = await caseBalance(db, caseId, kase);
+  const computed = await caseBalance(db, caseId);
+  if (!computed.ok) return { ok: false, code: "MISSING_REPO_RATE", dates: computed.dates };
+  const b = computed.balance;
   return {
     ok: true,
     value: {

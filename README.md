@@ -310,6 +310,16 @@ the limit → `CASE_LIMIT_REACHED`, in READ_ONLY → `READ_ONLY`, no plan row �
 `DRAFT` and the wizard links to the plan picker. Archiving or closing a case never frees its slot.
 READ_ONLY blocks activation only; reading, messaging and notifications keep working.
 
+Included documents and one-off orders (B13, `lib/services/orders.ts`). `Plan.includedDocTypes` lists the
+generated documents a plan covers: FREE the claim statement and the reminder, every paid plan also the
+pre-suit draft, the lawsuit draft and the evidence list (O1/O2). A type the plan does not include is
+refused with `ORDER_REQUIRED` and its price; `quoteDocument()` shows the price first and
+`orderDocument()` (acting person only, `order.place`) writes one `Order` (`ONE_OFF_DOCUMENT`, `ref` =
+document type, case in `priceSnapshot`) and one `FeeCharge` in the same transaction as the document. The
+form's idempotency key makes a repeat or a double click charge nothing more. Prices (TEST, excl. VAT) live
+in `Config.d6.documents` (pre-suit 290 Kč, lawsuit 490 Kč, evidence list 190 Kč); a type without a price
+→ `DOCUMENT_NOT_AVAILABLE`, production refuses TEST prices. Audit row: `document.ordered`.
+
 Stripe billing (B03, `lib/providers/stripe-billing.ts`). `PROVIDER_BILLING=stripe` (default `fake`)
 switches billing to Stripe and needs `STRIPE_SECRET_KEY` (test mode only: an `sk_live_` key is refused
 for now) and `STRIPE_WEBHOOK_SECRET`. Price IDs come from `Plan.stripePriceIds`

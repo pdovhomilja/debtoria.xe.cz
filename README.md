@@ -346,6 +346,18 @@ completion evidence and the buyer's own later uploads stay visible. A bought cas
 the seller had activated keeps the seller's slot. The buyer can publish a new COLLECT offer like any
 owner; the only new `FeeCharge` comes with the new agreed deal.
 
+Seller after the sale (D05, T31). The completion writes one audit row per right (`caseRight.revoke`
+for the seller's OWNER, `caseRight.grant` for the buyer's OWNER and the seller's `ARCHIVE_READONLY`,
+entity `CaseRight`, metadata with `revokedAt`/`grantedAt`). A member of a firm holding
+`ARCHIVE_READONLY` gets `FORBIDDEN` (403) for every guarded action on the case: no balance or claim
+change, no new offer (no re-sale), no live card, balance or channel read. The seller's OWNERs read
+their history with `readArchive(userId, caseId)` (`lib/services/cases.ts`): events, payments, the
+firm's own document versions (list only) and the messages of its channels, all up to the right's
+`grantedAt`; nobody else gets it (`NOT_FOUND`). There is no archive screen yet. The buyer sees, of
+the channels opened before its purchase, only the winning one (`buyerSeesChannel` in
+`lib/domain/visibility.ts`, applied in the guard's channel path and `exportChannels`); seller
+`CaseNote`s are on no screen.
+
 Agency handover (C03, migration `agency_mandate`). On COLLECT the package step re-checks the D4 entry
 rule and records what let the agency in (`ref.entry = STAGE | CLIENT_INSTRUCTION`, so the client's
 instruction is in the `handover.step` audit row). The contract step generates the mandate contract

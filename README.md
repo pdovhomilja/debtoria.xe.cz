@@ -335,6 +335,20 @@ accepted, asks for more information; the client's answer may share more versions
 `ACCEPTED`. The attorney invoices the client outside the platform: no `FeeCharge`, fee or commission is
 written.
 
+Issued documents (B15, `issueDocument` in `lib/services/legal-orders.ts`). On an `ACCEPTED` order the
+attorney uploads the issued version as a PDF (max 10 MB): a `DocumentVersion` with
+`origin=ISSUED_BY_ATTORNEY`, visibility `ATTORNEY`, the attorney as author, docType `presuit-issued` or
+`lawsuit-issued` by the order's scope, stored as uploaded (no working-draft label). The order moves to
+`ISSUED` with `issuedDocVersionId` (audit `legalOrder.issued`); an earlier issued version of the same kind
+is superseded. Comments without an issued version go back through "Vrátit s připomínkami" (`NEEDS_INFO`).
+The client sees "Vydáno advokátem <firm>, <date>" on the Advokát tab and the Dokumenty tab; the attorney
+keeps reading the issued version. "Odeslat předžalobní výzvu" (`sendPresuit` in `lib/services/dispatch.ts`,
+owner only) sends only the current `presuit-issued` version with the same evidence as the reminder
+(Dispatch, content hash, provider ID; audit `presuit.queued/sent/failed`) and moves the case
+`PRESUIT_DRAFTED → PRESUIT_SENT`; the working draft → `NOT_ISSUED`. The Dokumenty tab then shows the
+earliest filing day (sent + 7 days). The issued lawsuit is a download only: the app has no send or filing
+action for it.
+
 Stripe billing (B03, `lib/providers/stripe-billing.ts`). `PROVIDER_BILLING=stripe` (default `fake`)
 switches billing to Stripe and needs `STRIPE_SECRET_KEY` (test mode only: an `sk_live_` key is refused
 for now) and `STRIPE_WEBHOOK_SECRET`. Price IDs come from `Plan.stripePriceIds`

@@ -4,10 +4,13 @@ import { getSession } from "@/lib/auth/session";
 import { placeBindingOffer, publishOffer } from "@/lib/services/offers";
 import { identityStatus, suspendIdentity } from "@/lib/services/identity";
 import { representationStatus, revokeRepresentation } from "@/lib/services/representation";
+import { approveDeal, confirmDeal } from "@/lib/services/deals";
 import { createFixtures, type Fixtures } from "./fixtures";
+import { dealOnCase } from "./deal-setup";
 
 let sessionCookie: string | undefined;
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox" } }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
 }));
@@ -73,5 +76,59 @@ describe("T06 authority removed mid-deal", () => {
       await db.auditLog.findFirst({ where: { action: "identity.suspended" }, select: { actorId: true, identityVerificationId: true, reason: true } }),
     ).toEqual({ actorId: f.S.user.id, identityVerificationId: identity.id, reason: "Podezření na převzetí účtu" });
     expect(await suspendIdentity(f.S.user.id, f.B.user.id, "again", "sandbox")).toEqual({ ok: false, code: "NOT_VERIFIED" });
+  });
+});
+
+describe("T06 authority removed between the two approvals", () => {
+  // Case of C, Z the counterparty (both untouched by the tests above): Z proposes, C approves first.
+  async function dealAwaitingZ(reference: string) {
+    const kase = await db.case.create({
+      data: { reference, ownerOrgId: f.C.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "1000.00", currency: "CZK" },
+      select: { id: true },
+    });
+    const v1 = await dealOnCase(db, kase.id, f.C, f.Z);
+    expect(await approveDeal(f.C.user.id, f.C.org.id, v1, "sandbox")).toMatchObject({ ok: true, status: "AWAITING_COUNTERPARTY" });
+    return { caseId: kase.id, v1 };
+  }
+
+  const nothingAgreed = async (caseId: string) => {
+    expect(await db.feeCharge.count()).toBe(0);
+    expect(await db.deal.count({ where: { status: "AGREED" } })).toBe(0);
+    expect((await db.case.findUniqueOrThrow({ where: { id: caseId } })).activeDealId).toBeNull();
+  };
+
+  it("refuses Z's final confirmation from the old session once Z's representation is revoked: no deal, no fee, audited with the reason", async () => {
+    const { caseId, v1 } = await dealAwaitingZ("CZ-T06-C1");
+    sessionCookie = (await db.session.create({ data: { userId: f.Z.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    const rep = (await representationStatus(f.Z.user.id, f.Z.org.id))!;
+    expect(await revokeRepresentation(f.S.user.id, rep.id, "Plná moc odvolána", "sandbox")).toEqual({ ok: true });
+
+    expect(await confirmDeal(await sessionUser(), f.Z.org.id, v1, "z-1", "sandbox")).toEqual({ ok: false, code: "REPRESENTATION_REQUIRED" });
+    await nothingAgreed(caseId);
+    expect(await db.approval.count({ where: { dealVersionId: v1 } })).toBe(1);
+    expect(await db.auditLog.findFirst({ where: { action: "deal.approve.refused", actorId: f.Z.user.id }, select: { reason: true, actingForOrgId: true } })).toEqual({
+      reason: "REPRESENTATION_REQUIRED",
+      actingForOrgId: f.Z.org.id,
+    });
+  });
+
+  it("re-checks inside the transaction: a suspension that lands while the confirmation waits for the case lock refuses it", async () => {
+    // Z again, now with a fresh representation, so only the suspension below can refuse.
+    await db.representation.updateMany({ where: { userId: f.Z.user.id, status: "REVOKED" }, data: { status: "VERIFIED" } });
+    const { caseId, v1 } = await dealAwaitingZ("CZ-T06-C2");
+    let pending: ReturnType<typeof confirmDeal> | undefined;
+    await db.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Case" WHERE id = ${caseId} FOR UPDATE`;
+        pending = confirmDeal(f.Z.user.id, f.Z.org.id, v1, "z-2", "sandbox");
+        // Wait until the confirmation passed its first check and queues behind our lock.
+        while (!(await db.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM pg_locks WHERE NOT granted`)[0].n) await new Promise((r) => setTimeout(r, 10));
+        expect(await suspendIdentity(f.S.user.id, f.Z.user.id, "Podezření na převzetí účtu", "sandbox")).toEqual({ ok: true });
+      },
+      { timeout: 30_000 },
+    );
+    expect(await pending).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
+    await nothingAgreed(caseId);
+    expect(await db.auditLog.count({ where: { action: "deal.approve.refused", actorId: f.Z.user.id, reason: "IDENTITY_REQUIRED" } })).toBe(1);
   });
 });

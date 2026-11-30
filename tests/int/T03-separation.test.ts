@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { readCaseCard, readCaseMessages } from "@/lib/services/case-read";
-import { approveDeal } from "@/lib/services/deals";
+import { approveDeal, confirmDeal } from "@/lib/services/deals";
 import { placeOrder } from "@/lib/services/orders";
 import { GET as getCard } from "@/app/api/panel/cases/[id]/route";
 import { GET as getMessages } from "@/app/api/panel/cases/[id]/messages/route";
@@ -100,8 +100,9 @@ describe("T03 firm separation, worker limits", () => {
     expect(await readCaseMessages(f.A_w.user.id, unassigned)).toEqual({ ok: false, code: "FORBIDDEN" });
   });
 
-  it("refuses worker A-w approveDeal and placeOrder, even on an assigned case", async () => {
+  it("refuses worker A-w approveDeal, confirmDeal and placeOrder, even on an assigned case", async () => {
     expect(await approveDeal(f.A_w.user.id, f.A.org.id, dealVersion, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await confirmDeal(f.A_w.user.id, f.A.org.id, dealVersion, "aw-1", "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
     expect(await placeOrder(f.A_w.user.id, f.A.org.id, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
   });
 

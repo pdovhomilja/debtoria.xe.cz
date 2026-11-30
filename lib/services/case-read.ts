@@ -87,6 +87,10 @@ export async function loadCaseCard(
         select: { id: true, type: true, fromState: true, toState: true, createdAt: true },
         orderBy: { createdAt: "asc" },
       },
+      claimItems: {
+        select: { id: true, sourceId: true, principal: true, currency: true, issueDate: true, dueDate: true, description: true, confirmedAt: true },
+        orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
+      },
     },
   });
   return { ok: true, value: caseCard(row) };

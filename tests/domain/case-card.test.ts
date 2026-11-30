@@ -30,6 +30,7 @@ const legacy: CaseCardRow = {
   events: [
     { id: "ev1", type: "state_change", fromState: "DRAFT", toState: "PENDING_SIGNATURE", createdAt: new Date("2026-07-01T10:05:00Z") },
   ],
+  claimItems: [],
 };
 
 describe("caseCard projection", () => {
@@ -49,7 +50,23 @@ describe("caseCard projection", () => {
 
   it("lists a legacy case's single amount as its one claim item", () => {
     expect(caseCard(legacy).items).toEqual([
-      { label: "Faktura 2026-014", principal: "125000.5", currency: "CZK", dueDate: new Date("2026-06-29T00:00:00Z") },
+      { id: null, sourceId: null, label: "Faktura 2026-014", principal: "125000.5", currency: "CZK", issueDate: null, dueDate: new Date("2026-06-29T00:00:00Z"), confirmed: true },
+    ]);
+  });
+
+  it("lists a v1 case's claim items with their invoice number and confirmation", () => {
+    const manual = {
+      ...legacy,
+      origin: "MANUAL" as const,
+      manageStage: "DRAFT" as const,
+      claimItems: [
+        { id: "i1", sourceId: "FV-1", principal: new Prisma.Decimal("100000"), currency: "CZK", issueDate: null, dueDate: new Date("2026-06-29"), description: null, confirmedAt: new Date("2026-07-01") },
+        { id: "i2", sourceId: "FV-2", principal: new Prisma.Decimal("50.5"), currency: "CZK", issueDate: new Date("2026-07-01"), dueDate: new Date("2026-07-27"), description: "druhá", confirmedAt: null },
+      ],
+    };
+    expect(caseCard(manual).items).toEqual([
+      { id: "i1", sourceId: "FV-1", label: null, principal: "100000", currency: "CZK", issueDate: null, dueDate: new Date("2026-06-29"), confirmed: true },
+      { id: "i2", sourceId: "FV-2", label: "druhá", principal: "50.5", currency: "CZK", issueDate: new Date("2026-07-01"), dueDate: new Date("2026-07-27"), confirmed: false },
     ]);
   });
 

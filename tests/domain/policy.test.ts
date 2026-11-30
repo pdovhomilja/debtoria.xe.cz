@@ -88,6 +88,18 @@ const table: [string, Actor, Action, Resource, Decision][] = [
   ["worker uploads to an unassigned case", worker, "document.upload", case2, FORBIDDEN],
   ["other firm uploads to A's case", other, "document.upload", case1, NOT_FOUND],
   ["support with break-glass uploads to the case", support, "document.upload", case1, NOT_FOUND],
+  // Claim intake (B01): the owner opens and activates cases (binds nothing); an assigned worker edits claim items.
+  ["owner opens a new case for own firm", owner, "case.create", orgA, ALLOW],
+  ["unverified owner opens a new case (binds nothing)", unverified, "case.create", orgA, ALLOW],
+  ["worker opens a new case", worker, "case.create", orgA, FORBIDDEN],
+  ["other firm opens a case as firm A", other, "case.create", orgA, FORBIDDEN],
+  ["owner edits claim items of own case", owner, "claim.edit", case2, ALLOW],
+  ["worker edits claim items of an assigned case", worker, "claim.edit", case1, ALLOW],
+  ["worker edits claim items of an unassigned case", worker, "claim.edit", case2, FORBIDDEN],
+  ["other firm edits A's claim items", other, "claim.edit", case1, NOT_FOUND],
+  ["owner activates own case", owner, "case.activate", case2, ALLOW],
+  ["worker activates an assigned case (uses the firm's slot)", worker, "case.activate", case1, FORBIDDEN],
+  ["other firm activates A's case", other, "case.activate", case1, NOT_FOUND],
   // Marketplace (A11): any member of a firm sees U0 summaries for it; only the owner says "Mám zájem".
   ["owner views offers for own firm", owner, "offer.view", orgA, ALLOW],
   ["unverified owner views offers", unverified, "offer.view", orgA, ALLOW],

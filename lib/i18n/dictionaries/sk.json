@@ -647,76 +647,72 @@
     }
   },
   "debtor": {
-    "title": "Portál dlžníka",
-    "payNow": "Zaplatiť teraz",
-    "dispute": "Podať námietku",
-    "amountDue": "Splatná suma",
-    "invalidToken": {
-      "title": "Tento odkaz už nie je platný",
-      "body": "Odkaz, ktorý ste použili, je neplatný alebo vypršal. Kontaktujte prosím vymáhaciu agentúru alebo veriteľa a vyžiadajte si nový."
+    "title": "Pohľadávka {reference}",
+    "creditor": "Veriteľ",
+    "reference": "Číslo prípadu",
+    "items": {
+      "title": "Faktury",
+      "invoice": "Faktura",
+      "dueDate": "Splatnost",
+      "principal": "Jistina"
     },
-    "status": {
-      "open": "Otvorené",
-      "paid": "Zaplatené",
-      "disputed": "V námietkovom konaní"
-    },
-    "claim": {
-      "creditor": "Veriteľ",
-      "reference": "Číslo prípadu",
-      "amount": "Pôvodná suma",
-      "totalPaid": "Doteraz zaplatené",
-      "remaining": "Zostávajúca suma",
-      "dueDate": "Dátum splatnosti",
-      "description": "Popis"
-    },
-    "payments": {
-      "title": "História platieb",
-      "empty": "Zatiaľ neboli prijaté žiadne platby.",
-      "date": "Dátum",
-      "amount": "Suma",
-      "method": "Spôsob"
-    },
-    "actions": {
-      "pay": "Zaplatiť",
-      "requestSettlement": "Požiadať o splátkový kalendár",
-      "continueSigning": "Pokračovať v podpise",
-      "dispute": "Podať námietku k dlhu"
-    },
-    "agency": {
-      "title": "Kontakt na vymáhaciu agentúru",
-      "name": "Názov",
-      "email": "E-mail"
-    },
-    "banners": {
-      "paid": "Vaša platba bola prijatá. Ďakujeme.",
-      "disputed": "Vaša námietka bola odoslaná. Čoskoro vás budeme kontaktovať."
-    },
+    "total": "Zostáva uhradiť",
+    "noTotal": "Částku teď nejde spočítat. Kontaktujte věřitele.",
+    "disputed": "Pohledávku rozporujete. Věřitel se vám ozve.",
     "pay": {
-      "title": "Vykonať platbu",
-      "amountLabel": "Suma",
-      "submit": "Pokračovať k platbe",
-      "errorTooHigh": "Suma nemôže presiahnuť zostávajúci zostatok.",
-      "errorInvalid": "Zadajte prosím platnú sumu."
+      "title": "Platební údaje",
+      "account": "Účet",
+      "vs": "Variabilní symbol",
+      "amount": "Částka",
+      "qr": "QR Platba: naskenujte v aplikaci své banky.",
+      "direct": "Platíte přímo věřiteli na jeho účet. Debtoria peníze nepřijímá.",
+      "noAccount": "Věřitel u pohledávky nezadal účet pro platby. Kontaktujte jej.",
+      "notice": "Zaplatil(a) jsem",
+      "noticeHint": "Věřitel dostane zprávu. Platba se započítá, až ji věřitel uvidí na svém účtu."
     },
-    "payConfirm": {
-      "title": "Potvrdenie platby (sandbox)",
-      "amountLabel": "Chystáte sa zaplatiť",
-      "payButton": "Zaplatiť teraz (sandbox)",
-      "backLink": "Späť na portál"
+    "otp": {
+      "title": "Splátky, námitka a dokumenty",
+      "body": "Pro tyto kroky vám pošleme ověřovací kód na e-mail, který věřitel u pohledávky vede.",
+      "send": "Poslat kód",
+      "code": "Kód z e-mailu",
+      "verify": "Ověřit",
+      "noEmail": "Věřitel u pohledávky nemá váš e-mail. Kontaktujte jej přímo."
     },
-    "disputeForm": {
-      "title": "Podať námietku k dlhu",
-      "bodyLabel": "Povedzte nám, prečo dlh rozporujete",
-      "submit": "Odoslať námietku"
+    "instalments": {
+      "title": "Požádat o splátky",
+      "count": "Počet splátek (2–24)",
+      "message": "Zpráva věřiteli",
+      "submit": "Odeslat žádost"
     },
-    "settle": {
-      "title": "Požiadať o splátkový kalendár",
-      "installmentsLabel": "Počet splátok (2 – 24)",
-      "monthlyAmountLabel": "Mesačná splátka",
-      "hint": "Súčet všetkých splátok musí pokryť zostávajúci zostatok.",
-      "submit": "Požiadať o splátky",
-      "errorTooLow": "Splátky nepokrývajú zostávajúci zostatok.",
-      "pendingNotice": "Splátkový kalendár už čaká na podpis."
+    "dispute": {
+      "title": "Rozporovat pohledávku",
+      "message": "Proč pohledávku rozporujete",
+      "submit": "Odeslat námitku"
+    },
+    "documents": {
+      "title": "Dokumenty, které jste obdrželi",
+      "empty": "Zatím žádné.",
+      "sentAt": "odesláno {date}",
+      "types": {
+        "reminder": "Upomínka"
+      }
+    },
+    "result": {
+      "NOTICE_RECORDED": "Děkujeme. Věřitel dostal zprávu, že jste platbu odeslali.",
+      "NOTHING_DUE": "Není co platit.",
+      "OTP_SENT": "Kód jsme poslali na váš e-mail. Platí 15 minut.",
+      "NO_EMAIL": "Věřitel u pohledávky nemá váš e-mail.",
+      "TOO_MANY": "Kódů bylo posláno příliš mnoho. Zkuste to za 15 minut.",
+      "SEND_FAILED": "Kód se nepodařilo odeslat. Zkuste to znovu.",
+      "OTP_VERIFIED": "Ověřeno.",
+      "EXPIRED": "Kód vypršel. Požádejte o nový.",
+      "LOCKED": "Příliš mnoho chybných pokusů. Požádejte o nový kód.",
+      "WRONG_CODE": "Kód nesouhlasí.",
+      "INSTALMENTS_REQUESTED": "Žádost o splátky jsme předali věřiteli.",
+      "DISPUTED": "Námitku jsme předali věřiteli. Do vyřízení vás věřitel nebude upomínat.",
+      "OTP_REQUIRED": "Nejdřív se ověřte kódem z e-mailu.",
+      "INVALID": "Zkontrolujte vyplněné údaje.",
+      "NOT_FOUND": "Nenalezeno."
     }
   },
   "notify": {
@@ -749,7 +745,8 @@
       "case.pending_validation": "Prípad {reference} čaká na validáciu.",
       "debtor.notice": "Dlžníkovi bolo zaslané oznámenie o prípade.",
       "debtor.payment_reminder": "Dlžníkovi bola zaslaná upomienka platby.",
-      "debtor.final_notice": "Dlžníkovi bola zaslaná posledná výzva."
+      "debtor.final_notice": "Dlžníkovi bola zaslaná posledná výzva.",
+      "debtor.request": "Dlžník poslal z portálu žiadosť k prípadu {reference}."
     }
   },
   "sign": {

@@ -4,13 +4,14 @@ import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { requireCreditorOrg } from "@/lib/authz";
 import { readBalance } from "@/lib/services/debtor-payments";
 import { readInterest } from "@/lib/services/interest";
+import { debtorActivity } from "@/lib/services/debtor";
 import { guard } from "@/lib/services/guard";
 import { Card, Table } from "@/components/ui";
 import { CardShell, openCard } from "../card-shell";
 import { BUTTON, FIELD } from "../../../spravovat/novy/form";
-import { recordPaymentAction, setAllocationModeAction, setInterestSettingsAction } from "./actions";
+import { recordPaymentAction, setAllocationModeAction, setInterestSettingsAction, setPayeeIbanAction } from "./actions";
 
-const RESULTS = ["RECORDED", "MODE_SET", "INTEREST_SET", "DUPLICATE", "INVALID", "CASE_CLOSED"];
+const RESULTS = ["RECORDED", "MODE_SET", "INTEREST_SET", "PAYEE_SET", "INVALID_IBAN", "DUPLICATE", "INVALID", "CASE_CLOSED"];
 const day = (d: string) => new Date(`${d}T00:00:00Z`);
 const kc = (h: number) => (h / 100).toFixed(2);
 
@@ -25,6 +26,7 @@ export default async function CasePaymentsPage({ params, searchParams }: PagePro
   const interest = await readInterest(user.id, card.overview.id);
   if (!interest.ok) notFound();
   const iv = interest.value;
+  const portal = await debtorActivity(user.id, card.overview.id);
   const canRecord = (await guard(user.id, "payment.record", { kind: "case", caseId: card.overview.id })).ok;
   const sp = await searchParams;
   const result = typeof sp.result === "string" ? (RESULTS.includes(sp.result) ? sp.result : "FORBIDDEN") : null;
@@ -210,6 +212,19 @@ export default async function CasePaymentsPage({ params, searchParams }: PagePro
               </label>
               <button type="submit" className={BUTTON}>
                 {tr("order.submit")}
+              </button>
+            </form>
+
+            <form action={setPayeeIbanAction} className="flex flex-col gap-4">
+              <h2 className="text-lg">{tr("payee.title")}</h2>
+              {hidden}
+              <label className="flex flex-col gap-2 text-sm">
+                {tr("payee.iban")}
+                <input name="iban" required maxLength={42} defaultValue={portal.ok ? (portal.value.payeeIban ?? "") : ""} className={`${FIELD} font-mono`} />
+              </label>
+              <p className="text-xs text-ink/70">{tr("payee.hint")}</p>
+              <button type="submit" className={BUTTON}>
+                {tr("payee.submit")}
               </button>
             </form>
 

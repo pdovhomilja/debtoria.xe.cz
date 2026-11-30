@@ -478,7 +478,18 @@ change:
   changes from direct-to-agency-plus-commission-invoicing).
 - `BillingProvider` → selected by `PROVIDER_BILLING` (not by country): the fake by default, Stripe
   with `PROVIDER_BILLING=stripe` (`billingProvider()`, see Stripe billing above).
-- `EmailProvider` → a transactional email provider.
+- `EmailProvider` (e-mail to debtors, B09) → selected by `PROVIDER_EMAIL` (not by country):
+  `outbox` (default) writes the message to the `OutboxEmail` table, viewable by support at
+  `/admin/outbox`; `smtp` sends through `SMTP_URL` from `EMAIL_FROM`
+  (`lib/providers/smtp-email.ts`, nodemailer). Resend: `SMTP_URL=smtps://resend:<API key>@smtp.resend.com:465`;
+  any other server works the same way. "Odeslat upomínku" on the case's Dokumenty tab (owner only)
+  sends the current reminder version as an attachment and writes a `Dispatch` (recipient, sha256 of
+  the bytes sent = the version's sha256, provider message ID, the click's idempotency key: a double
+  click sends once); ACTIVE → REMINDED. A dispatched pre-suit demand shows "Nejdříve lze podat"
+  (sent + 7 days, § 142a OSŘ; `lib/domain/presuit.ts`). `tests/int/dispatch.test.ts` tests the SMTP
+  adapter only when `SMTP_TEST_URL` and `MAILPIT_API` are set (CI starts mailpit; locally
+  `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.34.0`). Notifications (`notify()`) still
+  use the fake only (`NotificationEmailProvider`).
 - `DocumentRenderer` → selected by `PROVIDER_RENDERER` (not by country): stored HTML by default;
   `PROVIDER_RENDERER=gotenberg` renders PDFs through a Gotenberg container
   (`lib/providers/gotenberg-renderer.ts`, B07) and needs `GOTENBERG_URL`. The compose files run

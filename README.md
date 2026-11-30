@@ -159,7 +159,7 @@ Channel messages (A12, `lib/services/channels.ts`, page `/panel/kanal/[id]`): un
 `AccessGrant` both sides signed, not revoked, not expired) only
 structured messages from `lib/domain/message-kinds.ts` are accepted: request assessment, propose
 terms (price and/or commission, CZK/EUR), accept, decline, or a question from a fixed list. No free
-text or files. After U1, free text and `SHARED_REDACTED` versions of the offer's case go to
+text or files. After U1, free text and approved redacted copies (A14) of the offer's case go to
 `moderation=PENDING`; only the author sees them until support approves at `/admin/moderace`, and a
 rejected message is never delivered. The contact detector (e-mail, phone, IČ, URL) only puts a
 message higher in that queue. The receiving firm's owners get "Nová zpráva v Debtorii" and a link,
@@ -170,7 +170,7 @@ in-app and by e-mail, and nothing else. Another firm's message or attachment ans
 Assessment grant U1 (A13, `lib/services/access-grants.ts`, rules in `lib/domain/visibility.ts`, the
 "Posouzení (U1)" card on `/panel/kanal/[id]`): the counterparty asks with the structured "Požádat o
 posouzení". The owner's acting person (identity and representation verified) grants a purpose,
-current `SHARED_REDACTED` versions of the case, debtor fields (name, IČ, address; never e-mail or
+approved redacted copies of the case (A14), debtor fields (name, IČ, address; never e-mail or
 phone) and a number of days up to `Config.d3.u1MaxDays` (default 14, migration `config_d3`; in
 production a TEST row refuses with `CONFIG_NOT_APPROVED`). Each grant also generates a "Výpis pro
 posouzení" (`assessment-sheet`: claim amount, due date and the granted debtor fields) and puts it into
@@ -181,6 +181,18 @@ both sides signed, it is not revoked and `validUntil` has not passed, and the re
 `/api/doc/[id]` (`guard()` loads the grants), so a revoke, expiry or suspended identity refuses the
 next request with no scheduler. The audit rows `assessment.granted/accepted/revoked` hold the scope
 and the end. Grants never create a `FeeCharge`.
+
+Redacted copies (A14, `lib/services/redaction.ts`, flattener `lib/providers/flattener.ts`): an
+original (an `OWNER_ONLY` version) is never shareable before U3. On the case card's Dokumenty tab the
+owner uploads a redacted PDF of an original ("Začerněná kopie pro sdílení"). The server keeps only
+its flattened pages: `pdftoppm` (poppler-utils, in the Docker image and in CI; install it locally,
+e.g. `brew install poppler`, to run T09) turns each page into a JPEG and a new PDF is written
+around them, with no text layer, no fonts and no Info or XMP metadata. It downloads as
+`dokument-<id>.pdf`. The copy (`<docType>-redacted`, `SHARED_REDACTED`, `REDACTED_FLATTENED`)
+starts with `reviewedAt = null`; support opens it at `/admin/zacerneni` and approves it (then
+shareable) or rejects it (superseded, never shareable). Only approved copies can go into a grant or
+be attached in a channel (`SHAREABLE_REDACTED` in `lib/domain/visibility.ts`). Audit rows:
+`document.redacted`, `document.redaction.open/APPROVED/REJECTED`.
 
 ## Demo accounts
 

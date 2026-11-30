@@ -121,7 +121,14 @@ export async function OfferDetailPage({
           </div>
           <Summary offer={result.offer} dict={dict} locale={locale} />
           {result.offer.own ? (
-            <p className="mt-6 text-sm text-ink/70">{t(dict, "panel.offers.own", {}, locale)}</p>
+            <div className="mt-6 flex flex-col items-start gap-2 text-sm">
+              <p className="text-ink/70">{t(dict, "panel.offers.own", {}, locale)}</p>
+              {type === "COLLECT" ? (
+                <Link href={`/${locale}/panel/vymahat/${result.offer.id}`} className="text-[13px] underline hover:text-accent">
+                  {t(dict, "panel.offers.proposals", {}, locale)}
+                </Link>
+              ) : null}
+            </div>
           ) : result.offer.interested ? (
             <form action={expressInterestAction} className="mt-6 flex flex-col items-start gap-2">
               <input type="hidden" name="locale" value={locale} />

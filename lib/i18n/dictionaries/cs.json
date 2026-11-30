@@ -420,6 +420,16 @@
       "invoiceNumber": "Číslo faktury",
       "invoiceLink": "Zobrazit fakturu",
       "settledBanner": "Tento případ byl vyúčtován — faktura za provizi je k dispozici níže."
+    },
+    "offer": {
+      "title": "Nabídka vymáhání",
+      "propose": "Navrhnout podmínky",
+      "proposeNote": "Návrh je zdarma a nic nezavazuje. Vlastník nabídky porovná návrhy agentur a vybere jeden; dohoda vznikne až potvrzením stejné verze oběma stranami.",
+      "current": "Váš aktuální návrh",
+      "status": "Stav",
+      "version": "Verze",
+      "refused": "Akci nelze provést ({code}).",
+      "update": "Změnit návrh"
     }
   },
   "admin": {
@@ -1394,7 +1404,8 @@
         "DISPUTED": "sporná",
         "TITLE": "přiznaná titulem"
       },
-      "openChannel": "Otevřít kanál"
+      "openChannel": "Otevřít kanál",
+      "proposals": "Návrhy agentur"
     },
     "channel": {
       "title": "Kanál",
@@ -1571,7 +1582,15 @@
         "submit": "Požádat o zrušení",
         "requested": "Žádost o zrušení byla odeslána podpoře.",
         "cancelled": "Dohodu zrušila podpora. Přístupy ke sdíleným podkladům skončily; historie a poplatek zůstávají v evidenci."
-      }
+      },
+      "fixedCosts": "Fixní náklady agentury",
+      "scope": "Rozsah",
+      "scopes": {
+        "AMICABLE": "Mimosoudní vymáhání",
+        "AMICABLE_PLUS_LEGAL": "Mimosoudní i soudní vymáhání"
+      },
+      "durationDays": "Doba mandátu (dní)",
+      "days": "{n} dní"
     },
     "intake": {
       "newCase": "Nový případ",
@@ -1696,6 +1715,16 @@
         "PACKAGE_EXHAUSTED": "Balíček je vyčerpaný, automatické SMS se neodesílají.",
         "PACKAGE_EXPIRED": "Balíček propadl, automatické SMS se neodesílají."
       }
+    },
+    "proposals": {
+      "title": "Návrhy agentur",
+      "intro": "Všechny návrhy agentur k této nabídce vymáhání, od nejstaršího. Agentury jsou do potvrzení dohody uvedeny pod pseudonymem.",
+      "empty": "Zatím žádný návrh.",
+      "back": "Zpět na nabídku",
+      "proposedAt": "Navrženo",
+      "updatedAt": "Poslední změna",
+      "pick": "Vybrat a otevřít dohodu",
+      "pickNote": "Výběr nic neschvaluje ani nerezervuje. Ostatní návrhy zůstávají otevřené; dohoda vznikne až potvrzením stejné verze oběma stranami."
     }
   },
   "qr": {

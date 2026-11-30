@@ -237,6 +237,7 @@ export default async function AdminCaseDetailPage({
         </form>
       ) : null}
 
+      {/* Admin award is the old flow (C02): new cases are agreed by the owner and the agency. */}
       {(kase.status === "OPEN_FOR_BIDS" || kase.status === "BIDDING_CLOSED") && kase.listing ? (
         <section>
           <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
@@ -255,7 +256,7 @@ export default async function AdminCaseDetailPage({
                     <th>{t(dict, "admin.caseDetail.scope", {}, locale)}</th>
                     <th>{t(dict, "admin.caseDetail.estimatedDays", {}, locale)}</th>
                     <th>{t(dict, "admin.caseDetail.score", {}, locale)}</th>
-                    {kase.status === "BIDDING_CLOSED" ? <th /> : null}
+                    {kase.status === "BIDDING_CLOSED" && kase.origin === "LEGACY" ? <th /> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -266,7 +267,7 @@ export default async function AdminCaseDetailPage({
                       <td>{b.scope}</td>
                       <td className="font-mono">{b.estimatedDays ?? "—"}</td>
                       <td className="font-mono">{b.score ?? "—"}</td>
-                      {kase.status === "BIDDING_CLOSED" ? (
+                      {kase.status === "BIDDING_CLOSED" && kase.origin === "LEGACY" ? (
                         <td>
                           <form action={awardCaseAction}>
                             <input type="hidden" name="caseId" value={kase.id} />

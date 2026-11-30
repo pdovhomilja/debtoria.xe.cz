@@ -286,6 +286,8 @@ export async function awardCase(i: {
     where: { id: i.caseId },
     include: { listing: true, ownerOrg: true },
   });
+  // C04: admin award is the old flow; new cases are agreed by the owner and the agency (T13).
+  if (kase.origin !== "LEGACY") throw new Error(`ADMIN_AWARD_RETIRED: case ${i.caseId} is not a legacy case`);
   if (!kase.listing) throw new Error(`Case ${i.caseId} has no listing`);
 
   if (kase.status === "OPEN_FOR_BIDS") {

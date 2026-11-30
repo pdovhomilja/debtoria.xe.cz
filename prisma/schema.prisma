@@ -1245,8 +1245,35 @@ model Deal {
   updatedAt         DateTime      @updatedAt
   versions          DealVersion[]
   handover          Handover?
+  cancellations     CancellationRequest[]
 
   @@index([offerId, counterpartyOrgId])
+}
+
+// Cancellation after agreement (A19, spec §6, Config.d7): either side's owner files a request with a
+// reason, support decides with a reason. Approved → the deal is CANCELLED and any fee change is a
+// FeeCorrection whose idempotency key derives from the decision's key. Nothing is deleted.
+enum CancellationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model CancellationRequest {
+  id               String             @id @default(cuid())
+  dealId           String
+  deal             Deal               @relation(fields: [dealId], references: [id])
+  requestedById    String
+  requestedByOrgId String
+  reason           String
+  status           CancellationStatus @default(PENDING)
+  decidedById      String?
+  decisionReason   String?
+  decidedAt        DateTime?
+  idempotencyKey   String?            @unique // the decision's key: a replay returns the stored result
+  createdAt        DateTime           @default(now())
+
+  @@index([dealId])
 }
 
 model DealVersion {

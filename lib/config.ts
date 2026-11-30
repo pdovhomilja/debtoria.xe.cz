@@ -25,6 +25,8 @@ const schemas = {
     revealPartiesAt: z.enum(["U2_CONFIRMATION", "NEVER"]),
     handoverPackage: z.enum(["LISTED_DOCS_ONLY"]),
   }),
+  // D7 cancellation and retention (spec §9): after AGREED only support cancels, with a reason; no deletion while retention is null.
+  d7: z.object({ cancelAfterAgreed: z.enum(["SUPPORT_WITH_REASON"]), retention: z.null() }),
   // Panel sections SPRAVOVAT / VYMÁHAT / PRODAT; off = "Připravujeme" and FEATURE_DISABLED.
   modules: z.object({ manage: z.boolean(), collect: z.boolean(), sell: z.boolean() }),
 };

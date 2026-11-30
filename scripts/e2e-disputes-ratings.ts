@@ -2,25 +2,20 @@
 // creditor+agency+case, drives it to PARTIALLY_RECOVERED, raises a dispute as
 // the debtor (stand-in row), exercises Task 12's admin resolution loop (markUnderReview,
 // addDisputeMessage as admin + creditor, resolveDispute back to the prior
-// state), then drives the case on to SETTLED and exercises rateAgency.
+// state), then drives the case on to RECOVERED and reconciles its payments.
+// LEGACY flow: the case is created with origin LEGACY (admin award only works
+// there since C04). Settlement and the SETTLED-case rating were removed with
+// the commission (C04): no new CommissionLedger rows are written anywhere.
 // Run with: npx tsx scripts/e2e-disputes-ratings.ts
 import { db } from "@/lib/db";
 import { validateCase, placeBid, awardCase, onAwardSigned } from "@/lib/services/marketplace";
 import { completeCeremony } from "@/lib/services/signing";
 import { agencyOnboard, recordDebtorPayment } from "@/lib/services/collection";
 import { markUnderReview, addDisputeMessage, resolveDispute } from "@/lib/services/disputes";
-import { reconcilePayment, settleCase } from "@/lib/services/payments";
-import { rateAgency } from "@/lib/services/ratings";
+import { reconcilePayment } from "@/lib/services/payments";
 
 async function main() {
   const stamp = Date.now();
-
-  await db.pricingRule.createMany({
-    data: [
-      { countryCode: "CZ", minAmount: "0.00", maxAmount: "9999.99", platformPct: "25.00", active: true },
-      { countryCode: "CZ", minAmount: "10000.00", maxAmount: null, platformPct: "20.00", active: true },
-    ],
-  });
 
   const creditorOrg = await db.organization.create({
     data: { type: "COMPANY", legalName: `E2E Creditor ${stamp}`, countryCode: "CZ" },
@@ -57,6 +52,7 @@ async function main() {
   const kase = await db.case.create({
     data: {
       reference: `CZ-2026-E2EDISPUTE${stamp}`,
+      origin: "LEGACY",
       ownerOrgId: creditorOrg.id,
       debtorId: debtor.id,
       jurisdiction: "CZ",
@@ -134,7 +130,7 @@ async function main() {
   console.log("in-app notification rows written for dispute lifecycle:", notifRows.length);
   if (notifRows.length === 0) throw new Error("Expected in-app notification rows for dispute lifecycle");
 
-  // Finish paying off the case -> RECOVERED -> reconcile -> SETTLED.
+  // Finish paying off the case -> RECOVERED -> reconcile.
   await recordDebtorPayment(
     { caseId: kase.id, agencyId: agency.id, amount: "6000.00", currency: "CZK", method: "bank_transfer", receivedAt: new Date() },
     agencyUser.id,
@@ -147,26 +143,9 @@ async function main() {
   for (const p of payments) {
     await reconcilePayment(p.id, adminUser.id);
   }
-  await settleCase(kase.id, adminUser.id);
-  current = await db.case.findUniqueOrThrow({ where: { id: kase.id } });
-  console.log("status after settleCase:", current.status); // SETTLED
-  if (current.status !== "SETTLED") throw new Error("Expected case to be SETTLED");
-
-  // rateAgency on the SETTLED case.
-  const rating = await rateAgency({ caseId: kase.id, orgId: creditorOrg.id, stars: 4, comment: "Good communication throughout." });
-  console.log("rating created:", { stars: rating.stars, comment: rating.comment });
-
-  const agencyRow = await db.agency.findUniqueOrThrow({ where: { id: agency.id } });
-  console.log("agency ratingAvg after 1st rating:", agencyRow.ratingAvg);
-  if (agencyRow.ratingAvg !== 4) throw new Error("Expected ratingAvg to be 4");
-
-  // Second rating for the same case+role must be rejected.
-  try {
-    await rateAgency({ caseId: kase.id, orgId: creditorOrg.id, stars: 2 });
-    throw new Error("rateAgency should have rejected a second rating for the same case");
-  } catch (e) {
-    console.log("second rating correctly rejected:", (e as Error).message);
-  }
+  const ledgers = await db.commissionLedger.count({ where: { caseId: kase.id } });
+  console.log("commission ledger rows (settlement retired, C04):", ledgers);
+  if (ledgers !== 0) throw new Error("Expected no CommissionLedger row");
 
   console.log("\nE2E OK. caseId=", kase.id, "disputeId=", dispute.id, "adminUser=", adminUser.email);
 }

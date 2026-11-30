@@ -1,26 +1,48 @@
 import { Prisma, type AppEnvironment, type DealType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { withAudit } from "@/lib/audit";
-import { moduleEnabled, type PanelModule } from "@/lib/config";
+import { ConfigMissing, ConfigNotApproved, getConfig, moduleEnabled, type PanelModule } from "@/lib/config";
+import { agencyAdmitted, entryVerdict } from "@/lib/domain/agency-entry";
 import { assertOfferTransition } from "@/lib/domain/offer-machine";
 import { buildOfferSummary, projectOffer, type OfferView } from "@/lib/domain/offer-projection";
 import { guard, guardAudited, type GuardFailure } from "@/lib/services/guard";
+import { caseInterest, pragueToday } from "@/lib/services/interest";
 
 type Refused = GuardFailure | { ok: false; code: "FEATURE_DISABLED" };
+type EntryRefused = { ok: false; code: "ENTRY_RULE" | "MISSING_REPO_RATE" };
 const DISABLED = { ok: false, code: "FEATURE_DISABLED" } as const;
 const NOT_FOUND = { ok: false, code: "NOT_FOUND" } as const;
 
 const MODULE: Record<DealType, PanelModule> = { COLLECT: "collect", SELL: "sell" };
 
+// The D4 rule (Config.d4). Missing or unapproved = no rule, so nothing passes it ("při nejasnosti nepředat").
+export async function entryRule(environment: AppEnvironment) {
+  try {
+    return await getConfig("d4", environment);
+  } catch (e) {
+    if (e instanceof ConfigMissing || e instanceof ConfigNotApproved) return null;
+    throw e;
+  }
+}
+
+// COLLECT offers are seen only by the case owner and by agencies support approved (C01).
+async function seesCollect(orgId: string, ownerOrgId: string) {
+  if (orgId === ownerOrgId) return true;
+  const agency = await db.agency.findUnique({ where: { organizationId: orgId }, select: { status: true } });
+  return agencyAdmitted(agency?.status);
+}
+
 // Publishes the case's U0 offer of this type (DRAFT → PUBLISHED), or returns the one already
-// published. SELL needs a verified acting person; COLLECT only the owner role here, its D4 entry
-// rule arrives with C01. The summary is built by whitelist (lib/domain/offer-projection.ts).
+// published. SELL needs a verified acting person. COLLECT ("Hledat agenturu", C01) needs the owner
+// role and the D4 entry rule: the minimum stage, or the owner's instruction recorded on the offer and
+// in the audit; it keeps the card's current balance. The summary is built by whitelist (lib/domain/offer-projection.ts).
 export async function publishOffer(
   userId: string | null,
   caseId: string,
   type: DealType,
   environment: AppEnvironment,
-): Promise<Refused | { ok: true; offerId: string }> {
+  opts: { clientInstruction?: boolean } = {},
+): Promise<Refused | EntryRefused | { ok: true; offerId: string }> {
   const allowed = await guardAudited(userId, type === "SELL" ? "offer.publishSell" : "offer.publishCollect", { kind: "case", caseId }, environment);
   if (!allowed.ok) return allowed;
   if (!(await moduleEnabled(MODULE[type], environment))) return DISABLED;
@@ -33,6 +55,7 @@ export async function publishOffer(
   const kase = await db.case.findUniqueOrThrow({
     where: { id: caseId },
     select: {
+      manageStage: true,
       amount: true,
       currency: true,
       dueDate: true,
@@ -42,10 +65,19 @@ export async function publishOffer(
       _count: { select: { evidence: true, versions: true } },
     },
   });
+  const clientInstruction = type === "COLLECT" && opts.clientInstruction === true;
+  let balance: string | null = null;
+  if (type === "COLLECT") {
+    const rule = await entryRule(environment);
+    if (!rule || !entryVerdict(rule, { manageStage: kase.manageStage, clientInstruction }, "PUBLISH").ok) return { ok: false, code: "ENTRY_RULE" };
+    const computed = await caseInterest(db, caseId, pragueToday());
+    if (!computed.ok) return { ok: false, code: "MISSING_REPO_RATE" };
+    balance = (computed.balance.total / 100).toFixed(2);
+  }
   const now = new Date();
   const { summary, evidenceLevel } = buildOfferSummary(
     {
-      amount: kase.amount.toString(),
+      amount: balance ?? kase.amount.toString(),
       currency: kase.currency,
       dueDate: kase.dueDate,
       debtorKind: kase.debtorKind,
@@ -55,7 +87,7 @@ export async function publishOffer(
     },
     now,
   );
-  const data = { summary, evidenceLevel, status: "PUBLISHED" as const, publishedById: userId!, publishedAt: now };
+  const data = { summary, evidenceLevel, status: "PUBLISHED" as const, publishedById: userId!, publishedAt: now, balance, clientInstructionAt: clientInstruction ? now : null };
 
   try {
     return await withAudit(async (tx) => {
@@ -64,7 +96,15 @@ export async function publishOffer(
         : await tx.offer.create({ data: { caseId, type, ...data }, select: { id: true } });
       return {
         result: { ok: true as const, offerId: offer.id },
-        audit: { actorId: userId!, action: `offer.publish${type === "SELL" ? "Sell" : "Collect"}`, entityType: "Offer", entityId: offer.id, environment, ...allowed.acting },
+        audit: {
+          actorId: userId!,
+          action: `offer.publish${type === "SELL" ? "Sell" : "Collect"}`,
+          entityType: "Offer",
+          entityId: offer.id,
+          environment,
+          ...allowed.acting,
+          ...(clientInstruction && { metadata: { clientInstruction: true } }),
+        },
       };
     });
   } catch (e) {
@@ -119,7 +159,9 @@ export async function listOffers(
   const allowed = await guard(userId, "offer.view", { kind: "org", orgId });
   if (!allowed.ok) return allowed;
   if (!(await moduleEnabled(MODULE[type], environment))) return DISABLED;
-  const rows = await db.offer.findMany({ where: PUBLISHED(type), select: VIEW_SELECT(orgId), orderBy: { publishedAt: "desc" } });
+  const agency = type === "COLLECT" ? await db.agency.findUnique({ where: { organizationId: orgId }, select: { status: true } }) : null;
+  const where = type === "COLLECT" && !agencyAdmitted(agency?.status) ? { ...PUBLISHED(type), case: { deletedAt: null, ownerOrgId: orgId } } : PUBLISHED(type);
+  const rows = await db.offer.findMany({ where, select: VIEW_SELECT(orgId), orderBy: { publishedAt: "desc" } });
   const now = new Date();
   return { ok: true, offers: rows.map((r) => projectOffer(r, { viewerOrgId: orgId, interested: r.channels.length > 0 }, now)) };
 }
@@ -134,7 +176,7 @@ export async function readOffer(
   const allowed = await guard(userId, "offer.view", { kind: "org", orgId });
   if (!allowed.ok) return allowed;
   const row = await db.offer.findFirst({ where: { id: offerId, ...PUBLISHED() }, select: VIEW_SELECT(orgId) });
-  if (!row) return NOT_FOUND;
+  if (!row || (row.type === "COLLECT" && !(await seesCollect(orgId, row.case.ownerOrgId)))) return NOT_FOUND;
   if (!(await moduleEnabled(MODULE[row.type], environment))) return DISABLED;
   return { ok: true, offer: projectOffer(row, { viewerOrgId: orgId, interested: row.channels.length > 0 }, new Date()) };
 }
@@ -150,7 +192,7 @@ export async function expressInterest(
   const allowed = await guard(userId, "offer.interest", { kind: "org", orgId });
   if (!allowed.ok) return allowed;
   const offer = await db.offer.findFirst({ where: { id: offerId, ...PUBLISHED() }, select: { type: true, case: { select: { ownerOrgId: true } } } });
-  if (!offer) return NOT_FOUND;
+  if (!offer || (offer.type === "COLLECT" && !(await seesCollect(orgId, offer.case.ownerOrgId)))) return NOT_FOUND;
   if (!(await moduleEnabled(MODULE[offer.type], environment))) return DISABLED;
   if (offer.case.ownerOrgId === orgId) return { ok: false, code: "OWN_OFFER" };
 

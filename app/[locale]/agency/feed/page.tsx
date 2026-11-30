@@ -5,20 +5,47 @@ import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { requireAgency } from "@/lib/authz";
 import { eligibleListings } from "@/lib/services/marketplace";
+import { env } from "@/lib/env";
+import { listOffers } from "@/lib/services/offers";
+import { Summary } from "@/app/[locale]/(panel)/panel/_offers/offer-pages";
+import { Card } from "@/components/ui";
 
 export default async function AgencyFeedPage({ params }: PageProps<"/[locale]/agency/feed">) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const { agency } = await requireAgency();
+  const { user, agency } = await requireAgency();
   const dict = await getDictionary(locale);
 
   const listings = await eligibleListings(agency.id);
+  // COLLECT offers (C01): the U0 summary only, for agencies support approved.
+  const collect = await listOffers(user.id, agency.organizationId, "COLLECT", env.APP_ENV);
+  const offers = collect.ok ? collect.offers : [];
 
   return (
     <div className="flex flex-col gap-10">
       <h1 className="font-display text-[clamp(40px,5vw,72px)] font-medium leading-[0.85] tracking-[-0.03em]">
         {t(dict, "agency.feed.title", {}, locale)}.
       </h1>
+
+      <section>
+        <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+          <span>{t(dict, "agency.feed.collectTitle", {}, locale)}</span>
+          <span aria-hidden>({offers.length})</span>
+        </div>
+        {offers.length === 0 ? (
+          <p className="py-4 text-[12px] text-ink/70">{t(dict, "agency.feed.collectEmpty", {}, locale)}</p>
+        ) : (
+          <ul className="grid gap-4 py-4 md:grid-cols-2">
+            {offers.map((o) => (
+              <li key={o.id} data-offer-id={o.id}>
+                <Card>
+                  <Summary offer={o} dict={dict} locale={locale} />
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section>
         <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">

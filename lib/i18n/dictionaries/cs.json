@@ -292,7 +292,9 @@
       "evidence": "Důkazy",
       "closesIn": "Konec",
       "myBid": "Vaše nabídka",
-      "viewBid": "Zobrazit / nabídnout"
+      "viewBid": "Zobrazit / nabídnout",
+      "collectTitle": "Nabídky VYMÁHAT",
+      "collectEmpty": "Žádné nabídky k vymáhání."
     },
     "listing": {
       "title": "Detail nabídkového řízení",
@@ -1332,6 +1334,17 @@
           "FORBIDDEN": "Na tuto akci nemáte oprávnění."
         },
         "issued": "Vydáno advokátem {firm}, {date}"
+      },
+      "searchAgency": {
+        "title": "Hledat agenturu",
+        "intro": "Zveřejní nabídku VYMÁHAT z tohoto případu s aktuálním zůstatkem. Agentury uvidí jen souhrn bez jmen a dokumentů.",
+        "button": "Hledat agenturu",
+        "instruction": "Pokyn klienta: předat agentuře i před fází určenou pravidlem vstupu",
+        "refused": {
+          "ENTRY_RULE": "Případ ještě nesplňuje pravidlo vstupu agentury (fáze správy nebo pokyn klienta).",
+          "MISSING_REPO_RATE": "Chybí repo sazba ČNB pro výpočet úroků, zůstatek nelze určit.",
+          "other": "Akci nelze provést ({code})."
+        }
       }
     },
     "offers": {

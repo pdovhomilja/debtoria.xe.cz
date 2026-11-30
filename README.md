@@ -140,8 +140,8 @@ A case reaches the marketplace as an `Offer` (U0, `lib/services/offers.ts`): typ
 (VYMÁHAT) or `SELL` (PRODAT), status `DRAFT → PUBLISHED → CLOSED` (`lib/domain/offer-machine.ts`), at
 most one open offer per case and type (partial unique index); concurrent publishes return the same
 offer and concurrent closes are a no-op. `publishOffer` is the owner's action: SELL needs the verified
-acting person (identity + representation), COLLECT only the owner role until C01 adds the D4 entry
-rule; a worker is refused. Its `summary` is built by whitelist in `lib/domain/offer-projection.ts`
+acting person (identity + representation), COLLECT the owner role and the D4 entry rule (below); a
+worker is refused. Its `summary` is built by whitelist in `lib/domain/offer-projection.ts`
 and passes the same whitelist again on every read: amount band, days past due (counted
 from the due date, 0 while the claim is not yet due), claim type
 (`debtorKind`), the debtor's district (only `address.district`; there is no fallback to city or
@@ -152,8 +152,25 @@ references. Logged-in panel users see published offers at `/panel/vymahat/nabidk
 `/panel/prodat/nabidky` (a visitor gets the login page); both follow the `modules` switch of their
 section. "Mám zájem" (owner of the interested firm, not a worker, not on its own offer) opens one
 `Channel` per offer and firm; repeated or concurrent clicks return the same channel and nothing
-chargeable is created and the button leads to the channel. There is no publish button yet:
-"Hledat agenturu" (C01) and "Prodat" (D01) on the case card call `publishOffer`.
+chargeable is created and the button leads to the channel. "Prodat" (D01) has no button yet.
+
+Manage → Collect (C01). "Hledat agenturu" on the case card overview (`/panel/pripady/[id]`, action in
+`panel/vymahat/actions.ts`) publishes the COLLECT offer of the same case: no new case or claim item,
+and `Offer.balance` keeps the card's balance at that moment (claim items, interest, § 3 costs minus
+payments; a missing repo rate refuses with `MISSING_REPO_RATE`); the summary's amount band is built
+from that balance. The D4 entry rule (`Config.d4`, migration `collect_offer_entry` seeds TEST rows:
+`LAWSUIT_DRAFTED`, client instruction allowed, manual check on; pure rule in
+`lib/domain/agency-entry.ts`) is checked at publish and again in the handover's first step: the
+case is at or past `minManageStage` on the SPRAVOVAT path (exits PAID, WRITTEN_OFF, SOLD, LEGACY never
+count), or the owner ticked "Pokyn klienta" and the rule allows instructions (stored as
+`Offer.clientInstructionAt`, audited as `offer.publishCollect` with `metadata.clientInstruction`).
+`minManageStage: null` allows publishing and blocks every handover; a missing or unapproved d4 row
+blocks both. Refusal code: `ENTRY_RULE` (handover: `BLOCKED`, `lastError` "PACKAGE: ENTRY_RULE").
+Only the owner and agencies with `Agency.status = approved` (the existing manual vetting;
+`manualAgencyCheck` has no automatic alternative, so it relaxes nothing) see a COLLECT offer: other
+firms, including pending agencies, get an empty list and `NOT_FOUND` on read and "Mám zájem". Approved
+agencies see the U0 summaries on `/agency/feed`; an agency suspended before the handover is blocked
+with `ENTRY_RULE`.
 
 Channel messages (A12, `lib/services/channels.ts`, page `/panel/kanal/[id]`): until U1 (an
 `AccessGrant` both sides signed, not revoked, not expired) only

@@ -32,14 +32,19 @@ export async function setD1(db: PrismaClient, sell: number) {
 
 // A deal on any case: the owner publishes a COLLECT offer, the counterparty clicks "Mám zájem" and
 // proposes terms. Returns the first version (for tests that only need something to approve).
+// C01: only an approved agency sees a COLLECT offer, so the counterparty's firm becomes one, and the
+// owner publishes with a recorded client instruction, which passes the seeded D4 rule at any stage.
 export async function dealOnCase(db: PrismaClient, caseId: string, owner: { user: { id: string } }, cp: { user: { id: string }; org: { id: string } }) {
   const { publishOffer, expressInterest } = await import("@/lib/services/offers");
   const { proposeTerms } = await import("@/lib/services/deals");
   const value = { feeScheduleVersion: { COLLECT: 1, SELL: 1 } };
   await db.config.upsert({ where: { key_environment: { key: "modules", environment: "sandbox" } }, update: {}, create: { key: "modules", environment: "sandbox", value: { manage: true, collect: true, sell: true } } });
   await db.config.upsert({ where: { key_environment: { key: "d1", environment: "sandbox" } }, update: {}, create: { key: "d1", environment: "sandbox", value } });
+  const d4 = { minManageStage: "LAWSUIT_DRAFTED", allowOnClientInstruction: true, manualAgencyCheck: true };
+  await db.config.upsert({ where: { key_environment: { key: "d4", environment: "sandbox" } }, update: {}, create: { key: "d4", environment: "sandbox", value: d4 } });
+  await db.agency.upsert({ where: { organizationId: cp.org.id }, update: {}, create: { organizationId: cp.org.id, status: "approved" } });
   await seedPriceList(db);
-  const offer = await publishOffer(owner.user.id, caseId, "COLLECT", "sandbox");
+  const offer = await publishOffer(owner.user.id, caseId, "COLLECT", "sandbox", { clientInstruction: true });
   if (!offer.ok) throw new Error(offer.code);
   const ch = await expressInterest(cp.user.id, cp.org.id, offer.offerId, "sandbox");
   if (!ch.ok) throw new Error(ch.code);

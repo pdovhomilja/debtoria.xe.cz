@@ -292,7 +292,9 @@
       "evidence": "Evidence",
       "closesIn": "Closes",
       "myBid": "Your bid",
-      "viewBid": "View / bid"
+      "viewBid": "View / bid",
+      "collectTitle": "COLLECT offers",
+      "collectEmpty": "No collection offers."
     },
     "listing": {
       "title": "Listing detail",
@@ -1331,6 +1333,17 @@
           "FORBIDDEN": "You are not allowed to do this."
         },
         "issued": "Issued by attorney {firm}, {date}"
+      },
+      "searchAgency": {
+        "title": "Find an agency",
+        "intro": "Publishes a COLLECT offer of this case with the current balance. Agencies see only a summary without names or documents.",
+        "button": "Find an agency",
+        "instruction": "Client instruction: hand over to an agency before the stage set by the entry rule",
+        "refused": {
+          "ENTRY_RULE": "The case does not meet the agency entry rule yet (management stage or client instruction).",
+          "MISSING_REPO_RATE": "A ČNB repo rate is missing for the interest, so the balance cannot be set.",
+          "other": "This action cannot be done ({code})."
+        }
       }
     },
     "offers": {

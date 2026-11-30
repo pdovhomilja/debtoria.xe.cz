@@ -3,10 +3,12 @@ import { db } from "@/lib/db";
 import { auditTx } from "@/lib/audit";
 import { ConfigMissing, ConfigNotApproved, getConfig, type ConfigKey, type ConfigValue } from "@/lib/config";
 import { assertDealTransition } from "@/lib/domain/deal-machine";
+import { agencyAdmitted, entryVerdict } from "@/lib/domain/agency-entry";
 import type { DealTerms } from "@/lib/domain/deal-terms";
 import { fakeBillingProvider } from "@/lib/providers/fakes/billing";
 import type { BillingProvider } from "@/lib/providers/types";
 import { guard, guardAudited, type Acting, type GuardFailure } from "@/lib/services/guard";
+import { entryRule } from "@/lib/services/offers";
 
 // Handover U3 (spec §6, A18). After AGREED each deal gets one Handover row with the ordered steps of
 // its type. Every step is idempotent and keyed by the deal: the package snapshot and the purchase
@@ -31,7 +33,7 @@ const STEPS: Record<DealType, StepKey[]> = {
 };
 
 type Outcome = { done: Record<string, string> } | { waiting: string } | { failed: string };
-type Ctx = { dealId: string; agreedVersionId: string; type: DealType; terms: DealTerms; environment: AppEnvironment; billing: BillingProvider };
+type Ctx = { dealId: string; agreedVersionId: string; type: DealType; offerId: string; counterpartyOrgId: string; terms: DealTerms; environment: AppEnvironment; billing: BillingProvider };
 type Tx = Prisma.TransactionClient;
 type Deal = { id: string; status: DealStatus; counterpartyOrgId: string; agreedVersionId: string | null; offerId: string; offer: { type: DealType; caseId: string } };
 
@@ -59,9 +61,22 @@ async function purchasePriceRecord(ctx: Ctx) {
   return db.purchasePriceRecord.findUniqueOrThrow({ where: { dealId: ctx.dealId }, include: { evidenceDocVersion: { select: { reviewedAt: true } } } });
 }
 
+// COLLECT (C01, T05): the D4 entry rule is checked again at handover (current stage, or the
+// instruction recorded at publishing), and the agency must still be approved by support.
+async function agencyMayEnter(ctx: Ctx): Promise<boolean> {
+  const [rule, offer, agency] = await Promise.all([
+    entryRule(ctx.environment),
+    db.offer.findUniqueOrThrow({ where: { id: ctx.offerId }, select: { clientInstructionAt: true, case: { select: { manageStage: true } } } }),
+    db.agency.findUnique({ where: { organizationId: ctx.counterpartyOrgId }, select: { status: true } }),
+  ]);
+  if (!rule || !agencyAdmitted(agency?.status)) return false;
+  return entryVerdict(rule, { manageStage: offer.case.manageStage, clientInstruction: offer.clientInstructionAt !== null }, "HANDOVER").ok;
+}
+
 const HANDLERS: Record<StepKey, (ctx: Ctx) => Promise<Outcome>> = {
   // The documents listed in the agreed version, snapshotted once. D3 NEVER → no handover ("při nejasnosti nepředat").
   async PACKAGE(ctx) {
+    if (ctx.type === "COLLECT" && !(await agencyMayEnter(ctx))) return { failed: "ENTRY_RULE" };
     if ((await config("d3", ctx.environment)).revealPartiesAt === "NEVER") return { failed: "PARTIES_NOT_REVEALED" };
     await db.handoverPackage.createMany({ data: { dealId: ctx.dealId, docVersionIds: ctx.terms.packageDocVersionIds, fields: [] }, skipDuplicates: true });
     const pkg = await db.handoverPackage.findUniqueOrThrow({ where: { dealId: ctx.dealId }, select: { id: true } });
@@ -227,7 +242,16 @@ export async function runHandover(
   let h = await start(deal, userId, allowed.acting, environment);
   if (!h) return DEAL_CLOSED;
   const { terms } = await db.dealVersion.findUniqueOrThrow({ where: { id: deal.agreedVersionId! }, select: { terms: true } });
-  const ctx: Ctx = { dealId: deal.id, agreedVersionId: deal.agreedVersionId!, type: deal.offer.type, terms: terms as DealTerms, environment, billing };
+  const ctx: Ctx = {
+    dealId: deal.id,
+    agreedVersionId: deal.agreedVersionId!,
+    type: deal.offer.type,
+    offerId: deal.offerId,
+    counterpartyOrgId: deal.counterpartyOrgId,
+    terms: terms as DealTerms,
+    environment,
+    billing,
+  };
   for (const step of h.steps as Step[]) {
     if (h.status === "DONE") break;
     if (step.status === "DONE") continue;

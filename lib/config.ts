@@ -46,6 +46,17 @@ const schemas = {
         }),
       )
       .default([]),
+    // One-off working drafts for a plan that does not include them (B13): docType = DocumentTemplate type.
+    documents: z
+      .array(
+        z.object({
+          docType: z.string().min(1),
+          price: z.string().regex(/^\d+\.\d{2}$/),
+          currency: z.string().length(3),
+          vatPct: z.string().regex(/^\d+\.\d{2}$/),
+        }),
+      )
+      .default([]),
   }),
   // Panel sections SPRAVOVAT / VYMÁHAT / PRODAT; off = "Připravujeme" and FEATURE_DISABLED.
   modules: z.object({ manage: z.boolean(), collect: z.boolean(), sell: z.boolean() }),

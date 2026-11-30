@@ -24,6 +24,11 @@ const SCHEDULES = [
     { side: "COUNTERPARTY", amount: "400.00", currency: "CZK" },
   ],
 ];
+// O1 + O2: FREE gets the reminder and the claim statement; every paid plan gets every SPRAVOVAT document.
+// A working draft a plan does not include is a one-off order (B13, Config.d6.documents).
+const FREE_DOCS = ["CLAIM_STATEMENT", "REMINDER"];
+const PAID_DOCS = [...FREE_DOCS, "PRESUIT_DRAFT", "LAWSUIT_DRAFT", "EVIDENCE_LIST"];
+
 const DEAL_TYPES: DealType[] = ["COLLECT", "SELL"];
 
 export async function seedPriceList(db: PrismaClient) {
@@ -40,7 +45,7 @@ export async function seedPriceList(db: PrismaClient) {
           priceYearly: monthly === null ? null : (monthly * 10).toFixed(2), // annual = 10 × monthly
           vatPct: VAT_PCT,
           trialDays: monthly ? 14 : 0, // trial on self-checkout paid plans only
-          includedDocTypes: [],
+          includedDocTypes: code === "FREE" ? FREE_DOCS : PAID_DOCS,
           environment,
         },
       });

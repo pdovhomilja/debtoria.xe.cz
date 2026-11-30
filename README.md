@@ -273,12 +273,27 @@ An authorised controller gets a case's audit trail from support (A20, `lib/servi
 `GET /api/admin/audit-export?caseId=…&reason=…[&format=csv]`, form "Export auditu případu" on
 `/admin/audit`). Support or admin only, and a reason is required. Each export writes an
 `audit.export` audit row (who, reason) and an `ExportLog` row (`AUDIT_EXPORT`). The export is one flat
-table. `chain` rows walk case → documents → offers → channels → U1 grants → deals → versions →
+table. `chain` rows walk case → claim items → documents → offers → channels → U1 grants → deals → versions →
 approvals → fee charges → handover → rights, each with its parent's ID. Approvals carry user, org,
 identity verification, representation and version. `audit` rows are every `AuditLog` row about an ID
 of that chain (or with one of its versions). It holds IDs and hashes only: document sha256, terms hash,
-and sha256 of each audit row's metadata and reason. No names, no e-mails, no text. The chain starts at
-the case until claim items exist (B01).
+and sha256 of each audit row's metadata and reason. No names, no e-mails, no text.
+
+A SPRAVOVAT case starts in the intake wizard (B01, `lib/services/claims.ts`, "Nový případ" on
+`/panel/spravovat` → `/panel/spravovat/novy`). Step 1: the debtor and its kind (`debtorKind`
+BUSINESS/CONSUMER, chosen by the user) → a `DRAFT` case (`origin = MANUAL`) with the owner's
+`CaseRight`. Step 2: each invoice is typed by hand next to its PDF (the app reads nothing from the file);
+the PDF becomes an `OWNER_ONLY` `DocumentVersion` (`invoice`) and the item a `ClaimItem` (invoice number =
+`sourceId`, `sourceSystem = manual`, principal, issue and due date). `Case.amount` and `Case.dueDate`
+are the cached total and the earliest due date. Step 3: the user confirms each item ("Potvrdit"), then
+activates the case: `DRAFT → ACTIVE` writes the case's one `CaseSlot` (calendar month in
+Europe/Prague, `caseId` unique, never updated or deleted: DB trigger); activating again returns the same
+slot. One invoice number exists once per owner (`ClaimItem @@unique([ownerOrgId, sourceSystem,
+sourceId])`, across all its cases): entering it again (any file, any case) creates nothing and the
+wizard says in which case it already is, with a form to correct that item ("Opravit a potvrdit"; the
+correction counts as its confirmation). Owners create and activate; an assigned worker may add, correct
+and confirm items. Audit rows: `case.create`, `claim.add`, `claim.update`, `claim.confirm`,
+`case.activate`. Monthly limits per plan come with B02.
 
 ## Demo accounts
 
@@ -297,6 +312,9 @@ message if they're unset). The seed refuses to run when `NODE_ENV=production` un
 The seed also creates the CZ/SK `PricingRule` matrix and one demo case (`CZ-2026-000001`,
 45 000 CZK, ~120 days overdue) already `OPEN_FOR_BIDS` with one bid from Inkaso Praha, so the
 admin/agency/creditor dashboards have something to show immediately.
+It also builds F1 for the creditor through the intake service: the synthetic copy of the BMW case
+(`prisma/f1.ts`: invented debtor, four invoices of 100 000 Kč due 2026-06-29, 07-27, 08-31, 09-28,
+oral order), `ACTIVE` with one slot, 400 000 Kč. A rerun finds F1's invoice numbers and leaves it as is.
 
 ## Demo walkthrough (manual click-path)
 

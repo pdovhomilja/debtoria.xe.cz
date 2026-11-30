@@ -1394,6 +1394,7 @@
       "vat": "excl. VAT {pct} %",
       "trial": "Try {days} days free",
       "pay": "Pay (sandbox)",
+      "portal": "Manage payments and invoices",
       "result": {
         "TRIAL_STARTED": "Your trial has started.",
         "PAID": "Paid, the plan is active.",
@@ -1404,7 +1405,9 @@
         "NOT_FOUND": "The plan does not exist.",
         "IDENTITY_REQUIRED": "Only a person with a verified identity can order a plan.",
         "REPRESENTATION_REQUIRED": "Only a person with a verified representation of the firm can order a plan.",
-        "FORBIDDEN": "You are not allowed to do this."
+        "FORBIDDEN": "You are not allowed to do this.",
+        "CHECKOUT_PENDING": "We are confirming the payment. The plan becomes active as soon as the payment gateway confirms it.",
+        "PORTAL_UNAVAILABLE": "Payment management is unavailable right now, please try again later."
       }
     }
   },

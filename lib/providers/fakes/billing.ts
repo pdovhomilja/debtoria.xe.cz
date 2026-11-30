@@ -27,7 +27,7 @@ export class FakeBillingProvider implements BillingProvider {
     this.calls++;
     if (this.outage) throw new Error("fake billing outage");
     this.checkouts.push(i);
-    return { providerRef: `fake-sub-${this.checkouts.length}-${i.orgId}` };
+    return { paid: true as const, providerRef: `fake-sub-${this.checkouts.length}-${i.orgId}` };
   }
 }
 

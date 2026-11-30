@@ -136,6 +136,23 @@ ENTERPRISE (individual price), annual = 10 × monthly, 14-day trial on paid self
 counterparty. `/admin/ucetnictvi` (admin and support) shows counts and sums per ledger, kind and
 currency, read-only.
 
+A case reaches the marketplace as an `Offer` (U0, `lib/services/offers.ts`): type `COLLECT`
+(VYMÁHAT) or `SELL` (PRODAT), status `DRAFT → PUBLISHED → CLOSED`, at most one open offer per case
+and type (partial unique index). `publishOffer` is the owner's action: SELL needs the verified
+acting person (identity + representation), COLLECT only the owner role until C01 adds the D4 entry
+rule; a worker is refused. Its `summary` is built by whitelist in `lib/domain/offer-projection.ts`
+and passes the same whitelist again on every read: amount band, days past due, claim type
+(`debtorKind`), the debtor's district (only `address.district`; there is no fallback to city or
+street, and today's case form records only a city, so the district shows "neuvedeno"), dispute
+state and evidence level (`DISPUTED` if disputed, `DOCUMENTED` if the case has evidence or document
+versions, else `CLAIMED`). Never names, IČ, addresses, file names, document, case IDs or
+references. Logged-in panel users see published offers at `/panel/vymahat/nabidky` and
+`/panel/prodat/nabidky` (a visitor gets the login page); both follow the `modules` switch of their
+section. "Mám zájem" (owner of the interested firm, not a worker, not on its own offer) opens one
+`Channel` per offer and firm; repeated or concurrent clicks return the same channel and nothing
+chargeable is created. Messages in the channel arrive with A12. There is no publish button yet:
+"Hledat agenturu" (C01) and "Prodat" (D01) on the case card call `publishOffer`.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

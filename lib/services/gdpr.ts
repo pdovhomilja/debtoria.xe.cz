@@ -155,12 +155,20 @@ export async function eraseSubject(email: string, adminId: string): Promise<void
 // Retention sweep: cases CLOSED for longer than RETENTION_YEARS have their
 // debtor's PII anonymized. Called from an admin button today; a worker can
 // call it on a schedule later.
+// Legacy cases only (E06, spec O11): Config.d7.retention is null (its schema
+// allows nothing else), and no deletion runs on v1 entities until D7 is
+// decided. A debtor who also has a v1 case is left alone too.
 export async function purgeExpired(): Promise<{ purged: number }> {
   const cutoff = new Date();
   cutoff.setFullYear(cutoff.getFullYear() - RETENTION_YEARS);
 
   const cases = await db.case.findMany({
-    where: { status: "CLOSED", updatedAt: { lt: cutoff }, debtor: { name: { not: "ERASED" } } },
+    where: {
+      status: "CLOSED",
+      origin: "LEGACY",
+      updatedAt: { lt: cutoff },
+      debtor: { name: { not: "ERASED" }, cases: { every: { origin: "LEGACY" } } },
+    },
     select: { id: true, debtorId: true },
   });
 

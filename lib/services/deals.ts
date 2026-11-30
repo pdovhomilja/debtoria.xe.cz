@@ -238,10 +238,19 @@ export async function approveDeal(
   const side: DealSide = orgId === deal.counterpartyOrgId ? "COUNTERPARTY" : "OWNER";
 
   const first = await db.$transaction(async (tx) => {
+    // The final step goes to confirmDeal before any terms sync: its fee-schedule and production config
+    // checks must answer (FEE_SCHEDULE_CHANGED, CONFIG_NOT_APPROVED), not a new version written here.
+    // Agreed meanwhile (a second click that lost the race): confirmDeal answers with the stored result.
+    await tx.$queryRaw`SELECT id FROM "Deal" WHERE id = ${deal.id} FOR UPDATE`;
+    const now = await tx.deal.findUniqueOrThrow({ where: { id: deal.id }, select: { status: true, currentVersionId: true } });
+    if (now.status === "AGREED") return "FINAL" as const;
+    if (OPEN_DEAL.includes(now.status) && now.currentVersionId === dealVersionId) {
+      const sides = await tx.approval.findMany({ where: { dealVersionId }, select: { side: true } });
+      if (approvalStep(sides.map((a) => a.side), side) === "FINAL") return "FINAL" as const;
+    }
+
     const synced = await syncDeal(tx, deal.id, userId, allowed.acting, environment);
     if (!synced.ok) return synced;
-    // Agreed meanwhile (a second click that lost the race): confirmDeal answers with the stored result.
-    if (synced.deal.status === "AGREED") return "FINAL" as const;
     if (!OPEN_DEAL.includes(synced.deal.status)) return DEAL_CLOSED;
     if (synced.version.id !== dealVersionId) return STALE_VERSION;
 

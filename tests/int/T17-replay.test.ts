@@ -10,6 +10,7 @@ const { proposeTerms, approveDeal, confirmDeal } = await import("@/lib/services/
 let w: DealWorld;
 let dealId: string;
 let v1: string;
+let agreed: unknown; // the original result of B's final confirmation
 
 beforeAll(async () => {
   w = await dealWorld(db);
@@ -35,6 +36,7 @@ describe("T17 double click, replays", () => {
     ]);
     expect(r1).toMatchObject({ ok: true, dealId, status: "AGREED", agreedVersionId: v1 });
     expect(r2).toEqual(r1);
+    agreed = r1;
     expect(await db.deal.count({ where: { status: "AGREED" } })).toBe(1);
     expect(await db.feeCharge.count()).toBe(1);
     expect(await db.approval.count({ where: { dealVersionId: v1 } })).toBe(2);
@@ -44,10 +46,9 @@ describe("T17 double click, replays", () => {
   it("returns the stored result to a replay after a lost response (simulated timeout), with no new row", async () => {
     const { f } = w;
     const key = (await db.approval.findFirstOrThrow({ where: { dealVersionId: v1, side: "COUNTERPARTY" } })).idempotencyKey!;
-    const first = await confirmDeal(f.B.user.id, f.B.org.id, v1, "dbl-1", "sandbox");
-    // The client timed out and never saw `first`; it sends the same request again.
+    // The client timed out and never saw the original result; it sends the same request again.
     const replay = await confirmDeal(f.B.user.id, f.B.org.id, v1, key, "sandbox");
-    expect(replay).toEqual(first);
+    expect(replay).toEqual(agreed);
     expect(replay).toMatchObject({ ok: true, dealId, agreedVersionId: v1, feeChargeIds: [(await db.feeCharge.findFirstOrThrow()).id] });
     expect(await db.feeCharge.count()).toBe(1);
     expect(await db.approval.count()).toBe(2);

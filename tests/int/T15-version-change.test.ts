@@ -66,14 +66,20 @@ const CHANGES: [string, () => Promise<void>, (s: Awaited<ReturnType<typeof readC
 ];
 
 describe("T15 change after approval → new version", () => {
-  it.each(CHANGES)("after A's approval, a change of %s makes version n+1, voids the approval, and B's approve of the old version → STALE_VERSION", async (_, change, shows) => {
+  it.each(CHANGES)("after A's approval, a change of %s makes version n+1, voids the approval, and B's approve of the old version → STALE_VERSION", async (name, change, shows) => {
     const { f } = w;
     const before = await current();
     expect(await approveDeal(f.A.user.id, f.A.org.id, before.id, "sandbox")).toEqual({ ok: true, status: "AWAITING_COUNTERPARTY" });
 
     await change();
 
-    expect(await approveDeal(f.B.user.id, f.B.org.id, before.id, "sandbox")).toEqual({ ok: false, code: "STALE_VERSION" });
+    if (name === "fee schedule") {
+      // B's click is the final confirmation: A16 refuses it with FEE_SCHEDULE_CHANGED and writes nothing;
+      // A's next write (here A's approval of the old version) makes the new version.
+      expect(await approveDeal(f.B.user.id, f.B.org.id, before.id, "sandbox")).toEqual({ ok: false, code: "FEE_SCHEDULE_CHANGED" });
+      expect((await current()).id).toBe(before.id);
+      expect(await approveDeal(f.A.user.id, f.A.org.id, before.id, "sandbox")).toEqual({ ok: false, code: "STALE_VERSION" });
+    } else expect(await approveDeal(f.B.user.id, f.B.org.id, before.id, "sandbox")).toEqual({ ok: false, code: "STALE_VERSION" });
     const after = await current();
     expect(after).toMatchObject({ n: before.n + 1, status: "NEGOTIATING" });
     // A's approval of the old version is kept (append-only) but no longer counts.

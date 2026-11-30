@@ -218,7 +218,8 @@ representation and OWNER role (a revocation that landed while the call waited re
 `deal.approve.refused` with the reason), the case has no commitment yet (`Case.activeDealId`; otherwise
 `CASE_COMMITTED`, nothing written), the deal has not expired and its offer is still published
 (`DEAL_CLOSED`), the fee schedule of the approved version is still `Config.d1`'s active one
-(`FEE_SCHEDULE_CHANGED`), in production `Config.d1` and that `FeeSchedule` are both `APPROVED`
+(`FEE_SCHEDULE_CHANGED`, no new version written: the deal stays as the first side approved it until an owner's next
+proposal or approval writes version n+1), in production `Config.d1` and that `FeeSchedule` are both `APPROVED`
 (`CONFIG_NOT_APPROVED`), and the version is still current (`STALE_VERSION`). Then it writes the
 approval, `AGREED` (`agreedVersionId`, `agreedAt`), `Case.activeDealId` and one `FeeCharge`
 (`TRANSACTION`) per payer of the schedule, audited as `deal.agree`. The screen sends a key per rendered

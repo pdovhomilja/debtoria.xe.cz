@@ -36,6 +36,11 @@ describe("T20 missing or changed price list", () => {
     const v1 = await approvedByA("B", "sandbox");
     await setD1(db, 2);
     expect(await confirmDeal(f.B.user.id, f.B.org.id, v1, "b-1", "sandbox")).toEqual({ ok: false, code: "FEE_SCHEDULE_CHANGED" });
+    // The screen's button goes through approveDeal: the same refusal, and no new version reopens the deal.
+    const versions = await db.dealVersion.count();
+    expect(await approveDeal(f.B.user.id, f.B.org.id, v1, "sandbox", "b-1b")).toEqual({ ok: false, code: "FEE_SCHEDULE_CHANGED" });
+    expect(await db.dealVersion.count()).toBe(versions);
+    expect(await db.deal.findFirstOrThrow({ where: { counterpartyOrgId: f.B.org.id } })).toMatchObject({ currentVersionId: v1, status: "AWAITING_COUNTERPARTY" });
     await nothingCommitted();
     expect(await db.approval.count({ where: { dealVersionId: v1 } })).toBe(1);
 
@@ -62,6 +67,7 @@ describe("T20 missing or changed price list", () => {
     await db.config.create({ data: { key: "d1", environment: "production", status: "APPROVED", value: { feeScheduleVersion: { COLLECT: 1, SELL: 1 } } } });
     const v = await approvedByA("C", "production");
     expect(await confirmDeal(f.C.user.id, f.C.org.id, v, "c-1", "production")).toEqual({ ok: false, code: "CONFIG_NOT_APPROVED" });
+    expect(await approveDeal(f.C.user.id, f.C.org.id, v, "production", "c-1b")).toEqual({ ok: false, code: "CONFIG_NOT_APPROVED" });
     // D1 itself not approved: the same refusal.
     await db.config.update({ where: { key_environment: { key: "d1", environment: "production" } }, data: { status: "TEST" } });
     expect(await confirmDeal(f.C.user.id, f.C.org.id, v, "c-2", "production")).toEqual({ ok: false, code: "CONFIG_NOT_APPROVED" });

@@ -25,10 +25,14 @@ import { agencyMandate, mandate, type AgencyMandateInputs, type MandateInputs } 
 import { gdprNotice, type GdprNoticeInputs } from "@/lib/templates/gdpr-notice";
 import { awardContract, type AwardContractInputs } from "@/lib/templates/award-contract";
 import { settlement, type SettlementInputs } from "@/lib/templates/settlement";
+import { assignmentContract, type AssignmentContractInputs } from "@/lib/templates/assignment-contract";
+import { assignmentNotice, type AssignmentNoticeInputs } from "@/lib/templates/assignment-notice";
 
 const TEMPLATE_IDS: Partial<Record<DocumentType, string>> = {
   MANDATE: "ts:mandate@1",
   AGENCY_MANDATE: "ts:agency-mandate@1",
+  ASSIGNMENT_CONTRACT: "ts:assignment-contract@1",
+  ASSIGNMENT_NOTICE: "ts:assignment-notice@1",
   GDPR_NOTICE: "ts:gdpr-notice@1",
   AWARD_CONTRACT: "ts:award-contract@1",
   SETTLEMENT: "ts:settlement@1",
@@ -130,6 +134,10 @@ function renderByType(
       return mandate({ ...inputs, language } as MandateInputs);
     case "AGENCY_MANDATE":
       return agencyMandate(inputs as unknown as AgencyMandateInputs);
+    case "ASSIGNMENT_CONTRACT":
+      return assignmentContract(inputs as unknown as AssignmentContractInputs);
+    case "ASSIGNMENT_NOTICE":
+      return assignmentNotice(inputs as unknown as AssignmentNoticeInputs);
     case "GDPR_NOTICE":
       return gdprNotice({ ...inputs, language } as GdprNoticeInputs);
     case "AWARD_CONTRACT":
@@ -196,8 +204,8 @@ export async function generateDocument(i: {
 // ---------- document versions (A08) ----------
 
 export const UPLOAD_KINDS = ["invoice", "contract", "delivery", "comms", "iou", "other"] as const;
-const UPLOAD_TYPES: Record<string, string> = { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg" };
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const UPLOAD_TYPES: Record<string, string> = { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg" };
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 // An upload on the case card's Dokumenty tab: a new OWNER_ONLY version of its type, stored under an
 // opaque key, with its QR link (A09). The original file name is not kept anywhere.

@@ -1,4 +1,5 @@
-import { Prisma, type AppEnvironment, type DealStatus, type DealType, type HandoverStatus } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import { Prisma, type AppEnvironment, type DealStatus, type DealType, type Handover, type HandoverStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx } from "@/lib/audit";
 import { ConfigMissing, ConfigNotApproved, getConfig, type ConfigKey, type ConfigValue } from "@/lib/config";
@@ -7,7 +8,10 @@ import { agencyAdmitted, entryVerdict } from "@/lib/domain/agency-entry";
 import type { DealTerms } from "@/lib/domain/deal-terms";
 import { fakeBillingProvider } from "@/lib/providers/fakes/billing";
 import type { BillingProvider } from "@/lib/providers/types";
-import { generateDocument } from "@/lib/services/documents";
+import { generateDocument, MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "@/lib/services/documents";
+import { sha256hex } from "@/lib/ids";
+import { storage } from "@/lib/providers/storage";
+import { isSupport } from "@/lib/services/support";
 import { guard, guardAudited, type Acting, type GuardFailure } from "@/lib/services/guard";
 import { entryRule } from "@/lib/services/offers";
 import { completeCeremony, startSigning } from "@/lib/services/signing";
@@ -19,7 +23,7 @@ import { completeCeremony, startSigning } from "@/lib/services/signing";
 // first step not done, under the same IDs. A step that waits for a person (a confirmation, an upload)
 // leaves the handover PENDING. Rights activate only in the transaction that marks the last step done.
 
-export type StepKey = "PACKAGE" | "CONTRACT" | "FEE_INVOICE" | "PURCHASE_PRICE" | "COMPLETION";
+export type StepKey = "PACKAGE" | "CONTRACT" | "FEE_INVOICE" | "PURCHASE_PRICE" | "COMPLETION" | "NOTICE";
 export type Step = {
   key: StepKey;
   status: "PENDING" | "WAITING" | "DONE" | "FAILED";
@@ -31,7 +35,7 @@ export type Step = {
 
 const STEPS: Record<DealType, StepKey[]> = {
   COLLECT: ["PACKAGE", "CONTRACT", "FEE_INVOICE"],
-  SELL: ["PACKAGE", "CONTRACT", "FEE_INVOICE", "PURCHASE_PRICE", "COMPLETION"],
+  SELL: ["PACKAGE", "CONTRACT", "FEE_INVOICE", "PURCHASE_PRICE", "COMPLETION", "NOTICE"],
 };
 
 type Outcome = { done: Record<string, string> } | { waiting: string } | { failed: string };
@@ -79,55 +83,77 @@ async function agencyEntry(ctx: Ctx): Promise<"STAGE" | "CLIENT_INSTRUCTION" | n
   return byInstruction ? "CLIENT_INSTRUCTION" : null;
 }
 
-// COLLECT (C03): the mandate contract, generated from the agreed version once per deal and signed
-// through the sandbox QES ceremony by the two people who approved that version (their approvals stand
-// for the signing clicks); the platform signs last. A retry reuses the document and the request.
-async function signedMandate(ctx: Ctx): Promise<Record<string, string>> {
+// The contract of the agreed version, generated once per deal and signed through the sandbox QES
+// ceremony by the two people who approved that version (their approvals stand for the signing clicks);
+// the platform signs last. A retry reuses the document and the request. COLLECT: the mandate contract
+// (C03); SELL: the assignment contract (D03).
+async function signedContract(
+  ctx: Ctx,
+  type: "AGENCY_MANDATE" | "ASSIGNMENT_CONTRACT",
+  roles: { owner: string; counterparty: string },
+  inputs: (version: { n: number; termsHash: string }) => Record<string, unknown>,
+): Promise<Record<string, string>> {
   const { terms } = ctx;
   const [version, kase] = await Promise.all([
     db.dealVersion.findUniqueOrThrow({ where: { id: ctx.agreedVersionId }, select: { n: true, termsHash: true, approvals: { select: { side: true, userId: true } } } }),
     db.case.findUniqueOrThrow({ where: { id: terms.case.id }, select: { jurisdiction: true } }),
   ]);
   const existing = await db.generatedDocument.findFirst({
-    where: { caseId: terms.case.id, type: "AGENCY_MANDATE", inputs: { path: ["dealVersionId"], equals: ctx.agreedVersionId } },
+    where: { caseId: terms.case.id, type, inputs: { path: ["dealVersionId"], equals: ctx.agreedVersionId } },
     select: { id: true },
   });
-  const c = terms.collection;
   const doc =
     existing ??
-    (await generateDocument({
-      caseId: terms.case.id,
-      type: "AGENCY_MANDATE",
-      language: "CS",
-      countryCode: kase.jurisdiction,
-      inputs: {
-        dealVersionId: ctx.agreedVersionId,
-        n: version.n,
-        termsHash: version.termsHash,
-        owner: terms.parties.owner.legalName,
-        agency: terms.parties.counterparty.legalName,
-        case: { reference: terms.case.reference, balance: terms.case.balance, currency: terms.case.currency },
-        commissionPct: c?.commissionPct ?? "",
-        fixedCosts: c?.fixedCosts ?? null,
-        scope: c?.scope ?? null,
-        durationDays: c?.durationDays ?? null,
-        packageSize: terms.packageDocVersionIds.length,
-      },
-    }));
-  const signer = { creditor: version.approvals.find((a) => a.side === "OWNER")!.userId, agency: version.approvals.find((a) => a.side === "COUNTERPARTY")!.userId };
+    (await generateDocument({ caseId: terms.case.id, type, language: "CS", countryCode: kase.jurisdiction, inputs: { dealVersionId: ctx.agreedVersionId, ...inputs(version) } }));
+  const signer = {
+    [roles.owner]: version.approvals.find((a) => a.side === "OWNER")!.userId,
+    [roles.counterparty]: version.approvals.find((a) => a.side === "COUNTERPARTY")!.userId,
+  };
   const request =
     (await db.signatureRequest.findFirst({ where: { documentId: doc.id }, select: { id: true } })) ??
     (await startSigning(doc.id, [
-      { role: "creditor", userId: signer.creditor, name: terms.parties.owner.legalName },
-      { role: "agency", userId: signer.agency, name: terms.parties.counterparty.legalName },
+      { role: roles.owner, userId: signer[roles.owner], name: terms.parties.owner.legalName },
+      { role: roles.counterparty, userId: signer[roles.counterparty], name: terms.parties.counterparty.legalName },
       { role: "platform", name: "Debtoria (platforma)" },
     ]));
-  const pending = await db.signature.findMany({ where: { requestId: request.id, status: "PENDING", signerRole: { in: ["creditor", "agency"] } }, select: { signerRole: true } });
-  for (const { signerRole } of pending) await completeCeremony(request.id, signerRole, signer[signerRole as keyof typeof signer]);
+  const pending = await db.signature.findMany({ where: { requestId: request.id, status: "PENDING", signerRole: { in: [roles.owner, roles.counterparty] } }, select: { signerRole: true } });
+  for (const { signerRole } of pending) await completeCeremony(request.id, signerRole, signer[signerRole]);
   // The ceremony stores the signed artifact last; a request left unsigned by a failure there is never "done".
   const { status } = await db.signatureRequest.findUniqueOrThrow({ where: { id: request.id }, select: { status: true } });
-  if (status !== "SIGNED") throw new StepFailed("MANDATE_NOT_SIGNED");
+  if (status !== "SIGNED") throw new StepFailed(type === "AGENCY_MANDATE" ? "MANDATE_NOT_SIGNED" : "ASSIGNMENT_NOT_SIGNED");
   return { generatedDocumentId: doc.id, signatureRequestId: request.id };
+}
+
+function signedMandate(ctx: Ctx) {
+  const { terms } = ctx;
+  const c = terms.collection;
+  return signedContract(ctx, "AGENCY_MANDATE", { owner: "creditor", counterparty: "agency" }, (v) => ({
+    n: v.n,
+    termsHash: v.termsHash,
+    owner: terms.parties.owner.legalName,
+    agency: terms.parties.counterparty.legalName,
+    case: { reference: terms.case.reference, balance: terms.case.balance, currency: terms.case.currency },
+    commissionPct: c?.commissionPct ?? "",
+    fixedCosts: c?.fixedCosts ?? null,
+    scope: c?.scope ?? null,
+    durationDays: c?.durationDays ?? null,
+    packageSize: terms.packageDocVersionIds.length,
+  }));
+}
+
+function signedAssignment(ctx: Ctx) {
+  const { terms } = ctx;
+  if (!terms.price) throw new StepFailed("NO_PRICE");
+  const price = terms.price;
+  return signedContract(ctx, "ASSIGNMENT_CONTRACT", { owner: "assignor", counterparty: "assignee" }, (v) => ({
+    n: v.n,
+    termsHash: v.termsHash,
+    assignor: terms.parties.owner.legalName,
+    assignee: terms.parties.counterparty.legalName,
+    case: { reference: terms.case.reference, balance: terms.case.balance, currency: terms.case.currency },
+    price: { amount: price.amount, currency: price.currency },
+    packageSize: terms.packageDocVersionIds.length,
+  }));
 }
 
 const HANDLERS: Record<StepKey, (ctx: Ctx) => Promise<Outcome>> = {
@@ -140,13 +166,13 @@ const HANDLERS: Record<StepKey, (ctx: Ctx) => Promise<Outcome>> = {
     const pkg = await db.handoverPackage.findUniqueOrThrow({ where: { dealId: ctx.dealId }, select: { id: true } });
     return { done: { handoverPackageId: pkg.id, ...(entry && { entry }) } };
   },
-  // Sandbox QES signs the contract of the agreed version: for COLLECT the mandate contract (C03); the
-  // SELL assignment contract comes with its handover ticket. Without the sandbox a signed upload waits.
+  // Sandbox QES signs the contract of the agreed version: the mandate contract (COLLECT, C03) or the
+  // assignment contract (SELL, D03). Without the sandbox a signed upload waits.
   async CONTRACT(ctx) {
     const d2 = await config("d2", ctx.environment);
     if (d2.contractSignature !== "SANDBOX_QES") return { waiting: "SIGNED_CONTRACT_UPLOAD" };
-    const mandate = ctx.type === "COLLECT" ? await signedMandate(ctx) : {};
-    return { done: { method: "SANDBOX_QES", dealVersionId: ctx.agreedVersionId, ...mandate } };
+    const contract = ctx.type === "COLLECT" ? await signedMandate(ctx) : await signedAssignment(ctx);
+    return { done: { method: "SANDBOX_QES", dealVersionId: ctx.agreedVersionId, ...contract } };
   },
   // One invoice per FeeCharge of the deal; the charge's ID is the idempotency key, so a retry after an
   // outage (or after a lost response) never issues a second invoice.
@@ -178,6 +204,32 @@ const HANDLERS: Record<StepKey, (ctx: Ctx) => Promise<Outcome>> = {
     const record = await purchasePriceRecord(ctx);
     if (!record.evidenceDocVersionId || !record.evidenceDocVersion?.reviewedAt) return { waiting: "COMPLETION_EVIDENCE" };
     return { done: { evidenceDocVersionId: record.evidenceDocVersionId } };
+  },
+  // SELL (D03): the debtor notice of assignment, prepared once for the new owner, who sends it. Its
+  // transaction is the last one: the owner changes there.
+  async NOTICE(ctx) {
+    const { terms } = ctx;
+    const existing = await db.generatedDocument.findFirst({
+      where: { caseId: terms.case.id, type: "ASSIGNMENT_NOTICE", inputs: { path: ["dealVersionId"], equals: ctx.agreedVersionId } },
+      select: { id: true, objectKey: true },
+    });
+    const kase = await db.case.findUniqueOrThrow({ where: { id: terms.case.id }, select: { jurisdiction: true, debtor: { select: { name: true } } } });
+    const doc =
+      existing ??
+      (await generateDocument({
+        caseId: terms.case.id,
+        type: "ASSIGNMENT_NOTICE",
+        language: "CS",
+        countryCode: kase.jurisdiction,
+        inputs: {
+          dealVersionId: ctx.agreedVersionId,
+          debtor: kase.debtor.name,
+          assignor: terms.parties.owner.legalName,
+          assignee: terms.parties.counterparty.legalName,
+          case: { reference: terms.case.reference, balance: terms.case.balance, currency: terms.case.currency },
+        },
+      }));
+    return { done: { generatedDocumentId: doc.id, objectKey: doc.objectKey } };
   },
 };
 
@@ -237,7 +289,7 @@ async function activateRights(tx: Tx, deal: Deal) {
 }
 
 // Records one step's outcome. The step that completes the list also activates the rights, here.
-async function commit(deal: Deal, key: StepKey, outcome: Outcome, userId: string, acting: Acting, environment: AppEnvironment) {
+async function commit(deal: Deal, key: StepKey, outcome: Outcome, userId: string, acting: Acting | undefined, environment: AppEnvironment) {
   return db.$transaction(async (tx) => {
     await lock(tx, deal);
     const h = await tx.handover.findUniqueOrThrow({ where: { dealId: deal.id } });
@@ -298,8 +350,22 @@ export async function runHandover(
   if (!allowed.ok) return allowed;
   if (!HANDOVER_DEAL.includes(deal.status)) return deal.agreedVersionId ? DEAL_CLOSED : NOT_AGREED;
 
-  let h = await start(deal, userId, allowed.acting, environment);
+  const h = await start(deal, userId, allowed.acting, environment);
   if (!h) return DEAL_CLOSED;
+  return advance(deal, h, userId, allowed.acting, environment, billing);
+}
+
+// Runs the steps from the first one not done until one fails (BLOCKED), waits for a person (PENDING)
+// or the last one is done (DONE, rights active). A support decision runs it without an acting firm.
+async function advance(
+  deal: Deal,
+  handover: Handover,
+  userId: string,
+  acting: Acting | undefined,
+  environment: AppEnvironment,
+  billing: BillingProvider,
+): Promise<HandoverResult> {
+  let h = handover;
   const { terms } = await db.dealVersion.findUniqueOrThrow({ where: { id: deal.agreedVersionId! }, select: { terms: true } });
   const ctx: Ctx = {
     dealId: deal.id,
@@ -315,10 +381,156 @@ export async function runHandover(
     if (h.status === "DONE") break;
     if (step.status === "DONE") continue;
     const outcome = await runStep(step.key, ctx);
-    h = await commit(deal, step.key, outcome, userId, allowed.acting, environment);
+    h = await commit(deal, step.key, outcome, userId, acting, environment);
     if (!("done" in outcome)) break;
   }
   return result(h);
+}
+
+// SELL (D03): this side confirms the recorded purchase price (seller = the case owner's firm, buyer =
+// the counterparty). Each confirmation is set once (the record's trigger); a replay keeps the first.
+// Then the handover continues, so the second confirmation moves it on to the completion evidence.
+export async function confirmPurchasePrice(
+  userId: string | null,
+  orgId: string,
+  dealId: string,
+  environment: AppEnvironment,
+  billing: BillingProvider = fakeBillingProvider,
+): Promise<Awaited<ReturnType<typeof runHandover>> | { ok: false; code: "NOT_READY" }> {
+  if (!userId) return { ok: false, code: "UNAUTHENTICATED" };
+  const deal = await loadDeal(dealId);
+  if (!deal) return NOT_FOUND;
+  const allowed = await guardAudited(userId, "deal.approve", { kind: "channel", channelId: await channelOf(deal), orgId }, environment);
+  if (!allowed.ok) return allowed;
+  const record = await db.purchasePriceRecord.findUnique({ where: { dealId }, select: { id: true } });
+  if (deal.offer.type !== "SELL" || deal.status !== "HANDING_OVER" || !record) return { ok: false, code: "NOT_READY" };
+  const field = orgId === deal.counterpartyOrgId ? "buyerConfirmedAt" : "sellerConfirmedAt";
+  await db.$transaction(async (tx) => {
+    const { count } = await tx.purchasePriceRecord.updateMany({ where: { id: record.id, [field]: null }, data: { [field]: new Date() } });
+    if (count === 1) {
+      await auditTx(tx, { actorId: userId, action: "handover.price.confirm", entityType: "PurchasePriceRecord", entityId: record.id, dealVersionId: deal.agreedVersionId!, environment, metadata: { side: field === "buyerConfirmedAt" ? "BUYER" : "SELLER" }, ...allowed.acting });
+    }
+  });
+  return runHandover(userId, orgId, dealId, environment, billing);
+}
+
+// SELL (D03): either side's owner uploads the completion evidence (e.g. the bank statement of the
+// paid price). It is an OWNER_ONLY version of the case tagged with the deal; it counts only once
+// support verifies it (verifyCompletion), so an upload alone never moves the owner.
+const EVIDENCE = "completion-evidence";
+
+export async function uploadCompletionEvidence(
+  userId: string | null,
+  orgId: string,
+  dealId: string,
+  file: { type: string; bytes: Buffer },
+  environment: AppEnvironment,
+): Promise<GuardFailure | typeof NOT_FOUND | { ok: false; code: "NOT_READY" | "BAD_FILE" } | { ok: true; id: string }> {
+  if (!userId) return { ok: false, code: "UNAUTHENTICATED" };
+  const deal = await loadDeal(dealId);
+  if (!deal) return NOT_FOUND;
+  const allowed = await guardAudited(userId, "deal.propose", { kind: "channel", channelId: await channelOf(deal), orgId }, environment);
+  if (!allowed.ok) return allowed;
+  const record = await db.purchasePriceRecord.findUnique({ where: { dealId }, select: { evidenceDocVersionId: true } });
+  if (deal.offer.type !== "SELL" || deal.status !== "HANDING_OVER" || !record || record.evidenceDocVersionId) return { ok: false, code: "NOT_READY" };
+  const ext = UPLOAD_TYPES[file.type];
+  if (!ext || file.bytes.length === 0 || file.bytes.length > MAX_UPLOAD_BYTES) return { ok: false, code: "BAD_FILE" };
+
+  const caseId = deal.offer.caseId;
+  const objectKey = `case/${caseId}/versions/${randomUUID()}.${ext}`;
+  await storage.put(objectKey, file.bytes, file.type);
+  return db.$transaction(async (tx) => {
+    const last = await tx.documentVersion.findFirst({ where: { caseId, docType: EVIDENCE }, orderBy: { version: "desc" }, select: { version: true } });
+    const role = await tx.membership.findFirstOrThrow({ where: { userId, organizationId: orgId }, select: { role: true } });
+    const row = await tx.documentVersion.create({
+      data: {
+        caseId,
+        docType: EVIDENCE,
+        version: (last?.version ?? 0) + 1,
+        authorUserId: userId,
+        authorRole: role.role,
+        purpose: "COMPLETION_EVIDENCE",
+        visibility: "OWNER_ONLY",
+        origin: "UPLOADED",
+        inputsSnapshot: { dealId },
+        objectKey,
+        sha256: sha256hex(file.bytes),
+      },
+      select: { id: true },
+    });
+    await auditTx(tx, { actorId: userId, action: "handover.completion.upload", entityType: "DocumentVersion", entityId: row.id, dealVersionId: deal.agreedVersionId!, environment, ...allowed.acting });
+    return { ok: true as const, id: row.id };
+  });
+}
+
+// Support's queue on /admin/dokonceni: SELL handovers whose completion is not verified yet, with the
+// recorded price, both confirmations and the uploaded evidence.
+export async function completionQueue() {
+  const deals = await db.deal.findMany({
+    where: { status: "HANDING_OVER", offer: { type: "SELL" } },
+    orderBy: { agreedAt: "asc" },
+    select: { id: true, counterpartyOrgId: true, offer: { select: { case: { select: { id: true, reference: true, ownerOrg: { select: { legalName: true } } } } } } },
+  });
+  const rows = await Promise.all(
+    deals.map(async (d) => {
+      const [record, buyer, evidence] = await Promise.all([
+        db.purchasePriceRecord.findUnique({ where: { dealId: d.id } }),
+        db.organization.findUniqueOrThrow({ where: { id: d.counterpartyOrgId }, select: { legalName: true } }),
+        db.documentVersion.findMany({
+          where: { caseId: d.offer.case.id, docType: EVIDENCE, inputsSnapshot: { path: ["dealId"], equals: d.id } },
+          orderBy: { createdAt: "asc" },
+          select: { id: true, createdAt: true },
+        }),
+      ]);
+      if (!record || record.evidenceDocVersionId) return null;
+      return {
+        dealId: d.id,
+        caseReference: d.offer.case.reference,
+        seller: d.offer.case.ownerOrg.legalName,
+        buyer: buyer.legalName,
+        price: { amount: record.amount.toFixed(2), currency: record.currency },
+        sellerConfirmedAt: record.sellerConfirmedAt,
+        buyerConfirmedAt: record.buyerConfirmedAt,
+        evidence,
+      };
+    }),
+  );
+  return rows.filter((r) => r !== null);
+}
+
+// The evidence file, for support's check only (the /admin/dokonceni route).
+export async function completionEvidence(versionId: string) {
+  return db.documentVersion.findFirst({ where: { id: versionId, docType: EVIDENCE }, select: { objectKey: true } });
+}
+
+// Support verifies one uploaded evidence of the deal (Config.d2.completionVerifiedBy SUPPORT): the
+// record points at it, the version carries who reviewed it, and the handover continues to the last
+// step, where the owner changes. A replay of the same verification only continues the handover.
+export async function verifyCompletion(
+  userId: string,
+  dealId: string,
+  versionId: string,
+  environment: AppEnvironment,
+  billing: BillingProvider = fakeBillingProvider,
+): Promise<{ ok: false; code: "FORBIDDEN" | "NOT_READY" } | typeof NOT_FOUND | HandoverResult> {
+  if (!(await isSupport(userId))) return { ok: false, code: "FORBIDDEN" };
+  const deal = await loadDeal(dealId);
+  if (!deal) return NOT_FOUND;
+  const evidence = await db.documentVersion.findFirst({ where: { id: versionId, docType: EVIDENCE, inputsSnapshot: { path: ["dealId"], equals: dealId } }, select: { id: true } });
+  if (!evidence) return NOT_FOUND;
+  const record = await db.purchasePriceRecord.findUnique({ where: { dealId }, select: { id: true, evidenceDocVersionId: true } });
+  if (!record || (record.evidenceDocVersionId && record.evidenceDocVersionId !== versionId)) return { ok: false, code: "NOT_READY" };
+  if (!record.evidenceDocVersionId) {
+    if (deal.status !== "HANDING_OVER") return { ok: false, code: "NOT_READY" };
+    await db.$transaction(async (tx) => {
+      const { count } = await tx.purchasePriceRecord.updateMany({ where: { id: record.id, evidenceDocVersionId: null }, data: { evidenceDocVersionId: versionId } });
+      if (count === 0) return; // a parallel verification of the same evidence won
+      await tx.documentVersion.update({ where: { id: versionId }, data: { reviewedById: userId, reviewedAt: new Date() } });
+      await auditTx(tx, { actorId: userId, action: "handover.completion.verify", entityType: "PurchasePriceRecord", entityId: record.id, dealVersionId: deal.agreedVersionId!, environment, metadata: { evidenceDocVersionId: versionId } });
+    });
+  }
+  const h = await db.handover.findUniqueOrThrow({ where: { dealId } });
+  return advance(deal, h, userId, undefined, environment, billing);
 }
 
 // The handover card of the deal screen: status, steps and the last error; null before AGREED.

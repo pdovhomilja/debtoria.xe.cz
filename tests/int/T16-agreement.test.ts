@@ -24,7 +24,7 @@ vi.mock("next/headers", () => ({
 }));
 
 const { proposeTerms, approveDeal, confirmDeal } = await import("@/lib/services/deals");
-const { runHandover } = await import("@/lib/services/handover");
+const { runHandover, confirmPurchasePrice, uploadCompletionEvidence, verifyCompletion } = await import("@/lib/services/handover");
 const { downloadDocumentVersion } = await import("@/lib/services/documents");
 const { agencyWorkspaceAdmits } = await import("@/lib/services/agency-workspace");
 const { logAction } = await import("@/lib/services/collection");
@@ -95,6 +95,27 @@ describe("T16 deal and exactly one fee", () => {
     const audit = await db.auditLog.findMany({ where: { action: "deal.agree", dealVersionId: v1 } });
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({ actorId: f.B.user.id, actingForOrgId: f.B.org.id, identityVerificationId: expect.any(String), representationId: expect.any(String) });
+  });
+
+  it("sale (D03): the handover to B adds no fee; the owner becomes B only after support verifies the completion", async () => {
+    const { f } = w;
+    await db.config.upsert({
+      where: { key_environment: { key: "d2", environment: "sandbox" } },
+      update: {},
+      create: { key: "d2", environment: "sandbox", status: "TEST", value: { bindingMoment: "SECOND_APPROVAL", feePaidBeforeU3: false, purchasePriceBeforeU3: true, contractSignature: "SANDBOX_QES", completionVerifiedBy: "SUPPORT" } },
+    });
+    const billing = new FakeBillingProvider();
+    expect(await runHandover(f.A.user.id, f.A.org.id, dealId, "sandbox", billing)).toMatchObject({ status: "PENDING" });
+    await confirmPurchasePrice(f.A.user.id, f.A.org.id, dealId, "sandbox", billing);
+    await confirmPurchasePrice(f.B.user.id, f.B.org.id, dealId, "sandbox", billing);
+    const up = await uploadCompletionEvidence(f.B.user.id, f.B.org.id, dealId, { type: "application/pdf", bytes: Buffer.from("%PDF-1.4") }, "sandbox");
+    if (!up.ok) throw new Error(up.code);
+    expect((await db.case.findUniqueOrThrow({ where: { id: w.caseId } })).ownerOrgId).toBe(f.A.org.id);
+
+    expect(await verifyCompletion(f.S.user.id, dealId, up.id, "sandbox", billing)).toMatchObject({ status: "DONE" });
+    expect((await db.case.findUniqueOrThrow({ where: { id: w.caseId } })).ownerOrgId).toBe(f.B.org.id);
+    expect(await db.feeCharge.count({ where: { dealId } })).toBe(1);
+    expect(billing.invoices.size).toBe(1);
   });
 
 });

@@ -59,3 +59,14 @@ export function assessmentDebtor(
   for (const k of DEBTOR_FIELDS) if (fields.includes(k)) out[k] = d[k] as never;
   return out;
 }
+
+// D05, after a sale. The seller's ARCHIVE_READONLY right was granted in the completion's transaction:
+// its archive holds only what existed up to that moment, never what the buyer does afterwards.
+export const upTo = (until: Date) => ({ createdAt: { lte: until } });
+
+// The buyer of a case (its OWNER right came from the sale at purchasedAt) sees, of the channels opened
+// before the purchase, only the winning one (its own); channels opened later are on its own offers (the
+// completion closes the seller's listings). The same rule bounds a reseller's archive to its own channels.
+export function buyerSeesChannel(ch: { counterpartyOrgId: string; createdAt: Date }, buyerOrgId: string, purchasedAt: Date | null): boolean {
+  return !purchasedAt || ch.counterpartyOrgId === buyerOrgId || ch.createdAt >= purchasedAt;
+}

@@ -13,6 +13,7 @@ export type Actor = {
   grants?: { granteeOrgId: string; docVersionIds: string[] }[]; // U1 grants in force for the person's firms (A13)
   mandateOrgIds?: string[]; // the person's firms holding an unrevoked AGENCY_MANDATE on the target case (B04)
   attorneyShares?: { orgId: string; docVersionIds: string[] }[]; // the person's legal orders on the target's case with an unrevoked ATTORNEY right (B14)
+  archiveOrgIds?: string[]; // the person's firms that sold the target case: an unrevoked ARCHIVE_READONLY right (D05)
   packages?: { orgId: string; docVersionIds: string[] }[]; // handover packages of the person's firms' unrevoked AGENCY_MANDATE rights on the target's case (C03)
 };
 
@@ -106,6 +107,9 @@ export function can(actor: Actor, action: Action, resource: Resource): Decision 
       const agency = actor.mandateOrgIds?.find((id) => actor.memberships.some((m) => m.orgId === id && m.role === "OWNER"));
       if (agency) return { ok: true, viaMandateOrgId: agency };
     }
+    // D05: the firm that sold the case knows it exists, and may do nothing on it any more (its archive
+    // is read through readArchive in lib/services/cases.ts, never through these actions).
+    if (actor.archiveOrgIds?.length) return FORBIDDEN;
     return resource.kind === "org" ? FORBIDDEN : NOT_FOUND;
   }
   if (role === "OWNER") {

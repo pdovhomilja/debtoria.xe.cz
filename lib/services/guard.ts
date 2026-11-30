@@ -4,7 +4,7 @@ import { withAudit } from "@/lib/audit";
 import { can, type Action, type Actor, type Decision, type Resource } from "@/lib/domain/policy";
 import { identityStatus } from "@/lib/services/identity";
 import { liveSupportCaseIds } from "@/lib/services/support-access";
-import { inForceWhere } from "@/lib/domain/visibility";
+import { buyerSeesChannel, inForceWhere } from "@/lib/domain/visibility";
 
 export type GuardTarget =
   | { kind: "case"; caseId: string }
@@ -29,9 +29,9 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
   if (target.kind === "channel") {
     const ch = await db.channel.findFirst({
       where: { id: target.channelId, offer: { case: { deletedAt: null } } },
-      select: { counterpartyOrgId: true, offer: { select: { caseId: true, case: { select: { ownerOrgId: true } } } } },
+      select: { counterpartyOrgId: true, createdAt: true, offer: { select: { caseId: true, case: { select: { ownerOrgId: true } } } } },
     });
-    if (ch?.offer.case.ownerOrgId === target.orgId) return decide(userId, action, { kind: "case", caseId: ch.offer.caseId });
+    if (ch?.offer.case.ownerOrgId === target.orgId && buyerSeesChannel(ch, target.orgId, await purchasedAt(ch.offer.caseId, target.orgId))) return decide(userId, action, { kind: "case", caseId: ch.offer.caseId });
     if (ch?.counterpartyOrgId === target.orgId) return decide(userId, action, { kind: "org", orgId: target.orgId });
     return { decision: { ok: false, code: "NOT_FOUND" } };
   }
@@ -53,8 +53,8 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     liveSupportCaseIds(userId),
     target.kind === "case"
       ? db.caseRight.findMany({
-          where: { caseId: target.caseId, kind: "AGENCY_MANDATE", revokedAt: null, org: { memberships: { some: { userId } } } },
-          select: { orgId: true },
+          where: { caseId: target.caseId, kind: { in: ["AGENCY_MANDATE", "ARCHIVE_READONLY"] }, revokedAt: null, org: { memberships: { some: { userId } } } },
+          select: { orgId: true, kind: true },
         })
       : [],
   ]);
@@ -110,7 +110,8 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     representedOrgIds: representations.map((r) => r.orgId),
     supportCaseIds,
     grants: grants.map((g) => ({ granteeOrgId: g.granteeOrgId, docVersionIds: g.scopeDocVersionIds })),
-    mandateOrgIds: mandates.map((m) => m.orgId),
+    mandateOrgIds: mandates.filter((m) => m.kind === "AGENCY_MANDATE").map((m) => m.orgId),
+    archiveOrgIds: mandates.filter((m) => m.kind === "ARCHIVE_READONLY").map((m) => m.orgId),
     packages: packages.map((p) => ({ orgId: mandateRights.find((r) => r.sourceDealId === p.dealId)!.orgId, docVersionIds: p.docVersionIds })),
     attorneyShares: attorneyOrders.map((o) => ({ orgId: attorneyRights.find((r) => r.sourceLegalOrderId === o.id)!.orgId, docVersionIds: [...o.sharedDocVersionIds, ...(o.issuedDocVersionId ? [o.issuedDocVersionId] : [])] })),
   };
@@ -149,6 +150,15 @@ export async function buyerVisibleVersion(caseId: string): Promise<((v: { id: st
     db.handoverPackage.findUniqueOrThrow({ where: { dealId: right.sourceDealId! }, select: { docVersionIds: true } }),
   ]);
   return (v) => v.createdAt >= handover.createdAt || pkg.docVersionIds.includes(v.id);
+}
+
+// When orgId bought the case: the grant of its OWNER right from the sale (D05). null if it did not buy it.
+export async function purchasedAt(caseId: string, orgId: string): Promise<Date | null> {
+  const right = await db.caseRight.findFirst({
+    where: { caseId, orgId, kind: "OWNER", revokedAt: null, sourceDealId: { not: null }, case: { origin: "PURCHASED" } },
+    select: { grantedAt: true },
+  });
+  return right?.grantedAt ?? null;
 }
 
 // Every panel action and route asks here. Nothing comes from the session except the user id:

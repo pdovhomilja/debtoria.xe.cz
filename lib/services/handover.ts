@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type AppEnvironment, type DealStatus, type DealType, type Handover, type HandoverStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import { auditTx } from "@/lib/audit";
+import { auditTx, type AuditEntry } from "@/lib/audit";
 import { ConfigMissing, ConfigNotApproved, getConfig, type ConfigKey, type ConfigValue } from "@/lib/config";
 import { assertDealTransition } from "@/lib/domain/deal-machine";
 import { agencyAdmitted, entryVerdict } from "@/lib/domain/agency-entry";
@@ -269,8 +269,9 @@ async function start(deal: Deal, userId: string, acting: Acting, environment: Ap
   });
 }
 
-// U3 rights, in the transaction of the last step (spec §6).
-async function activateRights(tx: Tx, deal: Deal) {
+// U3 rights, in the transaction of the last step (spec §6). SELL: each right revoked or granted gets
+// its own audit row with its timestamp (D05, T31).
+async function activateRights(tx: Tx, deal: Deal, audit: Omit<AuditEntry, "action">) {
   const caseId = deal.offer.caseId;
   if (deal.offer.type === "COLLECT") {
     await tx.caseRight.create({ data: { caseId, orgId: deal.counterpartyOrgId, kind: "AGENCY_MANDATE", sourceDealId: deal.id } });
@@ -278,13 +279,21 @@ async function activateRights(tx: Tx, deal: Deal) {
     return;
   }
   const { ownerOrgId } = await tx.case.findUniqueOrThrow({ where: { id: caseId }, select: { ownerOrgId: true } });
-  await tx.caseRight.updateMany({ where: { caseId, kind: "OWNER", revokedAt: null }, data: { revokedAt: new Date() } });
-  await tx.caseRight.createMany({
-    data: [
-      { caseId, orgId: deal.counterpartyOrgId, kind: "OWNER", sourceDealId: deal.id },
-      { caseId, orgId: ownerOrgId, kind: "ARCHIVE_READONLY", sourceDealId: deal.id },
-    ],
-  });
+  const now = new Date();
+  const log = (action: string, r: { id: string; orgId: string; kind: string }, at: Record<string, string>) =>
+    auditTx(tx, { ...audit, action, entityType: "CaseRight", entityId: r.id, metadata: { caseId, orgId: r.orgId, kind: r.kind, sourceDealId: deal.id, ...at } });
+  const owners = await tx.caseRight.findMany({ where: { caseId, kind: "OWNER", revokedAt: null }, select: { id: true, orgId: true, kind: true } });
+  await tx.caseRight.updateMany({ where: { id: { in: owners.map((r) => r.id) } }, data: { revokedAt: now } });
+  for (const r of owners) await log("caseRight.revoke", r, { revokedAt: now.toISOString() });
+  for (const data of [
+    { caseId, orgId: deal.counterpartyOrgId, kind: "OWNER" as const, sourceDealId: deal.id, grantedAt: now },
+    { caseId, orgId: ownerOrgId, kind: "ARCHIVE_READONLY" as const, sourceDealId: deal.id, grantedAt: now },
+  ]) {
+    const r = await tx.caseRight.create({ data, select: { id: true, orgId: true, kind: true } });
+    await log("caseRight.grant", r, { grantedAt: now.toISOString() });
+  }
+  // The seller's listings of the case end with the sale: nobody new can express interest and reach the buyer.
+  await tx.offer.updateMany({ where: { caseId, status: { not: "CLOSED" } }, data: { status: "CLOSED", closedAt: now } });
   await tx.case.update({ where: { id: caseId }, data: { ownerOrgId: deal.counterpartyOrgId, origin: "PURCHASED", activeDealId: null } });
 }
 
@@ -311,7 +320,7 @@ async function commit(deal: Deal, key: StepKey, outcome: Outcome, userId: string
     }
     if ("done" in outcome) await auditTx(tx, { ...audit, action: "handover.step", metadata: { step: key, ref: outcome.done } });
     if (steps.every((s) => s.status === "DONE")) {
-      await activateRights(tx, deal);
+      await activateRights(tx, deal, audit);
       assertDealTransition(status, "HANDED_OVER");
       await tx.deal.update({ where: { id: deal.id }, data: { status: "HANDED_OVER" } });
       await auditTx(tx, { ...audit, action: "handover.done" });

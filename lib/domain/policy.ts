@@ -24,6 +24,7 @@ export type Action =
   | "offer.close"
   | "offer.view"
   | "offer.interest"
+  | "channel.message" // read and write in a channel (A12); U1 and moderation rules live in lib/services/channels.ts
   | "representation.submit";
 
 // Actions that bind the firm: only a person with a VERIFIED identity ("who") and a VERIFIED
@@ -31,7 +32,7 @@ export type Action =
 const BINDING: ReadonlySet<Action> = new Set(["deal.approve", "order.place", "offer.publishSell", "offer.placeBinding"]);
 
 // What a WORKER may do, on assigned cases only.
-const WORKER_ACTIONS: ReadonlySet<Action> = new Set(["case.read", "document.read", "document.upload"]);
+const WORKER_ACTIONS: ReadonlySet<Action> = new Set(["case.read", "document.read", "document.upload", "channel.message"]);
 
 export type Resource =
   | { kind: "case"; caseId: string; ownerOrgId: string }

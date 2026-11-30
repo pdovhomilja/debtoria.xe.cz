@@ -65,3 +65,10 @@ export async function notifyAgencyUsers(
   const agency = await db.agency.findUniqueOrThrow({ where: { id: agencyId } });
   await notifyOrgUsers(agency.organizationId, template, payload);
 }
+
+// A new message in a channel (A12): the owners of the receiving firm get "Nová zpráva v Debtorii"
+// and a link, in-app and by e-mail. Nothing else goes into the payload: no amount, name or text.
+export async function notifyChannelMessage(recipientOrgId: string, channelId: string): Promise<void> {
+  const owners = await db.membership.findMany({ where: { organizationId: recipientOrgId, role: "OWNER", user: { deletedAt: null } }, select: { userId: true } });
+  for (const m of owners) await notify(m.userId, "channel.message", { link: `/panel/kanal/${channelId}` });
+}

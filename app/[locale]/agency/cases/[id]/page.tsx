@@ -5,8 +5,7 @@ import { t } from "@/lib/i18n/t";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { requireAgency } from "@/lib/authz";
 import { db } from "@/lib/db";
-import { agencyWorkspaceCaseWhere, collectionState } from "@/lib/services/agency-workspace";
-import type { DealTerms } from "@/lib/domain/deal-terms";
+import { agencyMandate, agencyWorkspaceCaseWhere, collectionState } from "@/lib/services/agency-workspace";
 import { Badge, Card, statusTone } from "@/components/ui";
 import { logActionAction, recordPromiseAction, recordPaymentAction, recordMandatePaymentAction, escalateAction, replyDisputeAction } from "./actions";
 import { ConfirmSubmit } from "./confirm-submit";
@@ -27,7 +26,6 @@ export default async function AgencyCaseWorkspacePage({
     where: agencyWorkspaceCaseWhere(agency.organizationId, id),
     include: {
       award: true,
-      rights: { where: { orgId: agency.organizationId, kind: "AGENCY_MANDATE", revokedAt: null }, select: { sourceDealId: true } },
       debtor: true,
       evidence: true,
       documents: true,
@@ -54,16 +52,7 @@ export default async function AgencyCaseWorkspacePage({
   // package; legacy (admin-awarded) cases keep the award terms, evidence and generated documents.
   const legacy = kase.origin === "LEGACY";
   const status = collectionState(kase) ?? kase.status;
-  const dealId = kase.rights.find((r) => r.sourceDealId)?.sourceDealId;
-  const deal = dealId ? await db.deal.findUnique({ where: { id: dealId }, select: { agreedVersionId: true } }) : null;
-  const [version, pkg] = await Promise.all([
-    deal?.agreedVersionId ? db.dealVersion.findUnique({ where: { id: deal.agreedVersionId }, select: { terms: true } }) : null,
-    dealId ? db.handoverPackage.findUnique({ where: { dealId }, select: { docVersionIds: true } }) : null,
-  ]);
-  const terms = version?.terms as DealTerms | undefined;
-  const packageDocs = pkg
-    ? await db.documentVersion.findMany({ where: { id: { in: pkg.docVersionIds }, caseId: kase.id }, select: { id: true, docType: true, version: true }, orderBy: { createdAt: "asc" } })
-    : [];
+  const { terms, packageDocs } = await agencyMandate(agency.organizationId, kase.id);
   // A new case waits in AWARDED until the agency's first step starts collection (lib/services/collection.ts).
   const isActive = (ACTIVE_STATUSES as readonly string[]).includes(status) || (!legacy && status === "AWARDED");
 
@@ -138,6 +127,8 @@ export default async function AgencyCaseWorkspacePage({
         </div>
       ) : null}
 
+      {/* The package of a deal-handed case lists documents only (LISTED_DOCS_ONLY): debtor details stay with the owner. */}
+      {legacy ? (
       <section>
         <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
           <span>{t(dict, "agency.workspace.debtorPanel", {}, locale)}</span>
@@ -165,6 +156,7 @@ export default async function AgencyCaseWorkspacePage({
           <dd className="font-mono">{kase.debtor.vatId ?? "—"}</dd>
         </dl>
       </section>
+      ) : null}
 
       {legacy ? (
         <>

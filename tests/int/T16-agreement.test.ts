@@ -30,6 +30,7 @@ const { agencyWorkspaceAdmits } = await import("@/lib/services/agency-workspace"
 const { logAction } = await import("@/lib/services/collection");
 const { default: WorkspacePage } = await import("@/app/[locale]/agency/cases/[id]/page");
 const { default: ListingPage } = await import("@/app/[locale]/agency/listings/[id]/page");
+const { default: CasesPage } = await import("@/app/[locale]/agency/cases/page");
 
 const listing = async (userId: string, id: string) => {
   sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
@@ -194,6 +195,12 @@ describe("T16 agency: COLLECT handover", () => {
     const html = await workspace(f.X.user.id, caseId);
     expect(html).toContain(`/api/doc/${inPackage}`);
     expect(html).not.toContain(outside);
+    // The package lists documents only (Config handoverPackage LISTED_DOCS_ONLY): no debtor details.
+    for (const leak of [f.D.name, "d@fixtures.test"]) expect(html).not.toContain(leak);
+    sessionCookie = (await db.session.create({ data: { userId: f.X.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    const list = renderToStaticMarkup(await CasesPage({ params: Promise.resolve({ locale: "cs" }) } as never));
+    expect(list).toContain(`/cs/agency/cases/${caseId}`);
+    expect(list).not.toContain(f.D.name);
     await expect(workspace(f.Y.user.id, caseId)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
   });
 

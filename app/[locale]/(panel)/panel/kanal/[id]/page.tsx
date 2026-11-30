@@ -11,6 +11,8 @@ import { env } from "@/lib/env";
 import { assessmentMaxDays, grantableDocuments, readAssessment } from "@/lib/services/access-grants";
 import { sendFreeAction, sendStructuredAction } from "./actions";
 import { Assessment } from "./assessment";
+import { channelDeal } from "@/lib/services/deals";
+import { proposeTermsAction } from "../../dohoda/[id]/actions";
 
 const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
 const FIELD = "rounded-[5px] border border-rule bg-transparent p-2 text-sm outline-none focus:border-accent";
@@ -58,6 +60,7 @@ export default async function ChannelPage({ params, searchParams }: PageProps<"/
   if (!u1.ok) notFound();
   const maxDays = u1.side === "OWNER" ? await assessmentMaxDays(env.APP_ENV) : null;
   const grantable = maxDays ? await grantableDocuments(user.id, org.id, id) : [];
+  const dealId = await channelDeal(user.id, org.id, id);
   const refused = (await searchParams).refused;
   const tr = (key: string, vars: Record<string, string | number> = {}) => t(dict, `panel.channel.${key}`, vars, locale);
   const hidden = (
@@ -168,6 +171,28 @@ export default async function ChannelPage({ params, searchParams }: PageProps<"/
             </form>
           ) : null}
         </div>
+      </Card>
+      <Card>
+        {dealId ? (
+          <a href={`/${locale}/panel/dohoda/${dealId}`} className="text-sm underline hover:text-accent">
+            {tr("deal.open")}
+          </a>
+        ) : (
+          <form action={proposeTermsAction} className="flex flex-wrap items-end gap-2">
+            {hidden}
+            <label className="flex flex-col text-[12px]">
+              {tr("terms.priceLabel")}
+              <input name="price" type="number" min="1" step="0.01" className={FIELD} />
+            </label>
+            <label className="flex flex-col text-[12px]">
+              {tr("terms.commissionLabel")}
+              <input name="commissionPct" type="number" min="0.01" max="100" step="0.01" className={FIELD} />
+            </label>
+            <button type="submit" className={BUTTON}>
+              {tr("deal.start")}
+            </button>
+          </form>
+        )}
       </Card>
       <Assessment side={u1.side} grants={u1.grants} inForce={u1.inForce} documents={grantable} maxDays={maxDays ?? 0} dict={dict} locale={locale} hidden={hidden} />
       <a href={`/${locale}/panel/kanal/export`} className="text-[13px] underline hover:text-accent">

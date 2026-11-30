@@ -1196,7 +1196,62 @@
         "sheetNote": "The counterparty also gets the assessment sheet: the claim and the chosen debtor details.",
         "grant": "Give assessment access",
         "configMissing": "Assessment is not configured in this environment (D3)."
+      },
+      "deal": {
+        "open": "Open the deal",
+        "start": "Propose a deal"
       }
+    },
+    "deal": {
+      "title": "Deal",
+      "status": {
+        "NEGOTIATING": "Negotiating",
+        "AWAITING_COUNTERPARTY": "Awaiting the other side",
+        "AGREED": "Agreed",
+        "HANDING_OVER": "Handing over",
+        "HANDED_OVER": "Handed over",
+        "REJECTED": "Rejected",
+        "WITHDRAWN": "Withdrawn",
+        "EXPIRED": "Expired",
+        "CANCELLED": "Cancelled"
+      },
+      "version": "Version",
+      "type": "Type",
+      "dealType": {
+        "COLLECT": "Collection (agency mandate)",
+        "SELL": "Sale of the claim"
+      },
+      "case": "Case",
+      "balance": "balance",
+      "counterparty": "Counterparty",
+      "price": "Purchase price",
+      "commission": "Agency commission (%)",
+      "package": "Handover package",
+      "conditions": "Effectiveness conditions",
+      "condition": {
+        "PACKAGE_HANDED_OVER": "Document package handed over",
+        "MANDATE_SIGNED": "Mandate contract signed",
+        "FEE_INVOICED": "Fee invoice issued",
+        "ASSIGNMENT_SIGNED": "Assignment contract signed",
+        "PURCHASE_PRICE_CONFIRMED": "Purchase price confirmed by both sides",
+        "COMPLETION_VERIFIED": "Completion verified by support"
+      },
+      "documents": "Document versions",
+      "payers": "Debtoria fee",
+      "payerMine": "you pay",
+      "payerTheirs": "the other side pays",
+      "none": "none",
+      "firstApproval": "Your approval does not complete the deal yet: the other side must then confirm the same version.",
+      "completes": "The other side approved this version. Your confirmation completes the deal and the fee above becomes due.",
+      "approvedMine": "You approved this version. Waiting for the other side.",
+      "approve": "Approve version {n}",
+      "confirm": "Confirm and complete the deal (version {n})",
+      "change": "Change the terms",
+      "changeNote": "Every change creates a new version and earlier approvals stop counting.",
+      "propose": "Propose a new version",
+      "stale": "The terms changed in the meantime. Check the new version below.",
+      "refused": "The action was refused ({code}).",
+      "backToChannel": "Back to the channel"
     }
   },
   "qr": {

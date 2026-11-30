@@ -600,6 +600,7 @@ model DocumentVersion {
   createdAt      DateTime           @default(now())
   link           DocumentLink?
   purchasePriceRecords PurchasePriceRecord[]
+  messages       Message[] // as channel attachment
 
   @@unique([caseId, docType, version])
 }
@@ -1128,6 +1129,7 @@ model Offer {
   closedAt      DateTime?
   createdAt     DateTime      @default(now())
   channels      Channel[]
+  accessGrants  AccessGrant[]
 
   @@index([type, status])
   @@index([caseId])
@@ -1141,7 +1143,69 @@ model Channel {
   counterpartyOrgId String
   counterpartyOrg   Organization @relation(fields: [counterpartyOrgId], references: [id])
   createdAt         DateTime     @default(now())
+  messages          Message[]
 
   @@unique([offerId, counterpartyOrgId])
   @@index([counterpartyOrgId])
+}
+
+// ---------- Channel messages (v1 spec §5, A12) ----------
+
+enum MessageKind {
+  STRUCTURED
+  FREE
+}
+
+enum ModerationStatus {
+  NOT_NEEDED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Before U1 only STRUCTURED messages (lib/domain/message-kinds.ts). After U1, FREE text and
+// SHARED_REDACTED attachments wait for support (PENDING); only their author sees them until APPROVED.
+model Message {
+  id                     String           @id @default(cuid())
+  channelId              String
+  channel                Channel          @relation(fields: [channelId], references: [id])
+  authorOrgId            String
+  authorUserId           String
+  kind                   MessageKind
+  structuredType         String?
+  values                 Json?
+  body                   String?
+  attachmentDocVersionId String?
+  attachment             DocumentVersion? @relation(fields: [attachmentDocVersionId], references: [id])
+  moderation             ModerationStatus
+  flagged                Boolean          @default(false) // contact detector hit: raises priority, decides nothing
+  moderatedById          String?
+  moderatedAt            DateTime?
+  createdAt              DateTime         @default(now())
+
+  @@index([channelId, createdAt])
+  @@index([moderation, flagged, createdAt])
+}
+
+// U1 assessment grant (spec §5). A12 only reads it to open free text in the channel; A13 adds
+// request, grant, accept, revoke and the scoped reads.
+model AccessGrant {
+  id                  String    @id @default(cuid())
+  offerId             String
+  offer               Offer     @relation(fields: [offerId], references: [id])
+  granteeOrgId        String
+  purpose             String
+  scopeDocVersionIds  String[]
+  scopeFields         String[]
+  validUntil          DateTime
+  ownerApprovedById   String?
+  ownerApprovedAt     DateTime?
+  granteeAcceptedById String?
+  granteeAcceptedAt   DateTime?
+  termsVersion        String
+  revokedAt           DateTime?
+  revokedReason       String?
+  createdAt           DateTime  @default(now())
+
+  @@index([offerId, granteeOrgId])
 }

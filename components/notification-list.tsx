@@ -32,7 +32,13 @@ export function NotificationList({
           <li key={n.id} className="flex items-baseline gap-4 border-b border-rule py-3 text-sm">
             {!n.readAt ? <span className="size-2 shrink-0 self-center bg-accent" aria-hidden /> : null}
             <p className={`min-w-0 flex-1 ${n.readAt ? "text-ink/70" : ""}`}>
-              {rendered ?? `${n.template} — ${JSON.stringify(n.payload)}`}
+              {typeof vars.link === "string" && vars.link.startsWith("/") ? (
+                <a href={`/${locale}${vars.link}`} className="underline hover:text-accent">
+                  {rendered ?? n.template}
+                </a>
+              ) : (
+                (rendered ?? `${n.template} — ${JSON.stringify(n.payload)}`)
+              )}
             </p>
             <span className="shrink-0 font-mono text-[11px] text-ink/70">{fmtDate(n.createdAt, locale)}</span>
           </li>

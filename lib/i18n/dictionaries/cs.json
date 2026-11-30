@@ -432,7 +432,8 @@
       "config": "Konfigurace",
       "gdpr": "GDPR",
       "representation": "Zastoupení firem",
-      "ledgers": "Účetnictví"
+      "ledgers": "Účetnictví",
+      "moderation": "Moderace"
     },
     "dashboard": {
       "title": "Fronty",
@@ -682,6 +683,18 @@
       "count": "Počet",
       "sum": "Součet",
       "empty": "Žádné záznamy."
+    },
+    "moderation": {
+      "title": "Moderace zpráv",
+      "intro": "Volný text a soubory v kanálech po posouzení (U1). Zprávy, které vypadají jako kontakt (e-mail, telefon, IČ, web), jsou nahoře. Schválená zpráva se doručí, zamítnutá nikdy.",
+      "empty": "Nic nečeká na schválení.",
+      "message": "Zpráva",
+      "attachment": "Příloha",
+      "received": "Přijato",
+      "flagged": "Možný kontakt",
+      "open": "Otevřít",
+      "approve": "Schválit",
+      "reject": "Zamítnout"
     }
   },
   "debtor": {
@@ -765,6 +778,7 @@
     "empty": "Zatím nemáte žádná oznámení.",
     "markAllRead": "Označit vše jako přečtené",
     "templates": {
+      "channel.message": "Nová zpráva v Debtorii: {link}",
       "listing.published": "Případ {reference} byl zveřejněn na tržišti.",
       "case.rejected": "Případ {reference} byl při validaci zamítnut.",
       "listing.expired": "Nabídkové řízení pro případ {reference} vypršelo bez nabídek.",
@@ -1073,7 +1087,55 @@
         "DOCUMENTED": "doložená",
         "DISPUTED": "sporná",
         "TITLE": "přiznaná titulem"
-      }
+      },
+      "openChannel": "Otevřít kanál"
+    },
+    "channel": {
+      "title": "Kanál",
+      "phase": {
+        "U0": "Před posouzením",
+        "U1": "Posouzení (U1)"
+      },
+      "intro": {
+        "U0": "Do posouzení (U1) lze posílat jen strukturované zprávy: žádost o posouzení, návrh podmínek, přijetí nebo odmítnutí a otázky z pevného seznamu. Kontakty se nesdílejí.",
+        "U1": "Během posouzení můžete psát volný text a sdílet anonymizované dokumenty. Druhá strana je uvidí až po schválení podporou."
+      },
+      "empty": "Zatím žádné zprávy.",
+      "mine": "Vy",
+      "theirs": "Protistrana",
+      "attachment": "Příloha",
+      "noAttachment": "Bez přílohy",
+      "kind": {
+        "REQUEST_ASSESSMENT": "Požádat o posouzení",
+        "PROPOSE_TERMS": "Navrhnout podmínky",
+        "ACCEPT": "Přijmout",
+        "DECLINE": "Odmítnout",
+        "QUESTION": "Zeptat se"
+      },
+      "terms": {
+        "price": "cena {n} {currency}",
+        "commission": "provize {n} %",
+        "priceLabel": "Cena",
+        "commissionLabel": "Provize (%)",
+        "currency": "Měna"
+      },
+      "question": {
+        "DEBTOR_ACKNOWLEDGED": "Uznal dlužník dluh?",
+        "PARTIAL_PAYMENTS": "Platil dlužník něco částečně?",
+        "PRIOR_COLLECTION": "Vymáhal už pohledávku někdo jiný?",
+        "DOCUMENTS_AVAILABLE": "Jaké doklady k pohledávce máte?",
+        "DISPUTE_REASON": "Rozporuje dlužník dluh, a proč?"
+      },
+      "moderation": {
+        "PENDING": "Čeká na schválení",
+        "REJECTED": "Zamítnuto podporou"
+      },
+      "freeLabel": "Zpráva",
+      "sendFree": "Odeslat ke schválení",
+      "moderationNote": "Zprávu i přílohu nejdřív zkontroluje podpora. Kontakty (e-mail, telefon, IČ, web) nepište.",
+      "sentForModeration": "Odesláno. Druhá strana zprávu uvidí po schválení podporou.",
+      "refused": "Zprávu nelze odeslat ({code}).",
+      "export": "Stáhnout export mých kanálů"
     }
   },
   "qr": {

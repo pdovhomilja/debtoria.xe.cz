@@ -8,7 +8,10 @@ import { liveSupportCaseIds } from "@/lib/services/support-access";
 export type GuardTarget =
   | { kind: "case"; caseId: string }
   | { kind: "org"; orgId: string }
-  | { kind: "document"; documentVersionId: string };
+  | { kind: "document"; documentVersionId: string }
+  // A12: acting for orgId in this channel. The owner's side is checked on the offer's case, the
+  // counterparty on its own firm; a firm on neither side gets NOT_FOUND.
+  | { kind: "channel"; channelId: string; orgId: string };
 
 export type GuardFailure = {
   ok: false;
@@ -22,6 +25,15 @@ type Decided = { decision: Decision | GuardFailure; actor?: Actor; acting?: Acti
 
 async function decide(userId: string | null, action: Action, target: GuardTarget): Promise<Decided> {
   if (!userId) return { decision: { ok: false, code: "UNAUTHENTICATED" } };
+  if (target.kind === "channel") {
+    const ch = await db.channel.findFirst({
+      where: { id: target.channelId, offer: { case: { deletedAt: null } } },
+      select: { counterpartyOrgId: true, offer: { select: { caseId: true, case: { select: { ownerOrgId: true } } } } },
+    });
+    if (ch?.offer.case.ownerOrgId === target.orgId) return decide(userId, action, { kind: "case", caseId: ch.offer.caseId });
+    if (ch?.counterpartyOrgId === target.orgId) return decide(userId, action, { kind: "org", orgId: target.orgId });
+    return { decision: { ok: false, code: "NOT_FOUND" } };
+  }
 
   const [memberships, assignments, identity, representations, kase, doc, supportCaseIds] = await Promise.all([
     db.membership.findMany({ where: { userId, user: { deletedAt: null } }, select: { organizationId: true, role: true } }),
@@ -95,8 +107,8 @@ export async function guardAudited(
       audit: {
         actorId: userId ?? undefined,
         action: `${action}.refused`,
-        entityType: target.kind === "case" ? "Case" : target.kind === "org" ? "Organization" : "DocumentVersion",
-        entityId: target.kind === "case" ? target.caseId : target.kind === "org" ? target.orgId : target.documentVersionId,
+        entityType: { case: "Case", org: "Organization", document: "DocumentVersion", channel: "Channel" }[target.kind],
+        entityId: target.kind === "case" ? target.caseId : target.kind === "org" ? target.orgId : target.kind === "channel" ? target.channelId : target.documentVersionId,
         reason: decision.code,
         environment,
         ...acting,

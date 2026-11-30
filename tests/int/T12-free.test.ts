@@ -1,6 +1,11 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { expressInterest, publishOffer } from "@/lib/services/offers";
+import { listMessages, moderateMessage, sendFree, sendStructured } from "@/lib/services/channels";
+import { seedPriceList } from "@/prisma/price-list";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/env", async () => ({ env: (await import("./channel-setup")).appEnv }));
 import { createFixtures, type Fixtures } from "./fixtures";
 
 let f: Fixtures;
@@ -55,4 +60,43 @@ describe("T12 notifications and interest always free", () => {
     expect(await expressInterest(f.Z.user.id, f.B.org.id, offerId, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" }); // Z acting as B
     expect(await chargeable()).toEqual({ feeCharges: 0, orders: 0, packageUsages: 0 });
   });
+
+  it("delivers 102 messages and moderation decisions for a firm with no plan, an expired package and a used-up package, charging nothing", async () => {
+    await seedPriceList(db);
+    // Subscriptions arrive with the B tickets; until then a firm without one is on FREE.
+    const pkg = async (orgId: string, userId: string, validUntil: Date, unitsTotal: number) => {
+      const order = await db.order.create({
+        data: { orgId, kind: "PACKAGE", ref: "SMS_100", priceSnapshot: {}, confirmedById: userId, confirmedAt: new Date(), idempotencyKey: `t12-${orgId}` },
+      });
+      await db.packageBalance.create({ data: { orgId, packageCode: "SMS_100", unitsTotal, validUntil, orderId: order.id } });
+    };
+    await pkg(f.C.org.id, f.C.user.id, new Date(Date.now() - 86_400_000), 100); // expired
+    await pkg(f.X.org.id, f.X.user.id, new Date(Date.now() + 86_400_000), 0); // no credit left
+    const before = await chargeable();
+
+    for (const who of ["B", "C", "X"] as const) {
+      const ch = await expressInterest(f[who].user.id, f[who].org.id, offerId, "sandbox");
+      if (!ch.ok) throw new Error(ch.code);
+      await db.accessGrant.create({
+        data: { offerId, granteeOrgId: f[who].org.id, purpose: "posouzení", validUntil: new Date(Date.now() + 86_400_000), ownerApprovedAt: new Date(), granteeAcceptedAt: new Date(), termsVersion: "test@1" },
+      });
+      const expected: string[] = [];
+      for (let i = 0; i < 17; i++) {
+        const fromOwner = i % 2 === 0;
+        const [u, o] = fromOwner ? [f.A.user.id, f.A.org.id] : [f[who].user.id, f[who].org.id];
+        const s = await sendStructured(u, o, ch.channelId, { type: "PROPOSE_TERMS", values: { price: 1000 + i, currency: "CZK" } }, "sandbox");
+        const free = await sendFree(u, o, ch.channelId, { body: `zpráva ${i}` }, "sandbox");
+        if (!s.ok || !free.ok) throw new Error("send");
+        expect(await moderateMessage(f.S.user.id, free.messageId, "APPROVED", "sandbox")).toEqual({ ok: true });
+        expected.push(s.messageId, free.messageId);
+      }
+      for (const [u, o] of [[f.A.user.id, f.A.org.id], [f[who].user.id, f[who].org.id]]) {
+        const seen = await listMessages(u, o, ch.channelId);
+        expect(seen.ok && seen.messages.map((m) => m.id)).toEqual(expected);
+      }
+    }
+    expect(await db.message.count({ where: { channel: { offerId } } })).toBe(102);
+    expect(await chargeable()).toEqual(before);
+    expect(before).toEqual({ feeCharges: 0, orders: 2, packageUsages: 0 });
+  }, 120_000);
 });

@@ -432,7 +432,8 @@
       "config": "Configuration",
       "gdpr": "GDPR",
       "representation": "Company representation",
-      "ledgers": "Ledgers"
+      "ledgers": "Ledgers",
+      "moderation": "Moderation"
     },
     "dashboard": {
       "title": "Queues",
@@ -681,6 +682,18 @@
       "count": "Count",
       "sum": "Sum",
       "empty": "No entries."
+    },
+    "moderation": {
+      "title": "Message moderation",
+      "intro": "Free text and files in channels after the assessment (U1). Messages that look like a contact (e-mail, phone, company ID, website) come first. An approved message is delivered, a rejected one never.",
+      "empty": "Nothing awaits approval.",
+      "message": "Message",
+      "attachment": "Attachment",
+      "received": "Received",
+      "flagged": "Possible contact",
+      "open": "Open",
+      "approve": "Approve",
+      "reject": "Reject"
     }
   },
   "debtor": {
@@ -764,6 +777,7 @@
     "empty": "You have no notifications yet.",
     "markAllRead": "Mark all as read",
     "templates": {
+      "channel.message": "New message in Debtoria: {link}",
       "listing.published": "Case {reference} was published to the marketplace.",
       "case.rejected": "Case {reference} was rejected during validation.",
       "listing.expired": "The listing for case {reference} expired with no bids.",
@@ -1072,7 +1086,55 @@
         "DOCUMENTED": "documented",
         "DISPUTED": "disputed",
         "TITLE": "enforceable title"
-      }
+      },
+      "openChannel": "Open the channel"
+    },
+    "channel": {
+      "title": "Channel",
+      "phase": {
+        "U0": "Before assessment",
+        "U1": "Assessment (U1)"
+      },
+      "intro": {
+        "U0": "Until the assessment (U1) only structured messages can be sent: an assessment request, proposed terms, accept or decline, and questions from a fixed list. No contacts are shared.",
+        "U1": "During the assessment you can write free text and share redacted documents. The other side sees them after support approves them."
+      },
+      "empty": "No messages yet.",
+      "mine": "You",
+      "theirs": "Counterparty",
+      "attachment": "Attachment",
+      "noAttachment": "No attachment",
+      "kind": {
+        "REQUEST_ASSESSMENT": "Request assessment",
+        "PROPOSE_TERMS": "Propose terms",
+        "ACCEPT": "Accept",
+        "DECLINE": "Decline",
+        "QUESTION": "Ask"
+      },
+      "terms": {
+        "price": "price {n} {currency}",
+        "commission": "commission {n} %",
+        "priceLabel": "Price",
+        "commissionLabel": "Commission (%)",
+        "currency": "Currency"
+      },
+      "question": {
+        "DEBTOR_ACKNOWLEDGED": "Has the debtor acknowledged the debt?",
+        "PARTIAL_PAYMENTS": "Has the debtor paid anything in part?",
+        "PRIOR_COLLECTION": "Has anyone else tried to collect the claim?",
+        "DOCUMENTS_AVAILABLE": "Which documents do you have for the claim?",
+        "DISPUTE_REASON": "Does the debtor dispute the debt, and why?"
+      },
+      "moderation": {
+        "PENDING": "Awaiting approval",
+        "REJECTED": "Rejected by support"
+      },
+      "freeLabel": "Message",
+      "sendFree": "Send for approval",
+      "moderationNote": "Support checks the message and attachment first. Do not write contacts (e-mail, phone, company ID, website).",
+      "sentForModeration": "Sent. The other side sees it after support approves it.",
+      "refused": "The message cannot be sent ({code}).",
+      "export": "Download an export of my channels"
     }
   },
   "qr": {

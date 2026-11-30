@@ -101,6 +101,15 @@ const table: [string, Actor, Action, Resource, Decision][] = [
   ["owner closes an offer on own case", owner, "offer.close", case2, ALLOW],
   ["worker closes an offer on an assigned case", worker, "offer.close", case1, FORBIDDEN],
   ["other firm closes A's offer", other, "offer.close", case1, NOT_FOUND],
+  // Channels (A12): the owner's side writes on its case (assigned worker too); the counterparty firm's owner on its own channel.
+  ["owner writes in a channel of own case", owner, "channel.message", case1, ALLOW],
+  ["unverified owner writes in a channel (binds nothing)", unverified, "channel.message", case1, ALLOW],
+  ["worker writes in a channel of an assigned case", worker, "channel.message", case1, ALLOW],
+  ["worker writes in a channel of an unassigned case", worker, "channel.message", case2, FORBIDDEN],
+  ["other firm writes in A's case channel", other, "channel.message", case1, NOT_FOUND],
+  ["counterparty owner writes for own firm", owner, "channel.message", orgA, ALLOW],
+  ["counterparty worker writes for own firm", worker, "channel.message", orgA, FORBIDDEN],
+  ["other firm writes as firm A", other, "channel.message", orgA, FORBIDDEN],
 ];
 
 describe("can(actor, action, resource)", () => {

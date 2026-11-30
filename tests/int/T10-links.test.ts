@@ -173,7 +173,7 @@ describe("T10 links: a U1 grant's document URL is checked on every request", () 
     channelId = (await db.channel.create({ data: { offerId: offer.id, counterpartyOrgId: f.B.org.id } })).id;
     V1 = (
       await db.documentVersion.create({
-        data: { caseId, docType: "invoice-redacted", version: 1, authorUserId: f.A.user.id, authorRole: "OWNER", purpose: "test", visibility: "SHARED_REDACTED", origin: "REDACTED_FLATTENED", objectKey: "case/t10/u1.pdf", sha256: "0".repeat(64) },
+        data: { caseId, docType: "invoice-redacted", version: 1, authorUserId: f.A.user.id, authorRole: "OWNER", purpose: "test", visibility: "SHARED_REDACTED", origin: "REDACTED_FLATTENED", reviewedAt: new Date(), objectKey: "case/t10/u1.pdf", sha256: "0".repeat(64) },
       })
     ).id;
     bucket.set("case/t10/u1.pdf", { content: PDF, contentType: "application/pdf" });

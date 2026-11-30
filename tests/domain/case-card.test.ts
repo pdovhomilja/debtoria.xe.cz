@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { Prisma } from "@prisma/client";
 import { caseCard, type CaseCardRow } from "@/lib/domain/case-card";
 
+const ORIGINAL = { visibility: "OWNER_ONLY", origin: "UPLOADED", reviewedAt: null, supersededAt: null } as const;
+
 const legacy: CaseCardRow = {
   id: "c1",
   reference: "CZ-2026-000001",
@@ -71,9 +73,28 @@ describe("caseCard projection", () => {
   });
 
   it("lists uploaded document versions with their type and number among the documents", () => {
-    const card = caseCard({ ...legacy, versions: [{ id: "v1", docType: "contract", version: 2, createdAt: new Date("2026-07-01T12:00:00Z") }] });
+    const card = caseCard({ ...legacy, versions: [{ id: "v1", docType: "contract", version: 2, createdAt: new Date("2026-07-01T12:00:00Z"), ...ORIGINAL }] });
     expect(card.documents.map((d) => d.id)).toEqual(["g1", "v1", "e1"]);
-    expect(card.documents[1]).toEqual({ id: "v1", source: "version", name: "contract", version: 2, createdAt: new Date("2026-07-01T12:00:00Z") });
+    expect(card.documents[1]).toEqual({ id: "v1", source: "version", name: "contract", version: 2, share: "ORIGINAL", createdAt: new Date("2026-07-01T12:00:00Z") });
+  });
+
+  it("tells originals from redacted copies awaiting review, approved or rejected (A14)", () => {
+    const at = new Date("2026-07-03T00:00:00Z");
+    const redacted = { visibility: "SHARED_REDACTED", origin: "REDACTED_FLATTENED" } as const;
+    const v = (id: string, x: Omit<CaseCardRow["versions"][number], "id" | "docType" | "version" | "createdAt">) => ({ id, docType: "invoice-redacted", version: 1, createdAt: at, ...x });
+    const card = caseCard({
+      ...legacy,
+      evidence: [],
+      documents: [],
+      versions: [
+        v("o", ORIGINAL),
+        v("p", { ...redacted, reviewedAt: null, supersededAt: null }),
+        v("a", { ...redacted, reviewedAt: at, supersededAt: null }),
+        v("r", { ...redacted, reviewedAt: null, supersededAt: at }),
+        v("s", { visibility: "SHARED_REDACTED", origin: "GENERATED", reviewedAt: null, supersededAt: null }),
+      ],
+    });
+    expect(card.documents.map((d) => d.source === "version" && d.share)).toEqual(["ORIGINAL", "PENDING", "APPROVED", "REJECTED", null]);
   });
 
   it("lists payments and history as recorded", () => {

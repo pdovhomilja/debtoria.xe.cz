@@ -4,7 +4,9 @@ import type {
   DebtorKind,
   DebtorType,
   DisputeState,
+  DocumentOrigin,
   DocumentType,
+  DocumentVisibility,
   ManageStage,
   PaymentStatus,
   Prisma,
@@ -28,7 +30,16 @@ export type CaseCardRow = {
   debtor: { name: string; type: DebtorType };
   evidence: { id: string; kind: string; fileName: string; objectKey: string; createdAt: Date }[];
   documents: { id: string; type: DocumentType; objectKey: string; createdAt: Date }[];
-  versions: { id: string; docType: string; version: number; createdAt: Date }[];
+  versions: {
+    id: string;
+    docType: string;
+    version: number;
+    createdAt: Date;
+    visibility: DocumentVisibility;
+    origin: DocumentOrigin;
+    reviewedAt: Date | null;
+    supersededAt: Date | null;
+  }[];
   payments: {
     id: string;
     amount: Prisma.Decimal;
@@ -45,7 +56,17 @@ export type CaseCardItem = { label: string | null; principal: string; currency: 
 export type CaseCardDocument =
   | { id: string; source: "generated"; name: DocumentType; createdAt: Date }
   | { id: string; source: "evidence"; name: string; kind: string; createdAt: Date }
-  | { id: string; source: "version"; name: string; version: number; createdAt: Date };
+  | { id: string; source: "version"; name: string; version: number; share: VersionShare; createdAt: Date };
+
+// ORIGINAL = an owner-only version (the source of a redacted copy); the rest are flattened copies
+// (A14) by support's decision. null = anything else (e.g. a generated assessment sheet).
+export type VersionShare = "ORIGINAL" | "PENDING" | "APPROVED" | "REJECTED" | null;
+
+function versionShare(v: CaseCardRow["versions"][number]): VersionShare {
+  if (v.visibility === "OWNER_ONLY") return "ORIGINAL";
+  if (v.origin !== "REDACTED_FLATTENED") return null;
+  return v.supersededAt ? "REJECTED" : v.reviewedAt ? "APPROVED" : "PENDING";
+}
 
 export type CaseCard = {
   overview: {
@@ -102,7 +123,7 @@ export function caseCard(row: CaseCardRow): CaseCard {
     documents: [
       ...row.documents.map((d): CaseCardDocument => ({ id: d.id, source: "generated", name: d.type, createdAt: d.createdAt })),
       ...row.versions.map(
-        (v): CaseCardDocument => ({ id: v.id, source: "version", name: v.docType, version: v.version, createdAt: v.createdAt }),
+        (v): CaseCardDocument => ({ id: v.id, source: "version", name: v.docType, version: v.version, share: versionShare(v), createdAt: v.createdAt }),
       ),
       ...row.evidence.map(
         (e): CaseCardDocument => ({ id: e.id, source: "evidence", name: e.fileName, kind: e.kind, createdAt: e.createdAt }),

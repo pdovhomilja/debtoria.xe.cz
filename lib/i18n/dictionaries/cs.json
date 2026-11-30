@@ -433,7 +433,8 @@
       "gdpr": "GDPR",
       "representation": "Zastoupení firem",
       "ledgers": "Účetnictví",
-      "moderation": "Moderace"
+      "moderation": "Moderace",
+      "redaction": "Začernění"
     },
     "dashboard": {
       "title": "Fronty",
@@ -692,6 +693,17 @@
       "attachment": "Příloha",
       "received": "Přijato",
       "flagged": "Možný kontakt",
+      "open": "Otevřít",
+      "approve": "Schválit",
+      "reject": "Zamítnout"
+    },
+    "redaction": {
+      "title": "Kontrola začernění",
+      "intro": "Začerněné kopie, které vlastník chce sdílet v posouzení (U1) nebo v kanálu. Otevřete kopii a zkontrolujte, že na stránkách nezůstal kontakt, rodné číslo, podpis ani jiný údaj navíc. Schválená kopie se dá sdílet, zamítnutá nikdy.",
+      "empty": "Nic nečeká na kontrolu.",
+      "document": "Dokument",
+      "case": "Případ",
+      "received": "Nahráno",
       "open": "Otevřít",
       "approve": "Schválit",
       "reject": "Zamítnout"
@@ -1018,6 +1030,25 @@
             "BAD_FILE": "Soubor nejde nahrát: povolené jsou PDF, PNG a JPEG do 10 MB.",
             "FORBIDDEN": "K nahrání dokumentu k tomuto případu nemáte oprávnění."
           }
+        },
+        "redact": {
+          "title": "Začerněná kopie pro sdílení",
+          "note": "Posouzení (U1) a příloha v kanálu dostanou jen začerněnou kopii, nikdy originál. Nahrajte PDF s již začerněnými údaji: server z něj udělá obrázky stránek, odstraní textovou vrstvu i metadata a soubor přejmenuje. Sdílet ji půjde až po kontrole podporou.",
+          "source": "Originál",
+          "file": "Začerněné PDF (max. 10 MB)",
+          "submit": "Nahrát kopii",
+          "none": "Nejdřív nahrajte originál dokumentu.",
+          "result": {
+            "REDACTED": "Kopie je nahraná a čeká na kontrolu podporou.",
+            "BAD_FILE": "Soubor nejde zpracovat: povolené je PDF do 10 MB.",
+            "NOT_FOUND": "Originál k tomuto případu neexistuje.",
+            "FORBIDDEN": "K tomuto případu nemáte oprávnění."
+          }
+        },
+        "share": {
+          "PENDING": "začerněno · čeká na kontrolu",
+          "APPROVED": "začerněno · schváleno ke sdílení",
+          "REJECTED": "začerněno · zamítnuto"
         }
       },
       "payments": {

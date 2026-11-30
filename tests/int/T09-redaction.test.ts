@@ -24,7 +24,7 @@ vi.mock("@/lib/env", async () => ({ env: (await import("./channel-setup")).appEn
 const { sendStructured, sendFree, listMessages, readMessage, moderateMessage, moderationQueue } = await import("@/lib/services/channels");
 const { uploadDocumentVersion, downloadDocumentVersion } = await import("@/lib/services/documents");
 const { grantAssessment } = await import("@/lib/services/access-grants");
-const { uploadRedactedVersion, redactionQueue, reviewRedaction } = await import("@/lib/services/redaction");
+const { uploadRedactedVersion, redactionQueue, reviewRedaction, redactionFile } = await import("@/lib/services/redaction");
 
 let w: ChannelWorld;
 
@@ -213,12 +213,17 @@ describe("T09 redaction and closed communication (files)", () => {
     if (!r.ok) throw new Error(r.code);
     expect(await redactionQueue(w.f.A.user.id)).toEqual({ ok: false, code: "FORBIDDEN" });
     expect(await reviewRedaction(w.f.A.user.id, r.id, "APPROVED", "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await redactionFile(w.f.A.user.id, r.id, "sandbox")).toBeNull();
+    expect(await redactionFile(w.f.S.user.id, original, "sandbox")).toBeNull();
+    expect(await redactionFile(w.f.S.user.id, r.id, "sandbox")).toMatchObject({ documentVersionId: r.id });
+    expect(await db.auditLog.count({ where: { action: "document.redaction.open", entityId: r.id, actorId: w.f.S.user.id } })).toBe(1);
     expect(await reviewRedaction(w.f.S.user.id, r.id, "REJECTED", "sandbox")).toEqual({ ok: true });
     expect(await reviewRedaction(w.f.S.user.id, r.id, "APPROVED", "sandbox")).toEqual({ ok: false, code: "ALREADY_DECIDED" });
     expect(await grantWith([r.id])).toEqual({ ok: false, code: "DOCUMENT_NOT_SHAREABLE" });
     const queue = await redactionQueue(w.f.S.user.id);
     expect(queue.ok && queue.versions.map((x) => x.id)).not.toContain(r.id);
-    expect(await db.auditLog.count({ where: { action: { startsWith: "document.redaction." }, entityId: r.id } })).toBe(1);
+    expect(await redactionFile(w.f.S.user.id, r.id, "sandbox")).toBeNull(); // decided: no longer served
+    expect(await db.auditLog.count({ where: { action: "document.redaction.REJECTED", entityId: r.id } })).toBe(1);
   });
 
   it("refuses org Z, a source that is not an original of the case, and a file that is not a PDF; stores nothing", async () => {

@@ -6,9 +6,9 @@ import { fmtDate } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/authz";
 import { attorneyOrder } from "@/lib/services/legal-orders";
 import { Badge, Card } from "@/components/ui";
-import { respondToOrderAction } from "./actions";
+import { issueDocumentAction, respondToOrderAction } from "./actions";
 
-const RESULTS = ["ACCEPTED", "DECLINED", "NEEDS_INFO", "CONFLICT_NOT_DECLARED", "WRONG_STATUS", "NOT_FOUND", "INVALID"];
+const RESULTS = ["ACCEPTED", "DECLINED", "NEEDS_INFO", "ISSUED", "BAD_FILE", "CONFLICT_NOT_DECLARED", "WRONG_STATUS", "NOT_FOUND", "INVALID"];
 const FIELD = "w-full max-w-md border border-ink bg-paper px-3 py-2 text-sm";
 const PRIMARY =
   "inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
@@ -83,6 +83,7 @@ export default async function AttorneyOrderPage({ params, searchParams }: PagePr
                 <a href={`/api/doc/${d.id}`} className="font-mono underline hover:text-accent">
                   {d.docType} · v{d.version}
                 </a>
+                {d.id === order.issuedDocVersionId ? <span className="ml-2">{t(dict, "panel.card.attorney.status.ISSUED", {}, locale)}</span> : null}
               </li>
             ))}
           </ul>
@@ -113,6 +114,21 @@ export default async function AttorneyOrderPage({ params, searchParams }: PagePr
               </button>
             </form>
           </div>
+        </Card>
+      ) : null}
+
+      {order.status === "ACCEPTED" ? (
+        <Card>
+          <form action={issueDocumentAction} className="flex flex-col gap-3">
+            <input type="hidden" name="locale" value={locale} />
+            <input type="hidden" name="orderId" value={order.id} />
+            <h2 className="text-[11px] uppercase tracking-[0.14em]">{tr("issueTitle")}</h2>
+            <p className="max-w-2xl text-sm text-ink/70">{tr("issueNote")}</p>
+            <input type="file" name="file" required accept="application/pdf" className="text-sm" />
+            <button type="submit" className={PRIMARY}>
+              {tr("issue")}
+            </button>
+          </form>
         </Card>
       ) : null}
 

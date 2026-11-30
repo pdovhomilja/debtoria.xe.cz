@@ -7,27 +7,31 @@ import { caseReminderJobs } from "@/lib/services/reminders";
 import { requireCreditorOrg } from "@/lib/authz";
 import { Card, Table } from "@/components/ui";
 import { CardShell, openCard } from "../card-shell";
-import { activateRemindersAction, resumeAfterDisputeAction, sendReminderAction, uploadDocumentAction, uploadRedactedAction } from "./actions";
+import { activateRemindersAction, resumeAfterDisputeAction, sendPresuitAction, sendReminderAction, uploadDocumentAction, uploadRedactedAction } from "./actions";
 
 const UPLOAD_RESULTS = ["UPLOADED", "BAD_FILE"];
 const REDACT_RESULTS = ["REDACTED", "BAD_FILE", "NOT_FOUND"];
 const SEND_RESULTS = ["SENT", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "WRONG_STAGE", "SENDING", "SEND_FAILED", "NOT_FOUND"];
+const PRESUIT_RESULTS = ["SENT", "NOT_ISSUED", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "WRONG_STAGE", "SENDING", "SEND_FAILED", "NOT_FOUND"];
 const AUTO_RESULTS = ["ACTIVATED", "RESUMED", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "PACKAGE_REQUIRED", "INVALID", "NOT_DISPUTED"];
 const BUTTON =
   "inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
 
 export default async function CaseDocumentsPage({ params, searchParams }: PageProps<"/[locale]/panel/pripady/[id]/dokumenty">) {
   const { locale, dict, card } = await openCard(params);
-  const { upload, redact, send, auto } = await searchParams;
+  const { upload, redact, send, presuit, auto } = await searchParams;
   const uploadKey = typeof upload === "string" ? (UPLOAD_RESULTS.includes(upload) ? upload : "FORBIDDEN") : null;
   const redactKey = typeof redact === "string" ? (REDACT_RESULTS.includes(redact) ? redact : "FORBIDDEN") : null;
   const autoKey = typeof auto === "string" ? (AUTO_RESULTS.includes(auto) ? auto : "FORBIDDEN") : null;
   const sendKey = typeof send === "string" ? (SEND_RESULTS.includes(send) ? send : "FORBIDDEN") : null;
+  const presuitKey = typeof presuit === "string" ? (PRESUIT_RESULTS.includes(presuit) ? presuit : "FORBIDDEN") : null;
   const { user } = await requireCreditorOrg();
   const dispatches = await caseDispatches(user.id, card.overview.id);
   const jobs = await caseReminderJobs(user.id, card.overview.id);
   // The newest reminder version is the current one; older ones are superseded and cannot be sent.
   const reminder = card.documents.filter((d) => d.source === "version" && d.name === "reminder").at(-1);
+  // Only the newest attorney-issued pre-suit letter is sent (B15); the working draft never is.
+  const issuedPresuit = card.documents.filter((d) => d.source === "version" && d.name === "presuit-issued").at(-1);
   const originals = card.documents.filter((d) => d.source === "version" && d.share === "ORIGINAL");
   const kind = (name: string) => t(dict, `wizard.step3.kind.${name.replace(/-redacted$/, "")}`, {}, locale);
   return (
@@ -69,6 +73,7 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
                         <a href={`/api/doc/${d.id}`} className="hover:text-accent">
                           {kind(d.name)} · v{d.version}
                           {d.share && d.share !== "ORIGINAL" ? ` · ${t(dict, `panel.card.documents.share.${d.share}`, {}, locale)}` : null}
+                          {d.issued ? ` · ${t(dict, "panel.card.attorney.status.ISSUED", {}, locale)}` : null}
                         </a>
                       ) : (
                         `${d.name} (${t(dict, `wizard.step3.kind.${d.kind}`, {}, locale)})`
@@ -106,6 +111,26 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
           ) : (
             <p className="text-sm text-ink/70">{t(dict, "panel.card.documents.send.none", {}, locale)}</p>
           )}
+          {presuitKey ? (
+            <Card className={presuitKey === "SENT" ? "border-signal-green" : "border-signal"}>
+              <p className="text-sm" role="status">
+                {t(dict, `panel.card.documents.presuit.result.${presuitKey}`, {}, locale)}
+              </p>
+            </Card>
+          ) : null}
+          {issuedPresuit ? (
+            <form action={sendPresuitAction} className="flex flex-col gap-3">
+              <input type="hidden" name="locale" value={locale} />
+              <input type="hidden" name="caseId" value={card.overview.id} />
+              <input type="hidden" name="versionId" value={issuedPresuit.id} />
+              <input type="hidden" name="idempotencyKey" value={randomUUID()} />
+              <p className="max-w-2xl text-sm text-ink/70">{t(dict, "panel.card.documents.presuit.note", {}, locale)}</p>
+              <button type="submit" className={BUTTON}>
+                <span>{t(dict, "panel.card.documents.presuit.submit", {}, locale)}</span>
+                <span aria-hidden>→</span>
+              </button>
+            </form>
+          ) : null}
           {dispatches.length > 0 ? (
             <div className="overflow-x-auto">
               <Table>

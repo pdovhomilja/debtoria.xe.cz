@@ -164,7 +164,9 @@
         "delivery": "Doklad o dodání",
         "comms": "Korespondence",
         "iou": "Uznání dluhu",
-        "other": "Ostatní"
+        "other": "Ostatní",
+        "presuit-issued": "Předžalobní výzva (vydaná advokátem)",
+        "lawsuit-issued": "Žaloba (vydaná advokátem)"
       },
       "uploadFile": "Soubor (max. 10 MB)",
       "uploadButton": "Nahrát",
@@ -1170,6 +1172,22 @@
             "NOT_DISPUTED": "Případ není ve sporu.",
             "FORBIDDEN": "Tohle může jen vlastník firmy."
           }
+        },
+        "presuit": {
+          "note": "Předžalobní výzva vydaná advokátem odejde e-mailem na adresu dlužníka uloženou u případu, v přesné nahrané podobě. Odeslání se zapíše jako doklad a ukáže se den, kdy lze nejdříve podat žalobu (odeslání + 7 dní). Žalobu aplikace nikdy nepodává.",
+          "submit": "Odeslat předžalobní výzvu",
+          "result": {
+            "SENT": "Předžalobní výzva odeslána.",
+            "NOT_ISSUED": "Odeslat jde jen verzi vydanou advokátem, ne pracovní návrh.",
+            "NOT_SENDABLE": "Odeslat jde jen aktuální vydanou verzi předžalobní výzvy.",
+            "NO_RECIPIENT": "Dlužník nemá uložený e-mail.",
+            "DISPUTED": "Dlužník pohledávku rozporuje: odesílání je pozastavené, dokud spor neukončíte.",
+            "WRONG_STAGE": "V tomto stavu případu se předžalobní výzva neodesílá.",
+            "SENDING": "Výzva se právě odesílá. Za chvíli obnovte stránku.",
+            "SEND_FAILED": "Odeslání selhalo, zkuste to znovu.",
+            "NOT_FOUND": "Dokument nebyl nalezen.",
+            "FORBIDDEN": "Předžalobní výzvu může odeslat jen vlastník firmy."
+          }
         }
       },
       "payments": {
@@ -1312,7 +1330,8 @@
           "IDENTITY_REQUIRED": "Nejdřív ověřte svou totožnost.",
           "REPRESENTATION_REQUIRED": "Nejdřív musí podpora ověřit, že můžete jednat za firmu.",
           "FORBIDDEN": "Na tuto akci nemáte oprávnění."
-        }
+        },
+        "issued": "Vydáno advokátem {firm}, {date}"
       }
     },
     "offers": {
@@ -1694,7 +1713,7 @@
     "conflict": "Prohlašuji, že u této zakázky nemám střet zájmů.",
     "accept": "Přijmout zakázku",
     "decline": "Odmítnout",
-    "ask": "Požádat o doplnění",
+    "ask": "Vrátit s připomínkami",
     "profile": {
       "PENDING": "Čeká na ověření podporou",
       "VERIFIED": "Ověřený advokát",
@@ -1708,7 +1727,12 @@
       "CONFLICT_NOT_DECLARED": "Bez prohlášení o střetu zájmů nelze zakázku přijmout.",
       "WRONG_STATUS": "Zakázka je v jiném stavu.",
       "NOT_FOUND": "Zakázka nenalezena.",
-      "INVALID": "Neplatný vstup."
-    }
+      "INVALID": "Neplatný vstup.",
+      "ISSUED": "Vydaná verze je nahrána a klient ji vidí.",
+      "BAD_FILE": "Nahrajte PDF do 10 MB."
+    },
+    "issueTitle": "Vydat dokument",
+    "issueNote": "Nahrajte vydanou verzi jako PDF (vaše jméno a datum, bez označení pracovní návrh). Klient ji uvidí jako „Vydáno advokátem“. Připomínky bez vydání pošlete přes „Vrátit s připomínkami“.",
+    "issue": "Nahrát vydanou verzi"
   }
 }

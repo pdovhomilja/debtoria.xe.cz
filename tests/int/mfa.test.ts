@@ -8,12 +8,19 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
 }));
 vi.mock("@/lib/env", async () => ({ env: (await import("./channel-setup")).appEnv }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/providers/storage", () => ({ storage: { get: async () => ({ content: Buffer.from(""), contentType: "application/pdf" }) } }));
 
 const { proposeTerms, approveDeal, confirmDeal } = await import("@/lib/services/deals");
 const { startMfaEnrolment, confirmMfaEnrolment, completeMfaLogin } = await import("@/lib/auth/mfa");
 const { getSession } = await import("@/lib/auth/session");
 const { saveRepoRate } = await import("@/lib/services/interest");
 const { totp, base32Decode } = await import("@/lib/auth/totp");
+const { vetAgencyAction } = await import("@/app/[locale]/admin/vetting/actions");
+const { default: AdminHome } = await import("@/app/[locale]/admin/page");
+const { default: AdminSecurityPage } = await import("@/app/[locale]/admin/zabezpeceni/page");
+const { GET: evidenceGET } = await import("@/app/[locale]/admin/zastoupeni/[id]/evidence/route");
+const { liveSupportCaseIds } = await import("@/lib/services/support-access");
 
 const codeAt = (secret: string, at: Date) => totp(base32Decode(secret), Math.floor(at.getTime() / 1000));
 const wrongCode = (secret: string, at: Date) => (codeAt(secret, at) === "000000" ? "111111" : "000000");
@@ -121,5 +128,32 @@ describe("E03 MFA for acting persons", () => {
     expect(await saveRepoRate(f.S.user.id, rate, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
     await db.user.update({ where: { id: f.S.user.id }, data: { mfaEnabled: true } });
     expect(await saveRepoRate(f.S.user.id, rate, "sandbox")).toMatchObject({ ok: true });
+  });
+
+  it("support or admin without MFA gets no admin action, page, file or break-glass read; only the enrolment page", async () => {
+    const { f } = w;
+    const agency = await db.agency.findFirstOrThrow({ where: { organizationId: f.X0.org.id } });
+    const form = new FormData();
+    form.set("agencyId", agency.id);
+    form.set("locale", "cs");
+    form.set("ok", "true");
+    const evidence = () => evidenceGET(new Request("http://x/"), { params: Promise.resolve({ locale: "cs", id: "missing" }) });
+    await db.supportAccess.create({ data: { supportUserId: f.S.user.id, caseId: w.caseId, reason: "check", expiresAt: new Date(Date.now() + 3_600_000) } });
+
+    await db.user.update({ where: { id: f.S.user.id }, data: { mfaEnabled: false } });
+    sessionCookie = (await db.session.create({ data: { userId: f.S.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+    await expect(vetAgencyAction(form)).rejects.toMatchObject({ digest: expect.stringContaining("/cs/admin/zabezpeceni") });
+    expect((await db.agency.findUniqueOrThrow({ where: { id: agency.id } })).status).toBe("pending");
+    await expect(AdminHome({ params: Promise.resolve({ locale: "cs" }) } as never)).rejects.toMatchObject({ digest: expect.stringContaining("/cs/admin/zabezpeceni") });
+    expect((await evidence()).status).toBe(403);
+    expect(await liveSupportCaseIds(f.S.user.id)).toEqual([]);
+    await expect(AdminSecurityPage({ params: Promise.resolve({ locale: "cs" }) } as never)).resolves.toBeTruthy();
+
+    await db.user.update({ where: { id: f.S.user.id }, data: { mfaEnabled: true } });
+    await db.session.update({ where: { id: sessionCookie }, data: { mfaVerifiedAt: new Date() } });
+    await vetAgencyAction(form);
+    expect((await db.agency.findUniqueOrThrow({ where: { id: agency.id } })).status).toBe("approved");
+    expect((await evidence()).status).toBe(404);
+    expect(await liveSupportCaseIds(f.S.user.id)).toEqual([w.caseId]);
   });
 });

@@ -1,6 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import type { Agency, Organization, UserRole } from "@prisma/client";
+import type { Agency, Organization, User, UserRole } from "@prisma/client";
 import { getSession, type SessionCtx } from "./auth/session";
 
 function roleHome(role: UserRole, locale: string): string {
@@ -25,11 +25,35 @@ export async function requireUser(): Promise<SessionCtx> {
 }
 
 export async function requireRole(...roles: UserRole[]): Promise<SessionCtx> {
+  const session = await requireRoleWithoutMfa(roles);
+  // E03: every support and admin page and action needs a confirmed second factor; until then
+  // the only place open to them is the enrolment page.
+  if (isStaff(session.user) && !session.user.mfaEnabled) {
+    redirect(`/${session.user.locale.toLowerCase()}/admin/zabezpeceni`);
+  }
+  return session;
+}
+
+// The admin enrolment page: support and admin, with or without a second factor yet.
+export async function requireStaffForEnrolment(): Promise<SessionCtx> {
+  return requireRoleWithoutMfa(["ADMIN", "SUPPORT"]);
+}
+
+async function requireRoleWithoutMfa(roles: UserRole[]): Promise<SessionCtx> {
   const session = await requireUser();
   if (!roles.includes(session.user.role)) {
     redirect(roleHome(session.user.role, session.user.locale.toLowerCase()));
   }
   return session;
+}
+
+// Support or admin with a confirmed second factor (E03), for route handlers that check the role themselves.
+export function isStaffWithMfa(user: Pick<User, "role" | "mfaEnabled">): boolean {
+  return isStaff(user) && user.mfaEnabled;
+}
+
+function isStaff(user: Pick<User, "role">): boolean {
+  return user.role === "ADMIN" || user.role === "SUPPORT";
 }
 
 export async function requireCreditorOrg(): Promise<SessionCtx & { org: Organization }> {

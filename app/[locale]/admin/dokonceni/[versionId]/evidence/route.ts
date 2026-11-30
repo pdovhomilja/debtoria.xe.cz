@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth/session";
+import { isStaffWithMfa } from "@/lib/authz";
 import { storage } from "@/lib/providers/storage";
 import { completionEvidence } from "@/lib/services/handover";
 
@@ -6,7 +7,7 @@ import { completionEvidence } from "@/lib/services/handover";
 export async function GET(_request: Request, ctx: RouteContext<"/[locale]/admin/dokonceni/[versionId]/evidence">) {
   const session = await getSession();
   if (!session) return Response.json({ error: "unauthorized" }, { status: 401 });
-  if (session.user.role !== "SUPPORT" && session.user.role !== "ADMIN") return Response.json({ error: "forbidden" }, { status: 403 });
+  if (!isStaffWithMfa(session.user)) return Response.json({ error: "forbidden" }, { status: 403 });
 
   const { versionId } = await ctx.params;
   const evidence = await completionEvidence(versionId);

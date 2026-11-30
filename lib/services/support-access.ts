@@ -8,11 +8,11 @@ import { isSupport } from "@/lib/services/support";
 const SUPPORT_ACCESS_MINUTES = 60;
 
 // Break-glass (spec §7, A08): support reads a case's files only through a SupportAccess row with a
-// reason, until it expires, while the account is still a live SUPPORT or ADMIN.
+// reason, until it expires, while the account is still a live SUPPORT or ADMIN with MFA (E03).
 const live = (supportUserId: string): Prisma.SupportAccessWhereInput => ({
   supportUserId,
   expiresAt: { gt: new Date() },
-  supportUser: { deletedAt: null, role: { in: ["SUPPORT", "ADMIN"] } },
+  supportUser: { deletedAt: null, role: { in: ["SUPPORT", "ADMIN"] }, mfaEnabled: true },
 });
 
 export async function liveSupportCaseIds(supportUserId: string): Promise<string[]> {

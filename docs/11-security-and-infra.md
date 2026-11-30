@@ -22,7 +22,7 @@ evidence), payment/financial records, credentials, audit trail.
 - **Authentication:** secure sessions; strong password policy; rate‑limited login; breach‑password checks.
   **MFA (TOTP, v1 E03)** is required per action, not per role: every binding action (approve, order,
   plan, binding offer, U1 grant/accept, attorney order), publishing an offer, and every support
-  action. Recovery codes are single use; 5 wrong codes lock the factor for 15 minutes.
+  action (a SUPPORT/ADMIN account without MFA reaches only the admin enrolment page). Recovery codes are single use; 5 wrong codes lock the factor for 15 minutes.
 - **Authorization:** **RBAC** (Creditor / Agency / Admin / Support) **plus per‑resource ownership
   checks on every query** — never rely on role alone. Deny‑by‑default.
 - **Pre‑award redaction:** debtor PII is not returned to agencies until award — enforce at the

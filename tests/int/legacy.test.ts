@@ -47,7 +47,7 @@ beforeAll(async () => {
   await db.config.create({
     data: { key: "d2", environment: "sandbox", status: "TEST", value: { bindingMoment: "SECOND_APPROVAL", feePaidBeforeU3: false, purchasePriceBeforeU3: true, contractSignature: "SANDBOX_QES", completionVerifiedBy: "SUPPORT" } },
   });
-  adminId = (await db.user.create({ data: { email: "admin-c04@example.com", role: "ADMIN", locale: "CS" } })).id;
+  adminId = (await db.user.create({ data: { email: "admin-c04@example.com", role: "ADMIN", locale: "CS", mfaEnabled: true } })).id;
 });
 
 describe("C04 commission and admin award retired", () => {

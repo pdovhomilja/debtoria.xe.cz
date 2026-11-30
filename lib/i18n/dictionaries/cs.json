@@ -1253,7 +1253,11 @@
       "changed": "Podmínky se od této verze změnily (viz údaje výše). Před schválením je třeba navrhnout novou verzi.",
       "stale": "Podmínky se mezitím změnily. Zkontrolujte novou verzi níže.",
       "refused": "Akci nelze provést ({code}).",
-      "backToChannel": "Zpět do kanálu"
+      "backToChannel": "Zpět do kanálu",
+      "closed": "Nabídka zanikla ({status}). Dohodu už nelze schválit ani potvrdit a přístup k posouzení skončil.",
+      "end": "Ukončit jednání",
+      "reject": "Odmítnout dohodu",
+      "withdraw": "Stáhnout svůj návrh"
     }
   },
   "qr": {

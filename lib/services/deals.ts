@@ -27,9 +27,9 @@ const FEE_SCHEDULE_CHANGED = { ok: false, code: "FEE_SCHEDULE_CHANGED" } as cons
 type TermsRefusal = { ok: false; code: "CONFIG_NOT_APPROVED" | "FEE_SCHEDULE_MISSING" };
 type Tx = Prisma.TransactionClient;
 type Negotiable = Pick<DealTerms, "price" | "collection" | "packageDocVersionIds" | "documentVersionIds">;
-type DealRow = { id: string; status: DealStatus; currentVersionId: string | null; counterpartyOrgId: string; offer: { type: DealType; caseId: string } };
+type DealRow = { id: string; offerId: string; status: DealStatus; currentVersionId: string | null; counterpartyOrgId: string; offer: { type: DealType; caseId: string } };
 
-const DEAL_SELECT = { id: true, status: true, currentVersionId: true, counterpartyOrgId: true, offer: { select: { type: true, caseId: true } } } as const;
+const DEAL_SELECT = { id: true, offerId: true, status: true, currentVersionId: true, counterpartyOrgId: true, offer: { select: { type: true, caseId: true } } } as const;
 const CLOSED_DEAL: DealStatus[] = ["REJECTED", "WITHDRAWN", "EXPIRED", "CANCELLED"];
 
 // The full terms from what was negotiated plus the live case, parties and D1 fee schedule.
@@ -112,9 +112,40 @@ async function liveTerms(tx: Tx, dealId: string, environment: AppEnvironment, ne
   return { ok: true, deal, current, changed: { terms: built.terms, hash } };
 }
 
+type Closing = "REJECTED" | "WITHDRAWN" | "EXPIRED";
+
+// Ends an open deal before agreement (A17, spec §6): the status, and the pair's U1 grants are revoked
+// so nothing shared for the assessment stays readable. Caller holds the Deal row lock. Audited; an
+// expiry has no actor.
+async function closeDeal(tx: Tx, deal: { id: string; status: DealStatus }, to: Closing, environment: AppEnvironment, by?: { userId: string; acting: Acting }) {
+  assertDealTransition(deal.status, to);
+  const { offerId, counterpartyOrgId } = await tx.deal.update({ where: { id: deal.id }, data: { status: to }, select: { offerId: true, counterpartyOrgId: true } });
+  const grants = await tx.accessGrant.findMany({ where: { offerId, granteeOrgId: counterpartyOrgId, revokedAt: null }, select: { id: true } });
+  await tx.accessGrant.updateMany({ where: { id: { in: grants.map((g) => g.id) } }, data: { revokedAt: new Date(), revokedReason: `deal.${to.toLowerCase()}` } });
+  await auditTx(tx, {
+    actorId: by?.userId,
+    action: `deal.${to.toLowerCase()}`,
+    entityType: "Deal",
+    entityId: deal.id,
+    metadata: { revokedGrantIds: grants.map((g) => g.id) },
+    environment,
+    ...by?.acting,
+  });
+}
+
+// Lazy expiry: an open deal past its expiresAt closes as EXPIRED the next time anything reads or
+// writes it (no scheduler). Locks the deal row; true when the deal is (now) expired.
+async function expireIfDue(tx: Tx, dealId: string, environment: AppEnvironment): Promise<boolean> {
+  await tx.$queryRaw`SELECT id FROM "Deal" WHERE id = ${dealId} FOR UPDATE`;
+  const d = await tx.deal.findUniqueOrThrow({ where: { id: dealId }, select: { id: true, status: true, expiresAt: true } });
+  if (!OPEN_DEAL.includes(d.status) || !d.expiresAt || d.expiresAt > new Date()) return d.status === "EXPIRED";
+  await closeDeal(tx, d, "EXPIRED", environment);
+  return true;
+}
+
 // Under a row lock on the deal: if the terms changed, write version n+1 and reopen negotiation. Audited.
 async function syncDeal(tx: Tx, dealId: string, userId: string, acting: Acting, environment: AppEnvironment, neg?: Negotiable): Promise<Synced> {
-  await tx.$queryRaw`SELECT id FROM "Deal" WHERE id = ${dealId} FOR UPDATE`;
+  if (await expireIfDue(tx, dealId, environment)) return DEAL_CLOSED;
   const live = await liveTerms(tx, dealId, environment, neg);
   if (!live.ok) return live;
   const { deal, current, changed } = live;
@@ -324,13 +355,15 @@ export async function confirmDeal(
     const allowed = await guardAudited(userId, "deal.approve", target, environment);
     if (!allowed.ok) return allowed;
     // A second click that waited for the first one's lock: this side already agreed this version.
-    const locked = await tx.deal.findUniqueOrThrow({ where: { id: deal.id }, select: { agreedVersionId: true, expiresAt: true, offer: { select: { status: true } } } });
+    const locked = await tx.deal.findUniqueOrThrow({ where: { id: deal.id }, select: { status: true, agreedVersionId: true, offer: { select: { status: true } } } });
     if (locked.agreedVersionId === dealVersionId && (await tx.approval.count({ where: { dealVersionId, side } }))) return agreedResult(tx, deal.id, dealVersionId);
+    // Rejected, withdrawn or expired (closed here if its expiresAt passed): an old confirmation agrees nothing.
+    if (!OPEN_DEAL.includes(locked.status) || (await expireIfDue(tx, deal.id, environment))) return DEAL_CLOSED;
     // The case already has its one commitment (another deal won): nothing is written.
     const { activeDealId } = await tx.case.findUniqueOrThrow({ where: { id: deal.offer.caseId }, select: { activeDealId: true } });
     if (activeDealId) return activeDealId === deal.id ? DEAL_CLOSED : CASE_COMMITTED;
-    // An expired deal or a closed offer cannot be agreed any more (closing it for good is A17's).
-    if ((locked.expiresAt && locked.expiresAt <= new Date()) || locked.offer.status !== "PUBLISHED") return DEAL_CLOSED;
+    // A closed offer cannot be agreed any more.
+    if (locked.offer.status !== "PUBLISHED") return DEAL_CLOSED;
     // The fee schedule the other side approved must still be D1's active one, and in production both
     // must be APPROVED; checked before the terms sync, which would otherwise just write a new version.
     const confirmed = (await tx.dealVersion.findUniqueOrThrow({ where: { id: dealVersionId }, select: { terms: true } })).terms as DealTerms;
@@ -441,7 +474,10 @@ export async function readConfirmation(
   if (!allowed.ok) return allowed;
   const side: DealSide = orgId === deal.counterpartyOrgId ? "COUNTERPARTY" : "OWNER";
 
-  const live = await db.$transaction((tx) => liveTerms(tx, deal.id, environment));
+  const live = await db.$transaction(async (tx) => {
+    await expireIfDue(tx, deal.id, environment);
+    return liveTerms(tx, deal.id, environment);
+  });
   if (!live.ok) return live;
   const version = live.current!; // every deal is created with its first version
   const stale = live.changed !== null;
@@ -493,6 +529,44 @@ async function revealParties(environment: AppEnvironment): Promise<boolean> {
     if (e instanceof ConfigMissing || e instanceof ConfigNotApproved) return false;
     throw e;
   }
+}
+
+// Either side's owner rejects the deal (A17); before AGREED only. Closes it and the pair's U1 grants.
+export function rejectDeal(userId: string | null, orgId: string, dealId: string, environment: AppEnvironment) {
+  return endDeal(userId, orgId, dealId, "REJECTED", environment);
+}
+
+// The proposer (the side that wrote the current version) withdraws its proposal (A17); before AGREED only.
+export function withdrawDeal(userId: string | null, orgId: string, dealId: string, environment: AppEnvironment) {
+  return endDeal(userId, orgId, dealId, "WITHDRAWN", environment);
+}
+
+async function endDeal(
+  userId: string | null,
+  orgId: string,
+  dealId: string,
+  to: "REJECTED" | "WITHDRAWN",
+  environment: AppEnvironment,
+): Promise<GuardFailure | typeof DEAL_CLOSED | { ok: false; code: "NOT_PROPOSER" } | { ok: true; status: DealStatus }> {
+  if (!userId) return { ok: false, code: "UNAUTHENTICATED" };
+  const deal = await dealWithChannel(dealId);
+  if (!deal) return NOT_FOUND;
+  const allowed = await guard(userId, "deal.propose", { kind: "channel", channelId: deal.channelId, orgId });
+  if (!allowed.ok) return allowed;
+  const side: DealSide = orgId === deal.counterpartyOrgId ? "COUNTERPARTY" : "OWNER";
+
+  return db.$transaction(async (tx) => {
+    if (await expireIfDue(tx, deal.id, environment)) return DEAL_CLOSED;
+    const d = await tx.deal.findUniqueOrThrow({ where: { id: deal.id }, select: { id: true, status: true, currentVersionId: true } });
+    if (!OPEN_DEAL.includes(d.status)) return DEAL_CLOSED;
+    if (to === "WITHDRAWN") {
+      const { createdById } = await tx.dealVersion.findUniqueOrThrow({ where: { id: d.currentVersionId! }, select: { createdById: true } });
+      const authorIsCounterparty = (await tx.membership.count({ where: { userId: createdById, organizationId: deal.counterpartyOrgId } })) > 0;
+      if ((authorIsCounterparty ? "COUNTERPARTY" : "OWNER") !== side) return { ok: false as const, code: "NOT_PROPOSER" as const };
+    }
+    await closeDeal(tx, d, to, environment, { userId, acting: allowed.acting });
+    return { ok: true as const, status: to };
+  });
 }
 
 // The channel's deal that is not closed, for a link from the channel page.

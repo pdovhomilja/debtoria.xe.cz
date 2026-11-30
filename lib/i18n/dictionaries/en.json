@@ -1252,7 +1252,11 @@
       "changed": "The terms changed since this version (see above). A new version must be proposed before approval.",
       "stale": "The terms changed in the meantime. Check the new version below.",
       "refused": "The action was refused ({code}).",
-      "backToChannel": "Back to the channel"
+      "backToChannel": "Back to the channel",
+      "closed": "The offer has lapsed ({status}). The deal can no longer be approved or confirmed and the assessment access has ended.",
+      "end": "End the negotiation",
+      "reject": "Reject the deal",
+      "withdraw": "Withdraw my proposal"
     }
   },
   "qr": {

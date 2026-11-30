@@ -216,7 +216,7 @@ The second side's approval is the final confirmation (A16, `confirmDeal`; the sc
 it through `approveDeal`). One transaction locks the case, then the deal, and checks again: identity,
 representation and OWNER role (a revocation that landed while the call waited refuses it, audited as
 `deal.approve.refused` with the reason), the case has no commitment yet (`Case.activeDealId`; otherwise
-`CASE_COMMITTED`, nothing written), the deal has not expired and its offer is still published
+`CASE_COMMITTED`, nothing written), the deal is still open (not rejected, withdrawn or expired) and its offer is still published
 (`DEAL_CLOSED`), the fee schedule of the approved version is still `Config.d1`'s active one
 (`FEE_SCHEDULE_CHANGED`, no new version written: the deal stays as the first side approved it until an owner's next
 proposal or approval writes version n+1), in production `Config.d1` and that `FeeSchedule` are both `APPROVED`
@@ -226,6 +226,15 @@ approval, `AGREED` (`agreedVersionId`, `agreedAt`), `Case.activeDealId` and one 
 form (`Approval.idempotencyKey`): a double click or a resend after a timeout gets the stored result (same
 deal and fee charge IDs); the same key for another version → `IDEMPOTENCY_KEY_REUSED`. Rights (U3) come
 with the handover (A18), not here.
+
+Before agreement a deal can end three ways (A17, `rejectDeal`, `withdrawDeal`, lazy expiry): either
+side's owner rejects it (`REJECTED`), the side that wrote the current version withdraws it
+(`WITHDRAWN`; anyone else → `NOT_PROPOSER`), or its `Deal.expiresAt` passes (`EXPIRED`, written the next
+time anything reads or writes the deal: the confirmation screen, an approval, a proposal; no scheduler).
+Each one closes the deal and revokes the pair's U1 grants (`revokedReason` `deal.rejected|withdrawn|expired`),
+so an old document link answers 403; audited as `deal.rejected` / `deal.withdrawn` / `deal.expired` (no actor
+on an expiry). An old confirmation then gets `DEAL_CLOSED` and writes nothing, and the screen shows
+"Nabídka zanikla". A new proposal in the same channel opens a new deal. Nothing sets `expiresAt` yet.
 
 ## Demo accounts
 

@@ -381,6 +381,18 @@ status. With `environment = production` a PLACEHOLDER NOTICE or CONTRACT is refu
 `document.generated` (template ID, version, status). There is no button yet: generation is a service call
 (sending the reminder is B09).
 
+Working drafts (B08, `lib/templates/{presuit-draft,evidence-list,lawsuit-draft}.ts`, migration `working_drafts`):
+three more CZ/CS PLACEHOLDER `WORKING_DRAFT` templates through the same `generateCaseDocument`: `PRESUIT_DRAFT`
+(předžalobní výzva, § 142a OSŘ), `LAWSUIT_DRAFT` (žaloba: parties, items, amount to the calculation date and the
+petitum-style lines "úrok z prodlení ve výši X % ročně z částky Y Kč od D do zaplacení"; oral-order wording unless
+the case has an uploaded `contract`; never a contractual penalty) and `EVIDENCE_LIST` (soupis důkazů: claim items
+and calculation, every current document version of the case by ID, dispatch records; none exist before B09).
+`inputsSnapshot.caseFile` holds the case's current versions at generation. Stage (spec §6): the pre-suit draft
+moves `REMINDED → PRESUIT_DRAFTED`, the lawsuit draft `PRESUIT_SENT → LAWSUIT_DRAFTED`; regenerating at a later
+working stage keeps the stage, an earlier stage → `WRONG_STAGE` + the stage, `disputeState DISPUTED` → `DISPUTED`.
+The evidence list moves nothing. Generation writes no `Dispatch`, `LegalOrder` or `Order`; the app has no send
+or file action for the lawsuit draft.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

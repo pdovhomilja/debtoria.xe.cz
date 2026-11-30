@@ -17,6 +17,24 @@ const TEMPLATES: { type: DocumentType; kind: TemplateKind; body: string; require
     body: "lib/templates/reminder.ts",
     requiredFields: ["case.reference", "creditor.name", "debtor.name", "debtor.address", "claimItems", "interest"],
   },
+  {
+    type: "PRESUIT_DRAFT",
+    kind: "WORKING_DRAFT",
+    body: "lib/templates/presuit-draft.ts",
+    requiredFields: ["case.reference", "creditor.name", "debtor.name", "debtor.address", "claimItems", "interest"],
+  },
+  {
+    type: "LAWSUIT_DRAFT",
+    kind: "WORKING_DRAFT",
+    body: "lib/templates/lawsuit-draft.ts",
+    requiredFields: ["case.reference", "creditor.name", "debtor.name", "debtor.address", "claimItems", "interest"],
+  },
+  {
+    type: "EVIDENCE_LIST",
+    kind: "WORKING_DRAFT",
+    body: "lib/templates/evidence-list.ts",
+    requiredFields: ["case.reference", "claimItems", "interest"],
+  },
 ];
 
 export async function seedDocumentTemplates(db: PrismaClient) {

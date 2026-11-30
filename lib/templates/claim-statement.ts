@@ -21,6 +21,8 @@ export type DocumentInputs = {
     items: ItemInterest[];
   };
   balance: Balance; // haléře
+  // The case's current document versions (not superseded, other types) at generation time (B08).
+  caseFile: { id: string; docType: string; version: number; origin: "GENERATED" | "UPLOADED" | "REDACTED_FLATTENED" | "ISSUED_BY_ATTORNEY"; createdAt: string }[];
 };
 
 const MODE: Record<InterestMode, string> = {

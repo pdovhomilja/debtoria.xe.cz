@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AppEnvironment, DocumentType, GeneratedDocument, Prisma } from "@prisma/client";
+import type { AppEnvironment, DocumentType, GeneratedDocument, ManageStage, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx, withAudit } from "@/lib/audit";
 import { sha256hex } from "@/lib/ids";
@@ -8,12 +8,16 @@ import { activeSupportAccess } from "@/lib/services/support-access";
 import { documentQrSvg, issueDocumentLink } from "@/lib/services/document-links";
 import { caseInterest, pragueToday } from "@/lib/services/interest";
 import { missingFields, requiredFieldsSchema, type TemplateField } from "@/lib/domain/template-fields";
+import { manageTransitions } from "@/lib/domain/manage-stage";
 import { providers } from "@/lib/providers";
 import { storage } from "@/lib/providers/storage";
 import { RENDER_TIMEOUT_MS } from "@/lib/providers/gotenberg-renderer";
 import { renderLayout, templateFrame, formatMoney, formatDate, type TemplateLanguage } from "@/lib/templates/layout";
 import { claimStatement, type DocumentInputs } from "@/lib/templates/claim-statement";
 import { reminder } from "@/lib/templates/reminder";
+import { presuitDraft } from "@/lib/templates/presuit-draft";
+import { lawsuitDraft } from "@/lib/templates/lawsuit-draft";
+import { evidenceList } from "@/lib/templates/evidence-list";
 import { escapeHtml } from "@/lib/templates/escape";
 import { mandate, type MandateInputs } from "@/lib/templates/mandate";
 import { gdprNotice, type GdprNoticeInputs } from "@/lib/templates/gdpr-notice";
@@ -270,16 +274,33 @@ export async function downloadDocumentVersion(
 
 // ---------- documents from the template registry (B06) ----------
 
-const GENERATED = {
+// stage: the working drafts move the case one step (spec §6) when generated from `from`; regenerating
+// at a later working stage leaves the stage alone; any other stage refuses.
+type StageStep = { from: ManageStage; to: ManageStage; later: ManageStage[] };
+export type GeneratedDocumentType = "CLAIM_STATEMENT" | "REMINDER" | "PRESUIT_DRAFT" | "LAWSUIT_DRAFT" | "EVIDENCE_LIST";
+const GENERATED: Record<GeneratedDocumentType, { docType: string; render: (inputs: DocumentInputs) => { title: string; body: string }; stage?: StageStep }> = {
   CLAIM_STATEMENT: { docType: "claim-statement", render: claimStatement },
   REMINDER: { docType: "reminder", render: reminder },
-} as const;
-export type GeneratedDocumentType = keyof typeof GENERATED;
+  PRESUIT_DRAFT: {
+    docType: "presuit-draft",
+    render: presuitDraft,
+    stage: { from: "REMINDED", to: "PRESUIT_DRAFTED", later: ["PRESUIT_DRAFTED", "PRESUIT_SENT", "LAWSUIT_DRAFTED", "WITH_ATTORNEY"] },
+  },
+  // The lawsuit draft follows the sent pre-suit demand (PRESUIT_SENT, B15), as the stage machine has it.
+  LAWSUIT_DRAFT: {
+    docType: "lawsuit-draft",
+    render: lawsuitDraft,
+    stage: { from: "PRESUIT_SENT", to: "LAWSUIT_DRAFTED", later: ["LAWSUIT_DRAFTED", "WITH_ATTORNEY"] },
+  },
+  EVIDENCE_LIST: { docType: "evidence-list", render: evidenceList },
+};
 
 type Refusal =
   | { ok: false; code: "MISSING_FIELDS"; fields: TemplateField[] }
   | { ok: false; code: "TEMPLATE_NOT_FOUND" } // no active template for the case's country and language
-  | { ok: false; code: "TEMPLATE_NOT_APPROVED" }; // production: a NOTICE or CONTRACT still PLACEHOLDER
+  | { ok: false; code: "TEMPLATE_NOT_APPROVED" } // production: a NOTICE or CONTRACT still PLACEHOLDER
+  | { ok: false; code: "WRONG_STAGE"; stage: ManageStage } // a working draft before its step (spec §6)
+  | { ok: false; code: "DISPUTED" }; // a dispute blocks every escalation step until resumed (spec §6)
 
 // Generates a document from the newest active template for the case's country and language (spec §11):
 // the template's required fields are checked against the confirmed case data (a refusal writes nothing),
@@ -296,7 +317,7 @@ export async function generateCaseDocument(
   const allowed = await guard(userId, "document.upload", { kind: "case", caseId });
   if (!allowed.ok) return allowed;
   const { actor, acting } = allowed;
-  const { docType, render } = GENERATED[type];
+  const { docType, render, stage } = GENERATED[type];
 
   // The render (Gotenberg: up to RENDER_TIMEOUT_MS) runs inside this transaction, so its timeout is
   // sized past the render's rather than Prisma's 5 s default.
@@ -313,6 +334,8 @@ export async function generateCaseDocument(
         allocationMode: true,
         allocationReason: true,
         interestMode: true,
+        manageStage: true,
+        disputeState: true,
         ownerOrg: { select: { legalName: true, vatId: true } },
         debtor: { select: { name: true, vatId: true, address: true } },
         claimItems: { select: { confirmedAt: true } },
@@ -327,6 +350,10 @@ export async function generateCaseDocument(
       return { ok: false as const, code: "TEMPLATE_NOT_APPROVED" as const };
     }
 
+    if (stage && c.disputeState === "DISPUTED") return { ok: false as const, code: "DISPUTED" as const };
+    const next = stage && c.manageStage === stage.from && manageTransitions[stage.from].includes(stage.to) ? stage.to : null;
+    if (stage && !next && !stage.later.includes(c.manageStage)) return { ok: false as const, code: "WRONG_STAGE" as const, stage: c.manageStage };
+
     const interest = await caseInterest(tx, caseId, asOf);
     const missing = missingFields(requiredFieldsSchema.parse(template.requiredFields), {
       reference: c.reference,
@@ -338,6 +365,11 @@ export async function generateCaseDocument(
     // Every registry template prints the balance, so a calculation without a result never renders.
     if (missing.length > 0 || !interest.ok) return { ok: false as const, code: "MISSING_FIELDS" as const, fields: missing.length > 0 ? missing : ["interest" as const] };
 
+    const caseFile = await tx.documentVersion.findMany({
+      where: { caseId, supersededAt: null, docType: { not: docType } },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, docType: true, version: true, origin: true, createdAt: true },
+    });
     const inputs: DocumentInputs = {
       asOf,
       reference: c.reference,
@@ -352,6 +384,7 @@ export async function generateCaseDocument(
         items: interest.items,
       },
       balance: interest.balance,
+      caseFile: caseFile.map((v) => ({ ...v, createdAt: v.createdAt.toISOString() })),
     };
 
     const last = await tx.documentVersion.findFirst({ where: { caseId, docType }, orderBy: { version: "desc" }, select: { version: true } });
@@ -383,6 +416,7 @@ export async function generateCaseDocument(
     const objectKey = `case/${caseId}/versions/${randomUUID()}.${ext}`;
     await storage.put(objectKey, content, contentType);
     await tx.documentVersion.update({ where: { id: row.id }, data: { objectKey, sha256: sha256hex(content) } });
+    if (next) await tx.case.update({ where: { id: caseId }, data: { manageStage: next } });
     await auditTx(tx, {
       actorId: actor.userId,
       action: "document.generated",
@@ -390,7 +424,7 @@ export async function generateCaseDocument(
       entityId: row.id,
       environment,
       ...acting,
-      metadata: { caseId, templateId: template.id, templateVersion: template.version, templateStatus: template.status },
+      metadata: { caseId, templateId: template.id, templateVersion: template.version, templateStatus: template.status, ...(next && { manageStage: next }) },
     });
     return { ok: true as const, id: row.id, version };
   }, { timeout: RENDER_TIMEOUT_MS + 10_000 });

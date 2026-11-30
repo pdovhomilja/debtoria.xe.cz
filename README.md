@@ -488,6 +488,15 @@ change:
   adapter only when `SMTP_TEST_URL` and `MAILPIT_API` are set (CI starts mailpit; locally
   `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.34.0`). Notifications (`notify()`) still
   use the fake only (`NotificationEmailProvider`).
+- `SmsProvider` (automatic SMS to debtors, B12) → the sandbox fake only (`lib/providers/fakes/sms.ts`,
+  delivery receipts replayable); no SMS provider is chosen for v1, so production SMS is off
+  (`SMS_OFF`). SMS is paid automation: a firm on a paid plan orders a package on `/panel/balicky`
+  (acting person only; `Order` → `FeeCharge` PACKAGE → `PackageBalance`). The catalogue and TEST
+  prices live in `Config.d6.packages` (seeded `SMS_10`: 10 units, 30 days, 250 Kč excl. VAT);
+  `Config.d5.smsConsumeOn = ACCEPTED`. `sendAutomaticSms()` (`lib/services/packages.ts`, called by
+  B11's jobs) writes an SMS `Dispatch` and uses one unit (`PackageUsage`) when the provider accepts
+  it; no package → `PACKAGE_REQUIRED`, used up → `PACKAGE_EXHAUSTED`, past `validUntil` →
+  `PACKAGE_EXPIRED`. Nothing is bought automatically. Notifications and debtor e-mails never use units.
 - Debtor portal (B10, `/d/<token>`, `lib/services/debtor.ts`): the QR of a letter that went out to
   the debtor (a `DocumentLink` of a dispatched version), or a legacy portal token, opens a page with
   only what the letter shows: creditor, case number, invoices, the amount due, and the payee's

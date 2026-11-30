@@ -333,15 +333,32 @@ credited, amount and bank reference ("Zapsat platbu dlužníka"). It is stored a
 `CaseRight(AGENCY_MANDATE)` may record too, as `AGENCY_RECORDED`, for its own firm in the audit). One
 payment per bank reference per case (`@@unique([caseId, externalRef])`, recorded under a lock on the
 case): the same reference again, also at the same moment, writes nothing and answers `DUPLICATE`.
-Workers read the tab but do not record. The balance is derived on every read (`lib/domain/balance.ts`):
-claim total less every received payment, each allocated in date order (`lib/domain/allocation.ts`) by
+Workers read the tab but do not record. The balance is derived on every read (since B05 by `calculateInterest()`,
+`lib/domain/interest.ts`): claim items plus late interest and § 3 costs, less every received payment, each allocated in date order (`lib/domain/allocation.ts`) by
 § 1932(1) OZ for a BUSINESS debtor (costs, late interest, interest, principal), § 1932(2) for a CONSUMER
 (costs, principal, interest, late interest), or "jen na jistinu" (`Case.allocationMode = PRINCIPAL_ONLY`)
 when the user records that the debtor designated principal and the creditor agreed; a reason is required
-and shown. Changing the order recomputes the whole balance. Interest and costs stay 0 until B05 (the tab
-says so). Balance 0 moves the case to `PAID` (from any stage after `DRAFT`), after which nothing more is
+and shown. Changing the order recomputes the whole balance. Balance 0 moves the case to `PAID` (from any stage after `DRAFT`), after which nothing more is
 recorded (`CASE_CLOSED`); an overpayment is recorded and shown as "Přeplatek". Audit rows:
 `payment.record`, `payment.allocationMode` (reason = the user's reason).
+
+Late interest (B05, `lib/domain/interest.ts`, `lib/services/interest.ts`, migration `interest`, admin
+screen `/admin/repo-sazby`, tab "Platby"). Support enters the ČNB two-week repo rate valid on 1 January or
+1 July with its source URL (`RepoRate`, one row per date; saving a date again corrects it, audited as
+`repoRate.save` with the previous rate). No rate is seeded. Per case the owner (or a mandated agency)
+chooses "Nastavení úroku" (`Case.interestMode`, default `NONE`): `STATUTORY` = NV 351/2013 § 2, the repo
+rate of the half-year the delay began in + 8 p. b., fixed for the whole delay; `CONTRACTUAL` = a rate and
+its source the user enters; and, for a BUSINESS debtor only, § 3 = 1 200 Kč per claim item in delay
+(`Case.recoveryCosts`, ignored for CONSUMER). Audit `interest.settings`. Per claim item: delay from
+due date + 1, days up to and including the calculation date (today, Europe/Prague), basis 365, exact
+accrual rounded half-up to 0,01 Kč once per item. A payment closes a segment: days up to and including the
+payment date accrue on the old principal, the payment is allocated per § 1932 over the case (each bucket
+covers the oldest item first), and the new principal accrues from the next day. A missing repo rate means
+no number: the item shows "chybí sazba ČNB k 1. 7. 2026", the balance is not shown (`MISSING_REPO_RATE`);
+with a payment on the case no item shows a number (the payment is allocated over all items). The tab
+shows per item the rate, repo + 8, the source, the days and the formula
+(`100 000,00 Kč × 12,00 % × 91 / 365`, one term per segment). A legacy case without claim items is one
+item (cached total and due date).
 
 ## Demo accounts
 

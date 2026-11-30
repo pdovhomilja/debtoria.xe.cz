@@ -85,6 +85,34 @@ export default async function AdminAuditPage({
         {t(dict, "admin.audit.title", {}, locale)}.
       </h1>
 
+      <form action="/api/admin/audit-export" method="get" className="flex flex-col gap-4 border-b border-rule pb-8">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em]">{t(dict, "admin.audit.exportTitle", {}, locale)}</span>
+        <div className="grid grid-cols-1 items-end gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="flex flex-col gap-2">
+            <span className="text-[11px] uppercase tracking-[0.14em]">{t(dict, "admin.audit.exportCaseId", {}, locale)}</span>
+            <input name="caseId" required className="w-full border-b border-rule bg-transparent pb-2 font-mono outline-none focus:border-accent" />
+          </label>
+          <label className="flex flex-col gap-2">
+            <span className="text-[11px] uppercase tracking-[0.14em]">{t(dict, "admin.audit.exportReason", {}, locale)}</span>
+            <input name="reason" required className="w-full border-b border-rule bg-transparent pb-2 outline-none focus:border-accent" />
+          </label>
+          <div className="flex gap-3">
+            {(["csv", "json"] as const).map((format) => (
+              <button
+                key={format}
+                type="submit"
+                name="format"
+                value={format}
+                className="inline-flex items-center gap-3 rounded-[32px] border border-ink px-5 py-2 text-[13px] transition-colors hover:bg-ink hover:text-paper"
+              >
+                {t(dict, format === "csv" ? "admin.audit.exportCsv" : "admin.audit.exportJson", {}, locale)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="text-[12px] text-ink/70">{t(dict, "admin.audit.exportHint", {}, locale)}</p>
+      </form>
+
       <form className="grid grid-cols-1 items-end gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
         <label className="flex flex-col gap-2">
           <span className="text-[11px] uppercase tracking-[0.14em]">

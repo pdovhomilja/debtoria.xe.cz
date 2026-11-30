@@ -1084,6 +1084,38 @@
           "RECONCILED": "Reconciled",
           "REFUNDED": "Refunded",
           "FAILED": "Failed"
+        },
+        "externalRef": "Bank reference",
+        "interestPending": "Interest and costs are not calculated yet; the balance is principal after payments only.",
+        "balance": {
+          "principal": "Principal",
+          "lateInterest": "Late interest",
+          "interest": "Interest",
+          "costs": "Costs",
+          "total": "Outstanding",
+          "overpaid": "Overpaid"
+        },
+        "order": {
+          "label": "Payment allocation",
+          "title": "Allocation order",
+          "BUSINESS": "§ 1932(1) Civil Code: costs, late interest, interest, principal",
+          "CONSUMER": "§ 1932(2) Civil Code (consumer): costs, principal, interest, late interest",
+          "PRINCIPAL_ONLY": "Principal only (designated by the debtor, agreed by the creditor)",
+          "reason": "Reason (required for principal only)",
+          "submit": "Save order"
+        },
+        "record": {
+          "title": "Record a debtor payment",
+          "paidOn": "Date credited",
+          "submit": "Record payment"
+        },
+        "result": {
+          "RECORDED": "Payment recorded.",
+          "MODE_SET": "Allocation order saved.",
+          "DUPLICATE": "A payment with this bank reference is already recorded.",
+          "INVALID": "Check the date, amount and reference (and the reason for principal only).",
+          "CASE_CLOSED": "The case is closed; no more payments can be recorded.",
+          "FORBIDDEN": "You are not allowed to do this."
         }
       },
       "history": {

@@ -326,6 +326,23 @@ refused in production and live events in sandbox (`ENVIRONMENT_MISMATCH`, 400), 
 (`subscription.paid`), a paid fee invoice records one `FeePayment` (`fee.paid`), a deleted subscription
 sets `CANCELED` (`subscription.canceled`).
 
+Debtor payments and the balance (B04, `lib/services/debtor-payments.ts`, migration `debtor_payments`,
+case card tab "Platby"). The owner records a payment the debtor made from the bank statement: date
+credited, amount and bank reference ("Zapsat platbu dlužníka"). It is stored as a `Payment` row (ledger 4,
+`status = RECEIVED`, `source = CREDITOR_RECORDED`; an agency firm's owner holding an unrevoked
+`CaseRight(AGENCY_MANDATE)` may record too, as `AGENCY_RECORDED`, for its own firm in the audit). One
+payment per bank reference per case (`@@unique([caseId, externalRef])`, recorded under a lock on the
+case): the same reference again, also at the same moment, writes nothing and answers `DUPLICATE`.
+Workers read the tab but do not record. The balance is derived on every read (`lib/domain/balance.ts`):
+claim total less every received payment, each allocated in date order (`lib/domain/allocation.ts`) by
+§ 1932(1) OZ for a BUSINESS debtor (costs, late interest, interest, principal), § 1932(2) for a CONSUMER
+(costs, principal, interest, late interest), or "jen na jistinu" (`Case.allocationMode = PRINCIPAL_ONLY`)
+when the user records that the debtor designated principal and the creditor agreed; a reason is required
+and shown. Changing the order recomputes the whole balance. Interest and costs stay 0 until B05 (the tab
+says so). Balance 0 moves the case to `PAID` (from any stage after `DRAFT`), after which nothing more is
+recorded (`CASE_CLOSED`); an overpayment is recorded and shown as "Přeplatek". Audit rows:
+`payment.record`, `payment.allocationMode` (reason = the user's reason).
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

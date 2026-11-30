@@ -36,7 +36,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     return { decision: { ok: false, code: "NOT_FOUND" } };
   }
 
-  const [memberships, assignments, identity, representations, kase, doc, supportCaseIds] = await Promise.all([
+  const [memberships, assignments, identity, representations, kase, doc, supportCaseIds, mandates] = await Promise.all([
     db.membership.findMany({ where: { userId, user: { deletedAt: null } }, select: { organizationId: true, role: true } }),
     db.caseAssignment.findMany({ where: { userId }, select: { caseId: true } }),
     identityStatus(userId),
@@ -51,6 +51,12 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
         })
       : null,
     liveSupportCaseIds(userId),
+    target.kind === "case"
+      ? db.caseRight.findMany({
+          where: { caseId: target.caseId, kind: "AGENCY_MANDATE", revokedAt: null, org: { memberships: { some: { userId } } } },
+          select: { orgId: true },
+        })
+      : [],
   ]);
 
   if (target.kind === "case" && !kase) return { decision: { ok: false, code: "NOT_FOUND" } };
@@ -77,6 +83,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     representedOrgIds: representations.map((r) => r.orgId),
     supportCaseIds,
     grants: grants.map((g) => ({ granteeOrgId: g.granteeOrgId, docVersionIds: g.scopeDocVersionIds })),
+    mandateOrgIds: mandates.map((m) => m.orgId),
   };
   const resource: Resource =
     target.kind === "case"
@@ -85,7 +92,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
         ? { kind: "document", documentVersionId: target.documentVersionId, caseId: doc!.caseId, ownerOrgId: doc!.case.ownerOrgId }
         : target;
   const decision = can(actor, action, resource);
-  const orgId = (decision.ok && decision.viaGrantOrgId) || (resource.kind === "org" ? resource.orgId : resource.ownerOrgId);
+  const orgId = (decision.ok && (decision.viaGrantOrgId || decision.viaMandateOrgId)) || (resource.kind === "org" ? resource.orgId : resource.ownerOrgId);
   const acting: Acting = {
     actingForOrgId: orgId,
     identityVerificationId: identity.id,

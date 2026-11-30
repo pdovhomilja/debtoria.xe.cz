@@ -47,6 +47,7 @@ export type CaseCardRow = {
     method: string;
     status: PaymentStatus;
     receivedAt: Date | null;
+    externalRef: string | null;
   }[];
   events: { id: string; type: string; fromState: CaseStatus | null; toState: CaseStatus | null; createdAt: Date }[];
   claimItems: {
@@ -112,6 +113,7 @@ export type CaseCard = {
     method: string;
     status: PaymentStatus;
     receivedAt: Date | null;
+    externalRef: string | null;
   }[];
   history: CaseCardRow["events"];
 };
@@ -166,6 +168,7 @@ export function caseCard(row: CaseCardRow): CaseCard {
       method: p.method,
       status: p.status,
       receivedAt: p.receivedAt,
+      externalRef: p.externalRef,
     })),
     history: row.events.map((e) => ({ id: e.id, type: e.type, fromState: e.fromState, toState: e.toState, createdAt: e.createdAt })),
   };

@@ -25,7 +25,7 @@ const legacy: CaseCardRow = {
   documents: [{ id: "g1", type: "MANDATE", objectKey: "docs/g1.pdf", createdAt: new Date("2026-07-01T11:00:00Z") }],
   versions: [],
   payments: [
-    { id: "p1", amount: new Prisma.Decimal("1000.00"), currency: "CZK", method: "bank", status: "RECEIVED", receivedAt: new Date("2026-08-01T00:00:00Z") },
+    { id: "p1", amount: new Prisma.Decimal("1000.00"), currency: "CZK", method: "bank", status: "RECEIVED", receivedAt: new Date("2026-08-01T00:00:00Z"), externalRef: "VS-1" },
   ],
   events: [
     { id: "ev1", type: "state_change", fromState: "DRAFT", toState: "PENDING_SIGNATURE", createdAt: new Date("2026-07-01T10:05:00Z") },
@@ -117,7 +117,7 @@ describe("caseCard projection", () => {
   it("lists payments and history as recorded", () => {
     const card = caseCard(legacy);
     expect(card.payments).toEqual([
-      { id: "p1", amount: "1000", currency: "CZK", method: "bank", status: "RECEIVED", receivedAt: new Date("2026-08-01T00:00:00Z") },
+      { id: "p1", amount: "1000", currency: "CZK", method: "bank", status: "RECEIVED", receivedAt: new Date("2026-08-01T00:00:00Z"), externalRef: "VS-1" },
     ]);
     expect(card.history).toEqual([
       { id: "ev1", type: "state_change", fromState: "DRAFT", toState: "PENDING_SIGNATURE", createdAt: new Date("2026-07-01T10:05:00Z") },

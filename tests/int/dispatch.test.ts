@@ -93,9 +93,67 @@ describe("Odeslat upomínku (B09)", () => {
       providerRef: outbox[0].id,
       idempotencyKey: "click-1",
     });
-    expect(outbox[0].attachments).toEqual([expect.objectContaining({ sha256: version.sha256 })]);
+    // The first contact also carries the GDPR art. 14 notice (E06), second.
+    expect((outbox[0].attachments as unknown[])[0]).toEqual(expect.objectContaining({ sha256: version.sha256 }));
     expect(await stage(caseId)).toBe("REMINDED");
     expect(await db.auditLog.count({ where: { action: "reminder.sent", entityId: dispatches[0].id, actingForOrgId: f.A.org.id } })).toBe(1);
+  });
+});
+
+describe("GDPR art. 14 notice at the first debtor contact (E06)", () => {
+  const attachmentsOf = async (key: string) => (await db.outboxEmail.findUniqueOrThrow({ where: { idempotencyKey: key } })).attachments as { filename: string; sha256: string }[];
+
+  it("the first Dispatch to the debtor carries the notice as a second attachment and records which notice went out", async () => {
+    const caseId = await f1Case();
+    const versionId = await reminderOn(caseId);
+    const r = await sendReminder(f.A.user.id, versionId, "gdpr-first", "sandbox");
+    if (!r.ok) throw new Error(r.code);
+
+    const dispatch = await db.dispatch.findUniqueOrThrow({ where: { id: r.dispatchId } });
+    expect(dispatch.gdprNoticeId).not.toBeNull();
+    const notice = await db.generatedDocument.findUniqueOrThrow({ where: { id: dispatch.gdprNoticeId! } });
+    expect(notice).toMatchObject({ caseId, type: "GDPR_NOTICE", language: "CS" });
+
+    const attachments = await attachmentsOf("gdpr-first");
+    expect(attachments).toHaveLength(2);
+    expect(attachments[1]).toMatchObject({ sha256: notice.sha256, filename: expect.stringMatching(/^pouceni-gdpr-.+\.html$/) });
+    // The notice names the controller (the owner firm) and the data subject (the debtor).
+    const html = bucket.get(notice.objectKey)!.content.toString("utf8");
+    expect(html).toContain("Poučení o zpracování osobních údajů");
+    expect(html).toContain(F1.debtor.name);
+    expect(html).toContain(f.A.org.legalName);
+  });
+
+  it("later Dispatches on the same case carry no second notice", async () => {
+    const caseId = await f1Case();
+    const versionId = await reminderOn(caseId);
+    await sendReminder(f.A.user.id, versionId, "gdpr-once-1", "sandbox");
+    const r = await sendReminder(f.A.user.id, versionId, "gdpr-once-2", "sandbox");
+    if (!r.ok) throw new Error(r.code);
+    expect(await attachmentsOf("gdpr-once-2")).toHaveLength(1);
+    expect((await db.dispatch.findUniqueOrThrow({ where: { id: r.dispatchId } })).gdprNoticeId).toBeNull();
+    expect(await db.generatedDocument.count({ where: { caseId, type: "GDPR_NOTICE" } })).toBe(1);
+  });
+
+  it("a first send that failed did not reach the debtor: the next send carries the notice again", async () => {
+    const caseId = await f1Case();
+    const versionId = await reminderOn(caseId);
+    await sendReminder(f.A.user.id, versionId, "gdpr-down", "sandbox", { name: "down", send: async () => Promise.reject(new Error("x")) });
+    const r = await sendReminder(f.A.user.id, versionId, "gdpr-after-down", "sandbox");
+    if (!r.ok) throw new Error(r.code);
+    expect(await attachmentsOf("gdpr-after-down")).toHaveLength(2);
+    expect(await db.generatedDocument.count({ where: { caseId, type: "GDPR_NOTICE" } })).toBe(1);
+  });
+
+  it("the card's Dokumenty tab shows that the notice went with the send", async () => {
+    const caseId = await f1Case();
+    const versionId = await reminderOn(caseId);
+    await sendReminder(f.A.user.id, versionId, "gdpr-card-1", "sandbox");
+    await sendReminder(f.A.user.id, versionId, "gdpr-card-2", "sandbox");
+    await signIn(f.A.user.id);
+    const html = renderToStaticMarkup(await DocumentsPage({ params: Promise.resolve({ locale: "cs", id: caseId }), searchParams: Promise.resolve({}) }));
+    expect(html.match(/data-gdpr-notice/g)).toHaveLength(1);
+    expect(html).toContain("s poučením o zpracování osobních údajů (čl. 14 GDPR)");
   });
 });
 

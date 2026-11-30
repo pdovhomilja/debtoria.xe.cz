@@ -1,4 +1,4 @@
-import type { AppEnvironment, ManageStage } from "@prisma/client";
+import type { AppEnvironment, ManageStage, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx } from "@/lib/audit";
 import { sha256hex } from "@/lib/ids";
@@ -8,6 +8,8 @@ import type { EmailProvider } from "@/lib/providers/types";
 import { guard, type GuardFailure } from "@/lib/services/guard";
 import { ISSUED_DOC_TYPES, earliestFilingDate } from "@/lib/domain/presuit";
 import { assertManageTransition, manageTransitions } from "@/lib/domain/manage-stage";
+import { generateDocument } from "@/lib/services/documents";
+import type { TemplateLanguage } from "@/lib/templates/layout";
 
 type SendResult =
   | { ok: true; dispatchId: string; replay?: true }
@@ -76,6 +78,7 @@ async function sendVersion(
   if (kind === PRESUIT && v.docType.startsWith("presuit") && v.origin !== "ISSUED_BY_ATTORNEY") return { ok: false, code: "NOT_ISSUED" };
   if (v.docType !== kind.docType || v.supersededAt) return { ok: false, code: "NOT_SENDABLE" };
   const file = await storage.get(v.objectKey);
+  const notice = await gdprNoticeFor(v.caseId);
 
   const queued = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM "Case" WHERE id = ${v.caseId} FOR UPDATE`;
@@ -91,8 +94,10 @@ async function sendVersion(
     // Sendable where the case is at the target stage already or the stage machine allows the move there.
     if (c.manageStage !== kind.to && !manageTransitions[c.manageStage].includes(kind.to)) return { ok: false as const, code: "WRONG_STAGE" as const };
     if (!c.debtor.email) return { ok: false as const, code: "NO_RECIPIENT" as const };
+    // Re-checked under the Case lock: a send that started meanwhile may carry the notice already.
+    const gdprNotice = notice && (await tx.dispatch.count({ where: NOTICE_CARRIED(v.caseId) })) === 0 ? notice : null;
     const row = await tx.dispatch.create({
-      data: { documentVersionId: versionId, channel: "EMAIL", recipient: c.debtor.email, contentSha256: sha256hex(file.content), status: "QUEUED", idempotencyKey },
+      data: { documentVersionId: versionId, channel: "EMAIL", recipient: c.debtor.email, contentSha256: sha256hex(file.content), status: "QUEUED", idempotencyKey, gdprNoticeId: gdprNotice?.id },
       select: { id: true },
     });
     await auditTx(tx, {
@@ -102,9 +107,9 @@ async function sendVersion(
       entityId: row.id,
       environment,
       ...acting,
-      metadata: { caseId: v.caseId, documentVersionId: versionId, provider: email.name },
+      metadata: { caseId: v.caseId, documentVersionId: versionId, provider: email.name, gdprNoticeId: gdprNotice?.id ?? null },
     });
-    return { ok: true as const, dispatchId: row.id, reference: c.reference, recipient: c.debtor.email };
+    return { ok: true as const, dispatchId: row.id, reference: c.reference, recipient: c.debtor.email, gdprNotice };
   });
   if (!queued.ok || "replay" in queued) return queued;
 
@@ -115,7 +120,10 @@ async function sendVersion(
       to: queued.recipient,
       subject: `${kind.subject} ${queued.reference}`,
       text: kind.text(queued.reference),
-      attachments: [{ filename: `${kind.file}-${queued.reference}.${ext}`, content: file.content, contentType: file.contentType }],
+      attachments: [
+        { filename: `${kind.file}-${queued.reference}.${ext}`, content: file.content, contentType: file.contentType },
+        ...(queued.gdprNotice ? [{ filename: `pouceni-gdpr-${queued.reference}.${queued.gdprNotice.ext}`, content: queued.gdprNotice.content, contentType: queued.gdprNotice.contentType }] : []),
+      ],
       idempotencyKey,
     }));
   } catch (e) {
@@ -141,6 +149,38 @@ async function sendVersion(
     });
   });
   return providerRef ? { ok: true, dispatchId: queued.dispatchId } : { ok: false, code: "SEND_FAILED" };
+}
+
+// GDPR art. 14 (E06): the debtor's data did not come from the debtor, so the first contact carries the
+// information notice (the existing GDPR_NOTICE template, controller = the owner firm). A case whose
+// debtor already got it (an e-mail with the notice that is queued, accepted or delivered) needs none; a
+// failed or bounced one did not reach the debtor, so the next send carries it again. The notice is
+// rendered once per case and reused.
+const NOTICE_CARRIED = (caseId: string): Prisma.DispatchWhereInput => ({
+  gdprNoticeId: { not: null },
+  status: { in: ["QUEUED", "ACCEPTED", "DELIVERED"] },
+  documentVersion: { caseId },
+});
+
+async function gdprNoticeFor(caseId: string) {
+  if ((await db.dispatch.count({ where: NOTICE_CARRIED(caseId) })) > 0) return null;
+  const doc =
+    (await db.generatedDocument.findFirst({ where: { caseId, type: "GDPR_NOTICE", sha256: { not: "" } }, orderBy: { createdAt: "asc" }, select: { id: true, objectKey: true } })) ??
+    (await newGdprNotice(caseId));
+  const file = await storage.get(doc.objectKey);
+  return { id: doc.id, content: file.content, contentType: file.contentType, ext: doc.objectKey.slice(doc.objectKey.lastIndexOf(".") + 1) };
+}
+
+async function newGdprNotice(caseId: string) {
+  const c = await db.case.findUniqueOrThrow({ where: { id: caseId }, select: { reference: true, jurisdiction: true, language: true, ownerOrg: { select: { legalName: true } }, debtor: { select: { name: true } } } });
+  const language: TemplateLanguage = c.language === "SK" || c.language === "EN" ? c.language : "CS";
+  return generateDocument({
+    caseId,
+    type: "GDPR_NOTICE",
+    language,
+    countryCode: c.jurisdiction,
+    inputs: { controllerName: c.ownerOrg.legalName, processorName: "Debtoria", debtorName: c.debtor.name, caseReference: c.reference },
+  });
 }
 
 // A bounce or complaint from the e-mail provider (E02): the accepted (or already delivered) e-mail with
@@ -170,7 +210,7 @@ export async function caseDispatches(userId: string | null, caseId: string) {
   const rows = await db.dispatch.findMany({
     where: { documentVersion: { caseId } },
     orderBy: { at: "desc" },
-    select: { id: true, channel: true, recipient: true, status: true, contentSha256: true, at: true, documentVersion: { select: { id: true, docType: true, version: true } } },
+    select: { id: true, channel: true, recipient: true, status: true, contentSha256: true, at: true, gdprNoticeId: true, documentVersion: { select: { id: true, docType: true, version: true } } },
   });
   // § 142a: a sent pre-suit demand shows the earliest filing day (B15 sends it); a bounced one does not (E02).
   return rows.map((d) => ({ ...d, earliestFiling: d.documentVersion.docType.startsWith("presuit") && (d.status === "ACCEPTED" || d.status === "DELIVERED") ? earliestFilingDate(d.at) : null }));

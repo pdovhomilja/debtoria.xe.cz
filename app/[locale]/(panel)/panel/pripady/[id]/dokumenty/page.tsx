@@ -151,6 +151,9 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
                         {d.earliestFiling ? (
                           <p className="text-sm">{t(dict, "panel.card.documents.send.earliestFiling", { date: fmtDate(new Date(`${d.earliestFiling}T12:00:00Z`), locale) }, locale)}</p>
                         ) : null}
+                        {d.gdprNoticeId ? (
+                          <p className="text-sm" data-gdpr-notice>{t(dict, "panel.card.documents.send.gdprNotice", {}, locale)}</p>
+                        ) : null}
                       </td>
                       <td>{d.recipient}</td>
                       <td>{t(dict, `panel.card.documents.send.statusLabel.${d.status}`, {}, locale)}</td>

@@ -1186,13 +1186,14 @@
         },
         "send": {
           "title": "Odeslání dlužníkovi",
-          "note": "Upomínka odejde e-mailem na adresu dlužníka uloženou u případu, jako příloha v přesné uložené podobě. Odeslání se zapíše jako doklad (příjemce, otisk obsahu, ID zprávy). Odesílá jen vlastník firmy, a jen tímto kliknutím.",
+          "note": "Upomínka odejde e-mailem na adresu dlužníka uloženou u případu, jako příloha v přesné uložené podobě. Odeslání se zapíše jako doklad (příjemce, otisk obsahu, ID zprávy). Odesílá jen vlastník firmy, a jen tímto kliknutím. První odeslání na případu přiloží i poučení o zpracování osobních údajů (čl. 14 GDPR).",
           "submit": "Odeslat upomínku",
           "none": "Nejdřív vygenerujte upomínku.",
           "at": "Odesláno",
           "recipient": "Příjemce",
           "status": "Stav",
           "earliestFiling": "Nejdříve lze podat: {date}",
+          "gdprNotice": "s poučením o zpracování osobních údajů (čl. 14 GDPR)",
           "statusLabel": {
             "QUEUED": "Ve frontě",
             "ACCEPTED": "Přijato",

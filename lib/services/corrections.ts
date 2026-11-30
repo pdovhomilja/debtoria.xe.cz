@@ -81,9 +81,10 @@ export type Decision = {
 
 type Decided = { ok: true; status: CancellationStatus; feeCorrectionIds: string[] };
 
-async function stored(requestId: string, idempotencyKey: string): Promise<Decided> {
-  const req = await db.cancellationRequest.findUniqueOrThrow({ where: { id: requestId }, select: { status: true } });
-  const rows = await db.feeCorrection.findMany({ where: { idempotencyKey: { startsWith: `${idempotencyKey}:` } }, select: { id: true }, orderBy: { id: "asc" } });
+// Read on the decision's own transaction: a replay waiting on the lock holds a pool connection already.
+async function stored(tx: Tx, requestId: string, idempotencyKey: string): Promise<Decided> {
+  const req = await tx.cancellationRequest.findUniqueOrThrow({ where: { id: requestId }, select: { status: true } });
+  const rows = await tx.feeCorrection.findMany({ where: { idempotencyKey: { startsWith: `${idempotencyKey}:` } }, select: { id: true }, orderBy: { id: "asc" } });
   return { ok: true, status: req.status, feeCorrectionIds: rows.map((r) => r.id) };
 }
 
@@ -115,7 +116,7 @@ export async function decideCancellation(
   return db.$transaction(async (tx) => {
     await lock(tx, req.deal.offer.caseId, req.dealId);
     const current = await tx.cancellationRequest.findUniqueOrThrow({ where: { id: req.id }, select: { status: true, idempotencyKey: true } });
-    if (current.status !== "PENDING") return current.idempotencyKey === idempotencyKey ? stored(req.id, idempotencyKey) : ALREADY_DECIDED;
+    if (current.status !== "PENDING") return current.idempotencyKey === idempotencyKey ? stored(tx, req.id, idempotencyKey) : ALREADY_DECIDED;
     const deal = await tx.deal.findUniqueOrThrow({ where: { id: req.dealId }, select: { status: true, offerId: true, counterpartyOrgId: true, agreedVersionId: true } });
     const decided = { decidedById: userId, decisionReason: reason, decidedAt: new Date(), idempotencyKey };
     const audit = { actorId: userId, entityType: "Deal", entityId: req.dealId, dealVersionId: deal.agreedVersionId ?? undefined, reason, environment };

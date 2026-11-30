@@ -30,11 +30,12 @@ const repropose = async () => {
 };
 
 // Each change, made after A approved the current version: the change itself, and what B's screen shows next.
-const CHANGES: [string, () => Promise<void>, (s: Awaited<ReturnType<typeof readConfirmation>>) => void][] = [
+const CHANGES: [string, () => Promise<void>, (s: Awaited<ReturnType<typeof readConfirmation>>) => void | Promise<void>][] = [
   ["price", async () => ((proposal.price = "260000"), repropose()), (s) => expect(s).toMatchObject({ screen: { price: { amount: "260000.00" } } })],
   [
     "balance",
-    async () => void (await db.case.update({ where: { id: w.caseId }, data: { amount: "350000.00" } })),
+    // A debtor payment lowers the remaining balance (the claim total stays 400 000).
+    async () => void (await db.payment.create({ data: { caseId: w.caseId, amount: "50000.00", currency: "CZK", method: "bank", status: "RECEIVED" } })),
     (s) => expect(s).toMatchObject({ screen: { case: { balance: "350000.00" } } }),
   ],
   [
@@ -55,7 +56,12 @@ const CHANGES: [string, () => Promise<void>, (s: Awaited<ReturnType<typeof readC
   [
     "counterparty",
     async () => void (await db.organization.update({ where: { id: w.f.A.org.id }, data: { legalName: "Firma A nová s.r.o." } })),
-    (s) => expect(s).toMatchObject({ screen: { counterparty: { legalName: "Firma A nová s.r.o." } } }),
+    // Not the final-approval screen, so B sees only the pseudonym; the new version holds the new name.
+    async (s) => {
+      expect(s.ok && s.screen.counterparty).toEqual({ pseudonym: expect.stringMatching(/^ID-/) });
+      const v = await db.dealVersion.findUniqueOrThrow({ where: { id: s.ok ? s.screen.version.id : "" } });
+      expect(v.terms).toMatchObject({ parties: { owner: { legalName: "Firma A nová s.r.o." } } });
+    },
   ],
 ];
 
@@ -75,10 +81,28 @@ describe("T15 change after approval → new version", () => {
     expect(await db.approval.count({ where: { dealVersionId: after.id } })).toBe(0);
     const screen = await readConfirmation(f.B.user.id, f.B.org.id, dealId, "sandbox");
     expect(screen).toMatchObject({ ok: true, screen: { version: { id: after.id }, approved: { mine: false, theirs: false }, completesDeal: false } });
-    shows(screen);
+    await shows(screen);
     // A's old approval cannot be replayed onto the new version either.
     expect(await approveDeal(f.A.user.id, f.A.org.id, before.id, "sandbox")).toEqual({ ok: false, code: "STALE_VERSION" });
     expect(await db.feeCharge.count()).toBe(0);
+  });
+
+  it("only reads on a page view: a changed case shows as changed, but a reader writes no version", async () => {
+    const before = await current();
+    const versions = await db.dealVersion.count();
+    const audits = await db.auditLog.count();
+    await db.payment.create({ data: { caseId: w.caseId, amount: "1000.00", currency: "CZK", method: "bank", status: "RECEIVED" } });
+    for (const [u, o] of [[w.f.A.user.id, w.f.A.org.id], [w.f.B.user.id, w.f.B.org.id]] as const) {
+      const r = await readConfirmation(u, o, dealId, "sandbox");
+      expect(r).toMatchObject({ ok: true, screen: { stale: true, version: { id: before.id }, case: { balance: "349000.00" }, completesDeal: false } });
+    }
+    expect(await db.dealVersion.count()).toBe(versions);
+    expect(await db.auditLog.count()).toBe(audits);
+    // An owner's re-proposal of the same negotiated terms writes the new version.
+    await repropose();
+    const after = await current();
+    expect(after.n).toBe(before.n + 1);
+    expect(await readConfirmation(w.f.B.user.id, w.f.B.org.id, dealId, "sandbox")).toMatchObject({ ok: true, screen: { stale: false, version: { id: after.id } } });
   });
 
   it("keeps the version when the same terms are proposed again or read again", async () => {
@@ -91,8 +115,8 @@ describe("T15 change after approval → new version", () => {
 
   it("audits each new version with its hash and the version it replaced", async () => {
     const versions = await db.auditLog.findMany({ where: { action: "deal.version", entityId: dealId }, orderBy: { createdAt: "asc" } });
-    expect(versions).toHaveLength(CHANGES.length + 1);
-    expect(versions.at(-1)!.metadata).toMatchObject({ n: CHANGES.length + 1, termsHash: expect.stringMatching(/^[0-9a-f]{64}$/), previousVersionId: expect.any(String) });
+    expect(versions).toHaveLength(CHANGES.length + 2);
+    expect(versions.at(-1)!.metadata).toMatchObject({ n: CHANGES.length + 2, termsHash: expect.stringMatching(/^[0-9a-f]{64}$/), previousVersionId: expect.any(String) });
   });
 
   it("refuses UPDATE and DELETE on DealVersion and Approval in the database", async () => {

@@ -36,6 +36,14 @@ beforeAll(async () => {
 });
 
 describe("T14 one approval / chat consent is not agreement", () => {
+  it("shows B only A's pseudonym before A approves, even with U1 in force (no legal name before U2)", async () => {
+    const { f } = w;
+    await grantU1(db, w, f.B.org.id);
+    const r = await readConfirmation(f.B.user.id, f.B.org.id, dealId, "sandbox");
+    expect(r.ok && r.screen.counterparty).toEqual({ pseudonym: orgPseudonym(f.A.org.id) });
+    expect(await page(f.B.user.id, dealId)).not.toContain("Firma A s.r.o.");
+  });
+
   it("moves the deal to AWAITING_COUNTERPARTY on A's approval of V1, audited with the version", async () => {
     const { f } = w;
     expect(await approveDeal(f.A.user.id, f.A.org.id, v1, "sandbox")).toEqual({ ok: true, status: "AWAITING_COUNTERPARTY" });
@@ -51,7 +59,6 @@ describe("T14 one approval / chat consent is not agreement", () => {
 
   it("keeps it AWAITING_COUNTERPARTY when B writes 'souhlasím', sends ACCEPT and clicks Mám zájem: 0 FeeCharge, no CaseRight", async () => {
     const { f, channel } = w;
-    await grantU1(db, w, f.B.org.id);
     const free = await sendFree(f.B.user.id, f.B.org.id, channel.B, { body: "souhlasím" }, "sandbox");
     if (!free.ok) throw new Error(free.code);
     expect(await moderateMessage(f.S.user.id, free.messageId, "APPROVED", "sandbox")).toEqual({ ok: true });
@@ -88,12 +95,19 @@ describe("T14 one approval / chat consent is not agreement", () => {
       payers: [{ side: "OWNER", mine: false, amount: "1000.00", currency: "CZK" }],
       approved: { mine: false, theirs: true },
       completesDeal: true,
+      stale: false,
     });
     const a = await readConfirmation(f.A.user.id, f.A.org.id, dealId, "sandbox");
     expect(a).toMatchObject({
       ok: true,
-      screen: { side: "OWNER", counterparty: { pseudonym: orgPseudonym(f.B.org.id), legalName: "Firma B s.r.o." }, approved: { mine: true, theirs: false }, completesDeal: false },
+      screen: { side: "OWNER", approved: { mine: true, theirs: false }, completesDeal: false },
     });
+    // A's approval is not the final one: A does not see B's legal name.
+    expect(a.ok && a.screen.counterparty).toEqual({ pseudonym: orgPseudonym(f.B.org.id) });
+    // An owner of B without verified identity cannot make the final approval: pseudonym only.
+    await db.membership.create({ data: { userId: f.B_unverified.user.id, organizationId: f.B.org.id, role: "OWNER" } });
+    const u = await readConfirmation(f.B_unverified.user.id, f.B.org.id, dealId, "sandbox");
+    expect(u.ok && u.screen.counterparty).toEqual({ pseudonym: orgPseudonym(f.A.org.id) });
   });
 
   it("renders the same screen for B on /panel/dohoda/[id], saying that B's click completes the deal", async () => {

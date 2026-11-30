@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { auditTx } from "@/lib/audit";
 import { ConfigMissing, ConfigNotApproved, getConfig } from "@/lib/config";
 import { OPEN_DEAL, approvalStep, assertDealTransition } from "@/lib/domain/deal-machine";
+import { computeCaseProgress } from "@/lib/domain/payments-progress";
 import { CONDITIONS, negotiable, orgPseudonym, proposalSchema, termsHash, type DealTerms } from "@/lib/domain/deal-terms";
 import { guard, guardAudited, type Acting, type GuardFailure } from "@/lib/services/guard";
 
@@ -11,7 +12,8 @@ import { guard, guardAudited, type Acting, type GuardFailure } from "@/lib/servi
 // documents) makes version n+1, sends the deal back to NEGOTIATING, and earlier approvals stop
 // counting: an Approval counts only on the deal's current version. The terms are rebuilt from the
 // live case and config on every read and approval, so a change made anywhere is caught before a
-// side confirms stale terms. The first approval → AWAITING_COUNTERPARTY; the final one is A16.
+// side confirms stale terms. A read only reports the change (`stale`); the new version is written by
+// a guarded write: an owner's proposal or approval. The first approval → AWAITING_COUNTERPARTY; the final one is A16.
 
 const NOT_FOUND = { ok: false, code: "NOT_FOUND" } as const;
 const STALE_VERSION = { ok: false, code: "STALE_VERSION" } as const;
@@ -42,8 +44,21 @@ async function buildTerms(tx: Tx, deal: DealRow, neg: Negotiable, environment: A
   if (!schedule) return { ok: false, code: "FEE_SCHEDULE_MISSING" };
   const kase = await tx.case.findUniqueOrThrow({
     where: { id: deal.offer.caseId },
-    select: { id: true, reference: true, amount: true, currency: true, ownerOrg: { select: { id: true, legalName: true } } },
+    select: {
+      id: true,
+      reference: true,
+      amount: true,
+      currency: true,
+      ownerOrg: { select: { id: true, legalName: true } },
+      payments: { select: { amount: true, status: true } },
+    },
   });
+  // The current balance: the claim total less the debtor payments received (spec §5 balance snapshot).
+  const received = computeCaseProgress(
+    kase.amount.toString(),
+    kase.payments.map((p) => ({ amount: p.amount.toString(), status: p.status })),
+  ).totalReceivedCents;
+  const balance = (Math.max(Math.round(Number(kase.amount) * 100) - received, 0) / 100).toFixed(2);
   const cp = await tx.organization.findUniqueOrThrow({ where: { id: deal.counterpartyOrgId }, select: { id: true, legalName: true } });
   const orgOf: Record<DealSide, string> = { OWNER: kase.ownerOrg.id, COUNTERPARTY: cp.id };
   const payers = (schedule.payers as { side: DealSide; amount: string; currency: string }[]).map((p) => ({
@@ -56,7 +71,7 @@ async function buildTerms(tx: Tx, deal: DealRow, neg: Negotiable, environment: A
     ok: true,
     terms: {
       type: deal.offer.type,
-      case: { id: kase.id, reference: kase.reference, balance: kase.amount.toFixed(2), currency: kase.currency },
+      case: { id: kase.id, reference: kase.reference, balance, currency: kase.currency },
       parties: { owner: { orgId: kase.ownerOrg.id, legalName: kase.ownerOrg.legalName }, counterparty: { orgId: cp.id, legalName: cp.legalName } },
       ...neg,
       conditions: CONDITIONS[deal.offer.type],
@@ -66,29 +81,45 @@ async function buildTerms(tx: Tx, deal: DealRow, neg: Negotiable, environment: A
   };
 }
 
-type Synced = { ok: true; deal: DealRow; version: { id: string; n: number; termsHash: string; terms: DealTerms } } | TermsRefusal | typeof DEAL_CLOSED;
+type VersionView = { id: string; n: number; termsHash: string; terms: DealTerms };
+type Synced = { ok: true; deal: DealRow; version: VersionView } | TermsRefusal | typeof DEAL_CLOSED;
+type Live =
+  | { ok: true; deal: DealRow; current: VersionView; changed: null }
+  | { ok: true; deal: DealRow; current: VersionView | null; changed: { terms: DealTerms; hash: string } }
+  | TermsRefusal
+  | typeof DEAL_CLOSED;
 
-// Under a row lock on the deal: rebuild the terms (from `neg`, or from the current version) and, if
-// they differ from the current version, write version n+1 and reopen negotiation. Audited.
-async function syncDeal(tx: Tx, dealId: string, userId: string, acting: Acting, environment: AppEnvironment, neg?: Negotiable): Promise<Synced> {
-  await tx.$queryRaw`SELECT id FROM "Deal" WHERE id = ${dealId} FOR UPDATE`;
+// Read only: the deal, its current version and, if the terms rebuilt now (from `neg`, or from the
+// current version) differ from it, the changed terms. A closed deal keeps its last version.
+async function liveTerms(tx: Tx, dealId: string, environment: AppEnvironment, neg?: Negotiable): Promise<Live> {
   const deal = await tx.deal.findUniqueOrThrow({ where: { id: dealId }, select: DEAL_SELECT });
-  const current = deal.currentVersionId
+  const row = deal.currentVersionId
     ? await tx.dealVersion.findUniqueOrThrow({ where: { id: deal.currentVersionId }, select: { id: true, n: true, termsHash: true, terms: true } })
     : null;
-  const currentTerms = current?.terms as DealTerms | undefined;
+  const current = row && { ...row, terms: row.terms as DealTerms };
   const open = OPEN_DEAL.includes(deal.status);
-  if (!open && current) return neg ? DEAL_CLOSED : { ok: true, deal, version: { ...current, terms: currentTerms! } };
+  if (!open && current && !neg) return { ok: true, deal, current, changed: null };
   if (!open) return DEAL_CLOSED;
 
-  const built = await buildTerms(tx, deal, neg ?? pickNegotiable(currentTerms!), environment);
+  const built = await buildTerms(tx, deal, neg ?? pickNegotiable(current!.terms), environment);
   if (!built.ok) return built;
   const hash = termsHash(built.terms);
-  if (current && current.termsHash === hash) return { ok: true, deal, version: { ...current, terms: currentTerms! } };
+  if (current && current.termsHash === hash) return { ok: true, deal, current, changed: null };
+  return { ok: true, deal, current, changed: { terms: built.terms, hash } };
+}
+
+// Under a row lock on the deal: if the terms changed, write version n+1 and reopen negotiation. Audited.
+async function syncDeal(tx: Tx, dealId: string, userId: string, acting: Acting, environment: AppEnvironment, neg?: Negotiable): Promise<Synced> {
+  await tx.$queryRaw`SELECT id FROM "Deal" WHERE id = ${dealId} FOR UPDATE`;
+  const live = await liveTerms(tx, dealId, environment, neg);
+  if (!live.ok) return live;
+  const { deal, current, changed } = live;
+  if (!changed) return { ok: true, deal, version: live.current };
+  const { terms, hash } = changed;
 
   const n = (current?.n ?? 0) + 1;
   const version = await tx.dealVersion.create({
-    data: { dealId, n, termsHash: hash, terms: built.terms as Prisma.InputJsonValue, createdById: userId },
+    data: { dealId, n, termsHash: hash, terms: terms as Prisma.InputJsonValue, createdById: userId },
     select: { id: true, n: true, termsHash: true },
   });
   if (deal.status !== "NEGOTIATING") assertDealTransition(deal.status, "NEGOTIATING");
@@ -103,7 +134,7 @@ async function syncDeal(tx: Tx, dealId: string, userId: string, acting: Acting, 
     environment,
     ...acting,
   });
-  return { ok: true, deal: updated, version: { ...version, terms: built.terms } };
+  return { ok: true, deal: updated, version: { ...version, terms } };
 }
 
 const pickNegotiable = (t: DealTerms): Negotiable => ({
@@ -139,11 +170,11 @@ export async function proposeTerms(
   const neg = parsed.success ? negotiable(ch.offer.type, parsed.data) : null;
   if (!neg) return INVALID_TERMS;
   const ids = [...new Set([...neg.packageDocVersionIds, ...neg.documentVersionIds])];
-  if ((await db.documentVersion.count({ where: { id: { in: ids }, caseId: ch.offer.caseId } })) !== ids.length) return INVALID_TERMS;
 
   for (let attempt = 0; ; attempt++) {
     try {
       return await db.$transaction(async (tx) => {
+        if ((await tx.documentVersion.count({ where: { id: { in: ids }, caseId: ch.offer.caseId } })) !== ids.length) return INVALID_TERMS;
         const existing = await tx.deal.findFirst({ where: { offerId: ch.offerId, counterpartyOrgId: ch.counterpartyOrgId, status: { notIn: CLOSED_DEAL } }, select: { id: true } });
         const dealId = existing?.id ?? (await tx.deal.create({ data: { offerId: ch.offerId, counterpartyOrgId: ch.counterpartyOrgId }, select: { id: true } })).id;
         const synced = await syncDeal(tx, dealId, userId!, allowed.acting, environment, neg);
@@ -246,10 +277,13 @@ export type ConfirmationScreen = {
   payers: { side: DealSide; mine: boolean; amount: string; currency: string }[];
   approved: { mine: boolean; theirs: boolean };
   completesDeal: boolean; // this side's approval would be the final confirmation
+  stale: boolean; // the terms changed since this version: the fields show them now, a new version is needed before approval
 };
 
 // What the confirmation screen shows (A15): the current version's terms, from the reader's side.
-// The other side's legal name only when Config.d3.revealPartiesAt = U2_CONFIRMATION; contacts never.
+// Read only: a change since the current version shows as `stale` (no version is written here). The
+// other side's legal name only on the final-approval screen (U2) of a person who may approve, and
+// only when Config.d3.revealPartiesAt = U2_CONFIRMATION; contacts never.
 export async function readConfirmation(
   userId: string | null,
   orgId: string,
@@ -263,27 +297,33 @@ export async function readConfirmation(
   if (!allowed.ok) return allowed;
   const side: DealSide = orgId === deal.counterpartyOrgId ? "COUNTERPARTY" : "OWNER";
 
-  const synced = await db.$transaction((tx) => syncDeal(tx, deal.id, userId, allowed.acting, environment));
-  if (!synced.ok) return synced;
-  const { terms } = synced.version;
-  const sides = (await db.approval.findMany({ where: { dealVersionId: synced.version.id }, select: { side: true } })).map((a) => a.side);
+  const live = await db.$transaction((tx) => liveTerms(tx, deal.id, environment));
+  if (!live.ok) return live;
+  const version = live.current!; // every deal is created with its first version
+  const stale = live.changed !== null;
+  const terms = live.changed?.terms ?? version.terms;
+  const sides = stale ? [] : (await db.approval.findMany({ where: { dealVersionId: version.id }, select: { side: true } })).map((a) => a.side);
   const docs = await db.documentVersion.findMany({
     where: { id: { in: [...terms.packageDocVersionIds, ...terms.documentVersionIds] } },
     select: { id: true, docType: true, version: true },
   });
   const doc = (id: string) => docs.find((d) => d.id === id)!;
   const other = side === "OWNER" ? terms.parties.counterparty : terms.parties.owner;
-  const reveal = await revealParties(environment);
   const mine = sides.includes(side);
   const theirs = sides.some((s) => s !== side);
+  const completesDeal = OPEN_DEAL.includes(live.deal.status) && !mine && theirs;
+  const reveal =
+    completesDeal &&
+    (await guard(userId, "deal.approve", { kind: "channel", channelId: deal.channelId, orgId })).ok &&
+    (await revealParties(environment));
 
   return {
     ok: true,
     screen: {
       dealId: deal.id,
       channelId: deal.channelId,
-      status: synced.deal.status,
-      version: { id: synced.version.id, n: synced.version.n, termsHash: synced.version.termsHash },
+      status: live.deal.status,
+      version: { id: version.id, n: version.n, termsHash: version.termsHash },
       side,
       type: terms.type,
       case: { reference: terms.case.reference, balance: terms.case.balance, currency: terms.case.currency },
@@ -295,7 +335,8 @@ export async function readConfirmation(
       documents: terms.documentVersionIds.map(doc),
       payers: terms.payers.map((p) => ({ side: p.side, mine: p.side === side, amount: p.amount, currency: p.currency })),
       approved: { mine, theirs },
-      completesDeal: OPEN_DEAL.includes(synced.deal.status) && !mine && theirs,
+      completesDeal,
+      stale,
     },
   };
 }

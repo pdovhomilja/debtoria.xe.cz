@@ -1,14 +1,18 @@
 import { randomUUID } from "node:crypto";
-import type { AppEnvironment, DocumentType, GeneratedDocument } from "@prisma/client";
+import type { AppEnvironment, DocumentType, GeneratedDocument, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx, withAudit } from "@/lib/audit";
 import { sha256hex } from "@/lib/ids";
 import { guard, type GuardFailure } from "@/lib/services/guard";
 import { activeSupportAccess } from "@/lib/services/support-access";
-import { issueDocumentLink } from "@/lib/services/document-links";
+import { documentQrSvg, issueDocumentLink } from "@/lib/services/document-links";
+import { caseInterest, pragueToday } from "@/lib/services/interest";
+import { missingFields, requiredFieldsSchema, type TemplateField } from "@/lib/domain/template-fields";
 import { providers } from "@/lib/providers";
 import { storage } from "@/lib/providers/storage";
-import { renderLayout, formatMoney, formatDate, type TemplateLanguage } from "@/lib/templates/layout";
+import { renderLayout, templateFrame, formatMoney, formatDate, type TemplateLanguage } from "@/lib/templates/layout";
+import { claimStatement, type DocumentInputs } from "@/lib/templates/claim-statement";
+import { reminder } from "@/lib/templates/reminder";
 import { escapeHtml } from "@/lib/templates/escape";
 import { mandate, type MandateInputs } from "@/lib/templates/mandate";
 import { gdprNotice, type GdprNoticeInputs } from "@/lib/templates/gdpr-notice";
@@ -261,4 +265,130 @@ export async function downloadDocumentVersion(
   });
   const ext = v.objectKey.slice(v.objectKey.lastIndexOf(".") + 1);
   return { ok: true, content, contentType, fileName: `dokument-${versionId}.${ext}` };
+}
+
+// ---------- documents from the template registry (B06) ----------
+
+const GENERATED = {
+  CLAIM_STATEMENT: { docType: "claim-statement", render: claimStatement },
+  REMINDER: { docType: "reminder", render: reminder },
+} as const;
+export type GeneratedDocumentType = keyof typeof GENERATED;
+
+type Refusal =
+  | { ok: false; code: "MISSING_FIELDS"; fields: TemplateField[] }
+  | { ok: false; code: "TEMPLATE_NOT_FOUND" } // no active template for the case's country and language
+  | { ok: false; code: "TEMPLATE_NOT_APPROVED" }; // production: a NOTICE or CONTRACT still PLACEHOLDER
+
+// Generates a document from the newest active template for the case's country and language (spec §11):
+// the template's required fields are checked against the confirmed case data (a refusal writes nothing),
+// the calculation is the card's (caseInterest as of asOf), the page carries the template's labels and the
+// version's QR, and inputsSnapshot + templateId + sha256 make the version reproducible. A new version
+// supersedes the previous one of the same type.
+export async function generateCaseDocument(
+  userId: string | null,
+  caseId: string,
+  type: GeneratedDocumentType,
+  environment: AppEnvironment,
+  asOf = pragueToday(),
+): Promise<{ ok: true; id: string; version: number } | GuardFailure | Refusal> {
+  const allowed = await guard(userId, "document.upload", { kind: "case", caseId });
+  if (!allowed.ok) return allowed;
+  const { actor, acting } = allowed;
+  const { docType, render } = GENERATED[type];
+
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "Case" WHERE id = ${caseId} FOR UPDATE`;
+    const c = await tx.case.findUniqueOrThrow({
+      where: { id: caseId },
+      select: {
+        reference: true,
+        currency: true,
+        jurisdiction: true,
+        language: true,
+        debtorKind: true,
+        allocationMode: true,
+        allocationReason: true,
+        interestMode: true,
+        ownerOrg: { select: { legalName: true, vatId: true } },
+        debtor: { select: { name: true, vatId: true, address: true } },
+        claimItems: { select: { confirmedAt: true } },
+      },
+    });
+    const template = await tx.documentTemplate.findFirst({
+      where: { type, countryCode: c.jurisdiction, language: c.language, active: true },
+      orderBy: { version: "desc" },
+    });
+    if (!template) return { ok: false as const, code: "TEMPLATE_NOT_FOUND" as const };
+    if (environment === "production" && template.status !== "ATTORNEY_APPROVED" && (template.kind === "NOTICE" || template.kind === "CONTRACT")) {
+      return { ok: false as const, code: "TEMPLATE_NOT_APPROVED" as const };
+    }
+
+    const interest = await caseInterest(tx, caseId, asOf);
+    const missing = missingFields(requiredFieldsSchema.parse(template.requiredFields), {
+      reference: c.reference,
+      creditor: { name: c.ownerOrg.legalName },
+      debtor: { name: c.debtor.name, address: c.debtor.address },
+      items: c.claimItems.map((i) => ({ confirmed: i.confirmedAt !== null })),
+      interestOk: interest.ok,
+    });
+    // Every registry template prints the balance, so a calculation without a result never renders.
+    if (missing.length > 0 || !interest.ok) return { ok: false as const, code: "MISSING_FIELDS" as const, fields: missing.length > 0 ? missing : ["interest" as const] };
+
+    const inputs: DocumentInputs = {
+      asOf,
+      reference: c.reference,
+      currency: c.currency,
+      creditor: { name: c.ownerOrg.legalName, vatId: c.ownerOrg.vatId },
+      debtor: { name: c.debtor.name, vatId: c.debtor.vatId, address: c.debtor.address as DocumentInputs["debtor"]["address"] },
+      interest: {
+        mode: c.interestMode,
+        basis: interest.basis,
+        order: c.allocationMode === "PRINCIPAL_ONLY" ? "PRINCIPAL_ONLY" : c.debtorKind,
+        orderReason: c.allocationReason,
+        items: interest.items,
+      },
+      balance: interest.balance,
+    };
+
+    const last = await tx.documentVersion.findFirst({ where: { caseId, docType }, orderBy: { version: "desc" }, select: { version: true } });
+    const version = (last?.version ?? 0) + 1;
+    await tx.documentVersion.updateMany({ where: { caseId, docType, supersededAt: null }, data: { supersededAt: new Date() } });
+    const row = await tx.documentVersion.create({
+      data: {
+        caseId,
+        docType,
+        version,
+        authorUserId: actor.userId,
+        authorRole: actor.memberships.find((m) => m.orgId === acting.actingForOrgId)!.role,
+        purpose: "CASE_FILE",
+        visibility: "OWNER_ONLY",
+        origin: "GENERATED",
+        templateId: template.id,
+        inputsSnapshot: inputs as unknown as Prisma.InputJsonValue,
+        objectKey: "",
+        sha256: "",
+      },
+      select: { id: true },
+    });
+    const token = await issueDocumentLink(tx, row.id);
+    const { title, body } = render(inputs);
+    const html = renderLayout(title, body, "CS", await documentQrSvg(token), templateFrame(template))
+      .replace("{{DOCUMENT_ID}}", row.id)
+      .replace("{{GENERATED_AT}}", new Date().toISOString());
+    const { content, contentType, ext } = await providers(c.jurisdiction).renderer.render(html);
+    const objectKey = `case/${caseId}/versions/${randomUUID()}.${ext}`;
+    await storage.put(objectKey, content, contentType);
+    await tx.documentVersion.update({ where: { id: row.id }, data: { objectKey, sha256: sha256hex(content) } });
+    await auditTx(tx, {
+      actorId: actor.userId,
+      action: "document.generated",
+      entityType: "DocumentVersion",
+      entityId: row.id,
+      environment,
+      ...acting,
+      metadata: { caseId, templateId: template.id, templateVersion: template.version, templateStatus: template.status },
+    });
+    return { ok: true as const, id: row.id, version };
+  });
 }

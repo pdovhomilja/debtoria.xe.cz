@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { db } from "@/lib/db";
 import { F1 } from "@/prisma/f1";
 import { seedPriceList } from "@/prisma/price-list";
+import { seedDocumentTemplates } from "@/prisma/document-templates";
 import { createFixtures, type Fixtures } from "./fixtures";
 
-vi.mock("@/lib/providers/storage", () => ({ storage: { put: async () => undefined } }));
+const bucket = vi.hoisted(() => new Map<string, Buffer>());
+vi.mock("@/lib/providers/storage", () => ({ storage: { put: async (key: string, content: Buffer) => void bucket.set(key, content) } }));
 vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox", APP_URL: "https://debtoria.test" } }));
 vi.mock("server-only", () => ({}));
 let sessionCookie: string | undefined;
@@ -17,6 +19,7 @@ const { createClaimCase, addClaimItem, confirmClaimItem, activateCase } = await 
 const { recordPayment, setAllocationMode, readBalance } = await import("@/lib/services/debtor-payments");
 const { saveRepoRate, setInterestSettings, readInterest } = await import("@/lib/services/interest");
 const { default: PaymentsPage } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/platby/page");
+const { generateCaseDocument } = await import("@/lib/services/documents");
 const { default: RepoRatesPage } = await import("@/app/[locale]/admin/repo-sazby/page");
 
 let f: Fixtures;
@@ -47,6 +50,7 @@ beforeAll(async () => {
   f = await createFixtures(db);
   await db.config.create({ data: { key: "modules", environment: "sandbox", status: "TEST", value: { manage: true, collect: true, sell: true } } });
   await seedPriceList(db);
+  await seedDocumentTemplates(db);
   // FREE allows one case a month: A is on a paid trial so the file can open several F1 cases.
   await db.subscription.create({
     data: { orgId: f.A.org.id, planCode: "SCALE", period: "MONTH", status: "TRIALING", trialEndsAt: new Date(Date.now() + 864e5), currentPeriodEnd: new Date(Date.now() + 864e5) },
@@ -298,5 +302,49 @@ describe("T26 late interest (B05)", () => {
     expect(html).toContain("4,00 %");
     expect(html).toMatch(/<input(?=[^>]*name="sourceUrl")/);
     await expect(render(f.A.user.id)).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") });
+  });
+});
+
+describe("T26 claim statement = the card (B06)", () => {
+  it("F1 statutory with a payment: the statement shows the card's principal, interest, costs, total and method", async () => {
+    for (const r of [H1, H2]) await saveRepoRate(f.S.user.id, r, "sandbox");
+    const caseId = await f1Case();
+    await setInterestSettings(f.A.user.id, caseId, { mode: "STATUTORY", recoveryCosts: true }, "sandbox");
+    await recordPayment(f.A.user.id, caseId, { paidOn: "2026-08-31", amount: "50000.00", externalRef: "DOC-1" }, "sandbox");
+
+    // Same day for both sides: the card's default (today in Prague).
+    const card = await readBalance(f.A.user.id, caseId);
+    const iv = await readInterest(f.A.user.id, caseId);
+    if (!card.ok || !iv.ok || !iv.value.result.ok) throw new Error("card has no balance");
+    const doc = await generateCaseDocument(f.A.user.id, caseId, "CLAIM_STATEMENT", "sandbox");
+    if (!doc.ok) throw new Error(doc.code);
+    const v = await db.documentVersion.findUniqueOrThrow({ where: { id: doc.id } });
+    const html = bucket.get(v.objectKey)!.toString("utf8").replace(/\s/g, " ");
+    const shown = (field: string) => [...html.matchAll(new RegExp(`data-field="${field}">([^<]+)<`, "g"))].map((m) => m[1]);
+    const asNumber = (s: string) => s.replace(/[^0-9,]/g, "").replace(",", ".");
+
+    // The four buckets and the total: the statement's printed numbers equal the card's.
+    for (const k of ["principal", "lateInterest", "interest", "costs", "total"] as const) {
+      expect(shown(k).map(asNumber), k).toEqual([card.value[k]]);
+    }
+    expect(Number(card.value.lateInterest)).toBeGreaterThan(0);
+    expect(Number(card.value.costs)).toBeGreaterThan(0);
+    // Per item: the interest the card computes, and the rate and source it used.
+    const kc = (h: number) => (h / 100).toFixed(2);
+    expect(shown("item-interest").map(asNumber)).toEqual(iv.value.result.items.map((i) => kc(i.interest)));
+    for (const i of iv.value.result.items) expect(html).toContain(i.rate!.source);
+    expect(html).toContain("Zákonný úrok z prodlení (NV 351/2013 Sb.");
+    expect(html).toContain("Rok = 365 dní");
+    expect(html).toContain("§ 1932 odst. 1 OZ");
+    expect(html).toContain("repo 3,50 % + 8 p. b.");
+    expect(html).toContain("repo 4,00 % + 8 p. b.");
+  });
+
+  it("statutory with the 1. 7. rate missing → MISSING_FIELDS [interest], no document", async () => {
+    await db.repoRate.deleteMany({ where: { validFrom: new Date("2026-07-01T00:00:00Z") } });
+    const caseId = await f1Case();
+    await setInterestSettings(f.A.user.id, caseId, { mode: "STATUTORY", recoveryCosts: false }, "sandbox");
+    expect(await generateCaseDocument(f.A.user.id, caseId, "CLAIM_STATEMENT", "sandbox")).toEqual({ ok: false, code: "MISSING_FIELDS", fields: ["interest"] });
+    expect(await db.documentVersion.count({ where: { caseId } })).toBe(0);
   });
 });

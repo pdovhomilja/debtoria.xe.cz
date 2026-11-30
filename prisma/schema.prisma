@@ -137,6 +137,22 @@ enum DocumentType {
   SETTLEMENT
   INSTALLMENT_PLAN
   PAYMENT_RECEIPT
+  CLAIM_STATEMENT // Výpis pohledávky (B06)
+  REMINDER // Upomínka (B06)
+}
+
+// A template's approval (spec §11): PLACEHOLDER renders "ZKUŠEBNÍ VZOR"; production refuses a
+// PLACEHOLDER NOTICE or CONTRACT.
+enum TemplateStatus {
+  PLACEHOLDER
+  ATTORNEY_APPROVED
+}
+
+enum TemplateKind {
+  WORKING_DRAFT
+  NOTICE
+  CONTRACT
+  STATEMENT
 }
 
 enum SignatureType {
@@ -604,8 +620,11 @@ model DocumentTemplate {
   countryCode String
   language    Language
   version     Int
-  body        String // template source (HTML/markup)
+  body        String // template source (HTML/markup); B06 templates: the render module under lib/templates
   active      Boolean      @default(true)
+  status         TemplateStatus @default(PLACEHOLDER)
+  kind           TemplateKind
+  requiredFields Json           @default("[]") // TemplateField[] (lib/domain/template-fields.ts)
   createdAt   DateTime     @default(now())
 
   @@unique([type, countryCode, language, version])

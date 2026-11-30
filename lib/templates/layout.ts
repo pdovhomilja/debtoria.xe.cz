@@ -40,11 +40,33 @@ const docIdLabel: Record<TemplateLanguage, string> = {
   EN: "Document ID",
 };
 
+// The labels of a document generated from a registry template (spec §11, B06). CS only, like the templates.
+export type LayoutFrame = { banners: string[]; watermark: string | null; meta: string };
+
+const STATUS_LABEL = { PLACEHOLDER: "zkušební vzor", ATTORNEY_APPROVED: "schváleno advokátem" } as const;
+
+export function templateFrame(t: {
+  id: string;
+  version: number;
+  kind: "WORKING_DRAFT" | "NOTICE" | "CONTRACT" | "STATEMENT";
+  status: keyof typeof STATUS_LABEL;
+}): LayoutFrame {
+  const draft = t.kind === "WORKING_DRAFT";
+  return {
+    banners: [
+      ...(draft ? ["PRACOVNÍ NÁVRH – není právním výstupem advokáta. Neodesílat, nepodávat."] : []),
+      ...(t.status === "PLACEHOLDER" ? ["ZKUŠEBNÍ VZOR"] : []),
+    ],
+    watermark: draft ? "PRACOVNÍ NÁVRH" : null,
+    meta: `Šablona ${t.id}, verze ${t.version}, ${STATUS_LABEL[t.status]}`,
+  };
+}
+
 // Shared HTML shell for all generated legal documents. Embeds a prominent
 // draft banner and a minimal print-oriented (A4-ish) stylesheet. qrSvg: the document version's QR
-// (documentQrSvg), inline in the footer.
-export function renderLayout(title: string, bodyHtml: string, lang: TemplateLanguage, qrSvg?: string): string {
-  const banner = bannerText[lang];
+// (documentQrSvg), inline in the footer. frame: a registry template's labels replace the draft banner.
+export function renderLayout(title: string, bodyHtml: string, lang: TemplateLanguage, qrSvg?: string, frame?: LayoutFrame): string {
+  const banners = frame ? frame.banners : [bannerText[lang]];
 
   return `<!doctype html>
 <html lang="${lang.toLowerCase()}">
@@ -101,18 +123,29 @@ export function renderLayout(title: string, bodyHtml: string, lang: TemplateLang
     justify-content: space-between;
   }
   footer.doc-footer .doc-qr svg { width: 2.5cm; height: 2.5cm; }
+  .watermark {
+    position: fixed;
+    top: 45%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 4em;
+    font-weight: bold;
+    color: rgba(184, 134, 11, 0.15);
+    transform: rotate(-30deg);
+    pointer-events: none;
+  }
 </style>
 </head>
 <body>
 <header class="doc-header">
   <span class="wordmark">Vymáhací agentury</span>
 </header>
-<div class="draft-banner">${banner}</div>
-${bodyHtml}
+${frame?.watermark ? `<div class="watermark">${frame.watermark}</div>\n` : ""}${banners.map((b) => `<div class="draft-banner">${b}</div>\n`).join("")}${bodyHtml}
 <footer class="doc-footer">
   <span>${generatedAtLabel[lang]}: <span class="generated-at">{{GENERATED_AT}}</span></span>
   <span>${docIdLabel[lang]}: <span class="doc-id">{{DOCUMENT_ID}}</span></span>
-${qrSvg ? `  <span class="doc-qr">${qrSvg}</span>\n` : ""}</footer>
+${frame ? `  <span class="doc-template">${frame.meta}</span>\n` : ""}${qrSvg ? `  <span class="doc-qr">${qrSvg}</span>\n` : ""}</footer>
 </body>
 </html>`;
 }

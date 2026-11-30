@@ -34,7 +34,7 @@ services:
     image: gotenberg/gotenberg:8.34.0
     restart: unless-stopped
     ports:
-      - "3100:3000"
+      - "127.0.0.1:3100:3000"
 
 volumes:
   postgres_data:

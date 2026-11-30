@@ -86,6 +86,14 @@ enum AllocationMode {
   PRINCIPAL_ONLY
 }
 
+// Late interest on the case (B05, spec §10 rule 2): STATUTORY = NV 351/2013 (repo rate + 8),
+// CONTRACTUAL = the rate and source the user enters, NONE = no interest.
+enum InterestMode {
+  NONE
+  STATUTORY
+  CONTRACTUAL
+}
+
 enum DebtorPaymentSource {
   CREDITOR_RECORDED
   AGENCY_RECORDED
@@ -420,6 +428,10 @@ model Case {
   debtorKind       DebtorKind    @default(BUSINESS)
   allocationMode   AllocationMode @default(STATUTORY)
   allocationReason String?
+  interestMode     InterestMode  @default(NONE)
+  interestRatePct  Decimal?      @db.Decimal(5, 2) // CONTRACTUAL only
+  interestSource   String? // CONTRACTUAL only, e.g. "smlouva čl. 5"
+  recoveryCosts    Boolean       @default(false) // NV 351/2013 § 3, applied only for debtorKind BUSINESS
   assignmentMode AssignmentMode       @default(OPEN_BIDDING)
   includeLegal   Boolean              @default(false)
   evidence       Evidence[]
@@ -834,6 +846,16 @@ model DebtorCommunication {
   sentAt   DateTime @default(now())
 
   @@index([caseId])
+}
+
+// ČNB two-week repo rate valid on 1 January or 1 July, entered by support with its source (B05).
+model RepoRate {
+  id          String   @id @default(cuid())
+  validFrom   DateTime @unique @db.Date
+  ratePct     Decimal  @db.Decimal(5, 2)
+  sourceUrl   String
+  enteredById String
+  enteredAt   DateTime @default(now())
 }
 
 // ---------- Payments ----------

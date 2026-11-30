@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/providers/storage";
 import { supportFileRead } from "@/lib/services/support-access";
+import { agencyWorkspaceAdmits } from "@/lib/services/agency-workspace";
 
 export async function GET(_request: Request, ctx: RouteContext<"/api/files/[...key]">) {
   const session = await getSession();
@@ -50,16 +51,15 @@ async function isAuthorized(
   const caseId = key.split("/")[1];
   if (!caseId) return false;
 
-  const caseRecord = await db.case.findUnique({
-    where: { id: caseId },
-    include: { award: true },
-  });
+  const caseRecord = await db.case.findUnique({ where: { id: caseId } });
   if (!caseRecord) return false;
 
   if (membership && membership.organizationId === caseRecord.ownerOrgId) return true;
 
-  if (user.role === "AGENCY_MEMBER" && membership?.organization.agency) {
-    if (caseRecord.award?.agencyId === membership.organization.agency.id) return true;
+  // Rights, never Award (spec §5). A deal-handed case shows the agency only its package through
+  // /api/doc, so the raw case files here open to an agency on legacy cases only.
+  if (user.role === "AGENCY_MEMBER" && membership?.organization.agency && caseRecord.origin === "LEGACY") {
+    if (await agencyWorkspaceAdmits(user.id, caseId)) return true;
   }
 
   return supportFileRead(user.id, caseId, key, env.APP_ENV);

@@ -31,6 +31,7 @@ const { logAction } = await import("@/lib/services/collection");
 const { default: WorkspacePage } = await import("@/app/[locale]/agency/cases/[id]/page");
 const { default: ListingPage } = await import("@/app/[locale]/agency/listings/[id]/page");
 const { default: CasesPage } = await import("@/app/[locale]/agency/cases/page");
+const { GET: getFile } = await import("@/app/api/files/[...key]/route");
 
 const listing = async (userId: string, id: string) => {
   sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
@@ -230,6 +231,33 @@ describe("T16 agency: COLLECT handover", () => {
     const rows = await db.auditLog.findMany({ where: { action: { in: ["collection.started", "collection.action_logged"] } }, select: { action: true, entityId: true, environment: true } });
     expect(rows.map((r) => r.action).sort()).toEqual(["collection.action_logged", "collection.started"]);
     expect(rows.find((r) => r.action === "collection.started")).toMatchObject({ entityId: caseId, environment: "sandbox" });
+  });
+
+  it("/api/files admits an agency by the right, never by Award, and only on legacy cases", async () => {
+    const { f } = w;
+    const x = await db.agency.findUniqueOrThrow({ where: { organizationId: f.X.org.id } });
+    const file = async (key: string) => {
+      sessionCookie = (await db.session.create({ data: { userId: f.X.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+      return (await getFile(new Request(`http://localhost/api/files/${key}`), { params: Promise.resolve({ key: key.split("/") }) } as never)).status;
+    };
+    // A deal-handed case: the right opens only the package (/api/doc), not the case's raw files.
+    const raw = `case/${caseId}/versions/outside.pdf`;
+    bucket.set(raw, { content: Buffer.from("raw"), contentType: "application/pdf" });
+    expect(await file(raw)).toBe(403);
+
+    // Legacy: an Award without a right opens nothing; the right opens the file until it is revoked.
+    const legacy = await db.case.create({
+      data: { reference: "CZ-C03-L", ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "800.00", currency: "CZK", origin: "LEGACY", manageStage: "LEGACY", status: "IN_COLLECTION" },
+      select: { id: true },
+    });
+    const key = `case/${legacy.id}/evidence/f.pdf`;
+    bucket.set(key, { content: Buffer.from("legacy"), contentType: "application/pdf" });
+    await db.award.create({ data: { caseId: legacy.id, agencyId: x.id, agreedFeePct: "20", scope: "AMICABLE" } });
+    expect(await file(key)).toBe(403);
+    const right = await db.caseRight.create({ data: { caseId: legacy.id, orgId: f.X.org.id, kind: "AGENCY_MANDATE" } });
+    expect(await file(key)).toBe(200);
+    await db.caseRight.update({ where: { id: right.id }, data: { revokedAt: new Date() } });
+    expect(await file(key)).toBe(403);
   });
 
   it("the agency's offer page: the final confirmation once A approved, then the handover status", async () => {

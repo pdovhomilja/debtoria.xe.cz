@@ -259,7 +259,7 @@ export async function activateCase(
     });
     if (kase.slot) return { ok: true as const, slotId: kase.slot.id };
     const bought = kase.origin === "PURCHASED";
-    if (bought && kase.manageStage !== "DRAFT") return { ok: true as const, slotId: null };
+    if (bought && kase.manageStage === "ACTIVE") return { ok: true as const, slotId: null };
     if (kase.manageStage !== "DRAFT") return { ok: false as const, code: "NOT_DRAFT" as const };
     if (kase.claimItems.length === 0) return { ok: false as const, code: "NO_ITEMS" as const };
     if (kase.claimItems.some((i) => !i.confirmedAt)) return { ok: false as const, code: "ITEMS_NOT_CONFIRMED" as const };

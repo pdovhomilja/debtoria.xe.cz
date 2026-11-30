@@ -28,6 +28,7 @@ const { loadCaseCard } = await import("@/lib/services/case-read");
 const { panelSection } = await import("@/lib/services/panel");
 const { publishOffer, expressInterest } = await import("@/lib/services/offers");
 const { activateCase } = await import("@/lib/services/claims");
+const { guard } = await import("@/lib/services/guard");
 const { default: DealPage } = await import("@/app/[locale]/(panel)/panel/dohoda/[id]/page");
 const { default: CompletionPage } = await import("@/app/[locale]/admin/dokonceni/page");
 const signIn = async (userId: string) => {
@@ -213,7 +214,12 @@ describe("T30 bought claim continues in SPRAVOVAT and VYMÁHAT (D04)", () => {
     const docs = card.value.documents.map((d) => d.id);
     const pkg = await db.handoverPackage.findUniqueOrThrow({ where: { dealId } });
     expect(pkg.docVersionIds).toEqual([w.doc1]);
-    expect(docs).toEqual(expect.arrayContaining([w.doc1]));
+    expect(docs).toEqual(expect.arrayContaining([w.doc1, evidenceId]));
+    // A's upload left out of the package stays A's (D3 LISTED_DOCS_ONLY): not on B's card, not downloadable by B.
+    expect(docs).not.toContain(w.doc2);
+    expect(await guard(f.B.user.id, "document.read", { kind: "document", documentVersionId: w.doc2 })).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await guard(f.B.user.id, "document.read", { kind: "document", documentVersionId: w.doc1 })).toMatchObject({ ok: true });
+    expect(await guard(f.B.user.id, "document.read", { kind: "document", documentVersionId: evidenceId })).toMatchObject({ ok: true });
     const generated = await db.generatedDocument.findMany({ where: { caseId, type: { in: ["ASSIGNMENT_CONTRACT", "ASSIGNMENT_NOTICE"] } }, select: { id: true } });
     expect(docs).toEqual(expect.arrayContaining(generated.map((g) => g.id)));
 
@@ -238,6 +244,10 @@ describe("T30 bought claim continues in SPRAVOVAT and VYMÁHAT (D04)", () => {
     // Activating again is a no-op.
     expect(await activateCase(f.B.user.id, caseId, "sandbox")).toEqual({ ok: true, slotId: null });
     expect(await db.auditLog.count({ where: { action: "case.activate", entityId: caseId } })).toBe(1);
+    // A bought case past ACTIVE is not activated again.
+    await db.case.update({ where: { id: caseId }, data: { manageStage: "PAID" } });
+    expect(await activateCase(f.B.user.id, caseId, "sandbox")).toEqual({ ok: false, code: "NOT_DRAFT" });
+    await db.case.update({ where: { id: caseId }, data: { manageStage: "ACTIVE" } });
   });
 
   it("B publishes a COLLECT offer: 0 FeeCharge until a new agreement, then exactly one, charged to B", async () => {

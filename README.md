@@ -337,7 +337,10 @@ its ID and balance, the sale adds no fee beyond the agreement's `FeeCharge`, and
 exists only in `PurchasePriceRecord` (never a `FeeCharge` or debtor `Payment`).
 
 Bought claim (D04, T30). The buyer finds the case in its SPRAVOVAT list with the same ID, balance and
-documents (the package versions, the contract and the notice). A bought case uses no slot of the buyer
+documents (the package versions, the contract and the notice). A seller's version created before
+the sale's handover and not in the package stays off the buyer's card and `/api/doc` answers
+`NOT_FOUND` (Config.d3 `LISTED_DOCS_ONLY`, `buyerVisibleVersion` in `lib/services/guard.ts`); the
+completion evidence and the buyer's own later uploads stay visible. A bought case uses no slot of the buyer
 (O4): activating a `PURCHASED` case that the seller sold while `DRAFT` moves it to `ACTIVE` without a
 `CaseSlot` and without the monthly limit (`slotId: null`, audit metadata `origin: PURCHASED`); a case
 the seller had activated keeps the seller's slot. The buyer can publish a new COLLECT offer like any

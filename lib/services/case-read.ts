@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { caseCard, type CaseCard } from "@/lib/domain/case-card";
-import { guard, type GuardFailure } from "@/lib/services/guard";
+import { buyerVisibleVersion, guard, type GuardFailure } from "@/lib/services/guard";
 
 export type CaseCardView = {
   id: string;
@@ -93,5 +93,6 @@ export async function loadCaseCard(
       },
     },
   });
-  return { ok: true, value: caseCard(row) };
+  const visible = await buyerVisibleVersion(caseId);
+  return { ok: true, value: caseCard(visible ? { ...row, versions: row.versions.filter(visible) } : row) };
 }

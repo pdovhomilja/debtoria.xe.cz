@@ -47,7 +47,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     target.kind === "document"
       ? db.documentVersion.findFirst({
           where: { id: target.documentVersionId, case: { deletedAt: null } },
-          select: { caseId: true, visibility: true, case: { select: { ownerOrgId: true } } },
+          select: { caseId: true, visibility: true, createdAt: true, case: { select: { ownerOrgId: true } } },
         })
       : null,
     liveSupportCaseIds(userId),
@@ -120,7 +120,12 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
       : target.kind === "document"
         ? { kind: "document", documentVersionId: target.documentVersionId, caseId: doc!.caseId, ownerOrgId: doc!.case.ownerOrgId }
         : target;
-  const decision = can(actor, action, resource);
+  let decision = can(actor, action, resource);
+  // D04: the buyer's firm reads the seller's earlier versions only through the sale's package.
+  if (decision.ok && !decision.breakGlass && resource.kind === "document" && actor.memberships.some((m) => m.orgId === resource.ownerOrgId)) {
+    const visible = await buyerVisibleVersion(resource.caseId);
+    if (visible && !visible({ id: resource.documentVersionId, createdAt: doc!.createdAt })) decision = { ok: false, code: "NOT_FOUND" };
+  }
   const orgId = (decision.ok && (decision.viaGrantOrgId || decision.viaMandateOrgId || decision.viaAttorneyOrgId)) || (resource.kind === "org" ? resource.orgId : resource.ownerOrgId);
   const acting: Acting = {
     actingForOrgId: orgId,
@@ -128,6 +133,22 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
     representationId: representations.find((r) => r.orgId === orgId)?.id,
   };
   return { decision, actor, acting };
+}
+
+// A bought case (D04, Config.d3 LISTED_DOCS_ONLY): its owner sees a version created before the sale's
+// handover only if the sale's package lists it; the completion evidence and later uploads stay visible.
+// null for a case its owner did not buy. The sale = the deal behind the owner's unrevoked OWNER right.
+export async function buyerVisibleVersion(caseId: string): Promise<((v: { id: string; createdAt: Date }) => boolean) | null> {
+  const right = await db.caseRight.findFirst({
+    where: { caseId, kind: "OWNER", revokedAt: null, sourceDealId: { not: null }, case: { origin: "PURCHASED" } },
+    select: { sourceDealId: true },
+  });
+  if (!right) return null;
+  const [handover, pkg] = await Promise.all([
+    db.handover.findUniqueOrThrow({ where: { dealId: right.sourceDealId! }, select: { createdAt: true } }),
+    db.handoverPackage.findUniqueOrThrow({ where: { dealId: right.sourceDealId! }, select: { docVersionIds: true } }),
+  ]);
+  return (v) => v.createdAt >= handover.createdAt || pkg.docVersionIds.includes(v.id);
 }
 
 // Every panel action and route asks here. Nothing comes from the session except the user id:

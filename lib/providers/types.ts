@@ -53,9 +53,15 @@ export interface PspProvider {
   confirm(externalRef: string): Promise<void>; // fake-only
 }
 
-// Billing (spec §8). A18 uses the fee invoice; B02 the plan checkout; webhooks come with B03.
+// A provider webhook event whose signature was checked (B03). `livemode` false = test mode, which
+// belongs to the sandbox environment only.
+export type BillingEvent = { id: string; type: string; livemode: boolean; data: { object: Record<string, unknown> } };
+
+// Billing (spec §8). A18 uses the fee invoice; B02 the plan checkout; B03 adds Stripe and webhooks.
 export interface BillingProvider {
   readonly name: string;
+  // Checks the webhook signature; null = not authentic (or too old). Providers without webhooks omit it.
+  parseWebhook?(body: string, signatureHeader: string | null): BillingEvent | null;
   // One invoice per fee charge: the same idempotencyKey (FeeCharge.id) always returns the same invoice.
   createInvoice(i: {
     idempotencyKey: string;
@@ -65,8 +71,20 @@ export interface BillingProvider {
     vatPct: string;
     description: string;
   }): Promise<{ invoiceRef: string }>;
-  // Pays one period of a plan for a firm. Resolves once paid; throws when the provider is unavailable.
-  checkout(i: { orgId: string; planCode: string; period: "MONTH" | "YEAR"; amount: string; currency: string; vatPct: string }): Promise<{ providerRef: string }>;
+  // Pays one period of a plan for a firm: either paid at once (the fake) or a page the payer is sent
+  // to, with the result arriving by webhook (Stripe). Throws when the provider is unavailable.
+  // stripePriceIds = Plan.stripePriceIds ({ MONTH, YEAR }); providers without price IDs ignore it.
+  checkout(i: {
+    orgId: string;
+    planCode: string;
+    period: "MONTH" | "YEAR";
+    amount: string;
+    currency: string;
+    vatPct: string;
+    stripePriceIds: unknown;
+  }): Promise<{ paid: true; providerRef: string } | { paid: false; redirectUrl: string }>;
+  // The provider's self-service page for the firm (payment method, invoices, cancel). Optional.
+  portal?(i: { orgId: string }): Promise<{ url: string }>;
 }
 
 export interface EmailProvider {

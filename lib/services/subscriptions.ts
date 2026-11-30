@@ -104,7 +104,8 @@ export async function startTrial(
   });
 }
 
-// Pays one month or year of a plan through the billing provider (the fake in sandbox, B03 adds Stripe).
+// Pays one month or year of a plan through the billing provider (the fake by default; Stripe answers
+// with a redirect and activates the plan by webhook, lib/services/billing-events.ts).
 // Paid = ACTIVE until now + the period, which also lifts PAST_DUE and READ_ONLY. Mid-period plan
 // changes are not prorated (R02): the new period starts now.
 export async function checkout(
@@ -114,7 +115,7 @@ export async function checkout(
   period: BillingPeriod,
   environment: AppEnvironment,
   billing: BillingProvider = fakeBillingProvider,
-): Promise<{ ok: true } | GuardFailure | PlanRefusal | { ok: false; code: "BILLING_UNAVAILABLE" }> {
+): Promise<{ ok: true; redirectUrl?: string } | GuardFailure | PlanRefusal | { ok: false; code: "BILLING_UNAVAILABLE" }> {
   const allowed = await guardAudited(userId, "plan.choose", { kind: "org", orgId }, environment);
   if (!allowed.ok) return allowed;
   const picked = await choosable(planCode, environment);
@@ -122,12 +123,15 @@ export async function checkout(
   const { plan } = picked;
   const amount = (period === "YEAR" ? plan.priceYearly! : plan.priceMonthly!).toFixed(2);
 
-  let providerRef: string;
+  let paid: Awaited<ReturnType<BillingProvider["checkout"]>>;
   try {
-    ({ providerRef } = await billing.checkout({ orgId, planCode, period, amount, currency: plan.currency, vatPct: plan.vatPct.toFixed(2) }));
+    paid = await billing.checkout({ orgId, planCode, period, amount, currency: plan.currency, vatPct: plan.vatPct.toFixed(2), stripePriceIds: plan.stripePriceIds });
   } catch {
     return { ok: false, code: "BILLING_UNAVAILABLE" };
   }
+  // Stripe: the payer goes to the provider's page; the paid invoice arrives by webhook (B03).
+  if (!paid.paid) return { ok: true, redirectUrl: paid.redirectUrl };
+  const { providerRef } = paid;
 
   const now = new Date();
   const currentPeriodEnd = new Date(now);
@@ -147,4 +151,21 @@ export async function checkout(
     });
   });
   return { ok: true };
+}
+
+// The billing provider's self-service page (Stripe customer portal) for the firm. Same right as choosing a plan.
+export async function billingPortal(
+  userId: string | null,
+  orgId: string,
+  environment: AppEnvironment,
+  billing: BillingProvider = fakeBillingProvider,
+): Promise<{ ok: true; url: string } | GuardFailure | { ok: false; code: "PORTAL_UNAVAILABLE" }> {
+  const allowed = await guardAudited(userId, "plan.choose", { kind: "org", orgId }, environment);
+  if (!allowed.ok) return allowed;
+  if (!billing.portal) return { ok: false, code: "PORTAL_UNAVAILABLE" };
+  try {
+    return { ok: true, ...(await billing.portal({ orgId })) };
+  } catch {
+    return { ok: false, code: "PORTAL_UNAVAILABLE" };
+  }
 }

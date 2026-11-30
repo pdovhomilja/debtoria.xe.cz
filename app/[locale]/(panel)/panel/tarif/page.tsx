@@ -6,13 +6,14 @@ import { t } from "@/lib/i18n/t";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
+import { billingProvider } from "@/lib/providers";
 import { readTariff } from "@/lib/services/subscriptions";
 import { Badge, Card } from "@/components/ui";
-import { checkoutAction, startTrialAction } from "./actions";
+import { checkoutAction, portalAction, startTrialAction } from "./actions";
 
 const BUTTON =
   "inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
-const RESULTS = ["TRIAL_STARTED", "PAID", "TRIAL_USED", "NO_SELF_CHECKOUT", "PLAN_NOT_APPROVED", "BILLING_UNAVAILABLE", "NOT_FOUND", "IDENTITY_REQUIRED", "REPRESENTATION_REQUIRED"];
+const RESULTS = ["TRIAL_STARTED", "PAID", "TRIAL_USED", "NO_SELF_CHECKOUT", "PLAN_NOT_APPROVED", "BILLING_UNAVAILABLE", "NOT_FOUND", "IDENTITY_REQUIRED", "REPRESENTATION_REQUIRED", "CHECKOUT_PENDING", "PORTAL_UNAVAILABLE"];
 
 // Plan picker (B02): the Plan rows of this environment, the firm's plan, status and slots used this
 // month. Monthly or annual; a trial once per firm; payment through the billing provider's checkout.
@@ -27,13 +28,15 @@ export default async function TariffPage({ params, searchParams }: PageProps<"/[
   const tr = (k: string, vars: Record<string, string> = {}) => t(dict, `panel.tariff.${k}`, vars, locale);
   const { plans, state } = await readTariff(org.id, env.APP_ENV);
   const canTrial = state !== null && state.subscription === null;
+  // Stripe customer portal (B03), for a firm whose subscription the provider runs.
+  const canPortal = billingProvider().portal !== undefined && Boolean(state?.subscription?.providerRef);
 
   return (
     <div className="flex flex-col gap-8">
       <h1 className="font-display text-[clamp(28px,3.5vw,48px)] font-medium tracking-[-0.01em]">{tr("title")}</h1>
 
       {result ? (
-        <Card className={["TRIAL_STARTED", "PAID"].includes(result) ? "border-signal-green" : "border-signal"}>
+        <Card className={["TRIAL_STARTED", "PAID", "CHECKOUT_PENDING"].includes(result) ? "border-signal-green" : "border-signal"}>
           <p className="text-sm" role="status">{tr(`result.${result}`)}</p>
         </Card>
       ) : null}
@@ -55,6 +58,14 @@ export default async function TariffPage({ params, searchParams }: PageProps<"/[
               </span>
             </p>
             {state.status === "READ_ONLY" ? <p>{tr("readOnlyBody")}</p> : null}
+            {canPortal ? (
+              <form action={portalAction}>
+                <input type="hidden" name="locale" value={locale} />
+                <button type="submit" className={BUTTON}>
+                  {tr("portal")}
+                </button>
+              </form>
+            ) : null}
           </div>
         </Card>
       ) : (

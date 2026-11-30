@@ -4,7 +4,11 @@ import { fakeScreeningProvider } from "@/lib/providers/fakes/screening";
 import { fakePspProvider } from "@/lib/providers/fakes/psp";
 import { fakeEmailProvider } from "@/lib/providers/fakes/email";
 import { fakeDocumentRenderer } from "@/lib/providers/fakes/renderer";
+import { fakeBillingProvider } from "@/lib/providers/fakes/billing";
+import { StripeBillingProvider } from "@/lib/providers/stripe-billing";
+import { env } from "@/lib/env";
 import type {
+  BillingProvider,
   SignatureProvider,
   KycProvider,
   ScreeningProvider,
@@ -43,4 +47,12 @@ const providersByCountry: Record<string, ProviderSet> = {
 
 export function providers(countryCode: string): ProviderSet {
   return providersByCountry[countryCode] ?? fakes;
+}
+
+// Billing is chosen by env (PROVIDER_BILLING), never by country; the fake stays the default (B03).
+let stripe: StripeBillingProvider | undefined;
+export function billingProvider(): BillingProvider {
+  if (env.PROVIDER_BILLING !== "stripe") return fakeBillingProvider;
+  stripe ??= new StripeBillingProvider({ secretKey: env.STRIPE_SECRET_KEY!, webhookSecret: env.STRIPE_WEBHOOK_SECRET!, appUrl: env.APP_URL });
+  return stripe;
 }

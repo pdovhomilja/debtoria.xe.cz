@@ -35,3 +35,24 @@ describe("APP_ENV", () => {
     await expect(loadEnv("staging")).rejects.toThrow();
   });
 });
+
+describe("PROVIDER_BILLING (B03)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    for (const [k, v] of Object.entries(required)) vi.stubEnv(k, v);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("defaults to the fake", async () => {
+    expect((await loadEnv(undefined)).PROVIDER_BILLING).toBe("fake");
+  });
+
+  it("stripe without both Stripe keys refuses to start", async () => {
+    vi.stubEnv("PROVIDER_BILLING", "stripe");
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
+    await expect(loadEnv(undefined)).rejects.toThrow(/STRIPE_WEBHOOK_SECRET/);
+    vi.resetModules();
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_x");
+    expect((await loadEnv(undefined)).PROVIDER_BILLING).toBe("stripe");
+  });
+});

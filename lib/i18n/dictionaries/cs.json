@@ -1395,6 +1395,7 @@
       "vat": "bez DPH {pct} %",
       "trial": "Vyzkoušet {days} dní zdarma",
       "pay": "Zaplatit (sandbox)",
+      "portal": "Spravovat platby a faktury",
       "result": {
         "TRIAL_STARTED": "Zkušební období začalo.",
         "PAID": "Zaplaceno, tarif je aktivní.",
@@ -1405,7 +1406,9 @@
         "NOT_FOUND": "Tarif neexistuje.",
         "IDENTITY_REQUIRED": "Tarif objedná jen osoba s ověřenou identitou.",
         "REPRESENTATION_REQUIRED": "Tarif objedná jen osoba s ověřeným zastoupením firmy.",
-        "FORBIDDEN": "K této akci nemáte oprávnění."
+        "FORBIDDEN": "K této akci nemáte oprávnění.",
+        "CHECKOUT_PENDING": "Platbu ověřujeme. Tarif se aktivuje, jakmile ji platební brána potvrdí.",
+        "PORTAL_UNAVAILABLE": "Správa plateb je teď nedostupná, zkuste to později."
       }
     }
   },

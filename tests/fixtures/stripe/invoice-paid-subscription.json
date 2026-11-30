@@ -1,0 +1,45 @@
+{
+  "id": "evt_1QTestSubPaid0001",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1796119200,
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": { "id": null, "idempotency_key": null },
+  "type": "invoice.paid",
+  "data": {
+    "object": {
+      "id": "in_1QTestSubInvoice01",
+      "object": "invoice",
+      "amount_due": 149000,
+      "amount_paid": 149000,
+      "billing_reason": "subscription_create",
+      "currency": "czk",
+      "customer": "cus_TestDebtoria01",
+      "livemode": false,
+      "metadata": {},
+      "parent": {
+        "type": "subscription_details",
+        "quote_details": null,
+        "subscription_details": {
+          "metadata": { "orgId": "__ORG_ID__", "planCode": "START", "period": "MONTH" },
+          "subscription": "sub_1QTestSubscript01"
+        }
+      },
+      "lines": {
+        "object": "list",
+        "data": [
+          {
+            "id": "il_1QTestLine000001",
+            "object": "line_item",
+            "amount": 149000,
+            "currency": "czk",
+            "period": { "start": 1796119200, "end": 1798797600 },
+            "quantity": 1
+          }
+        ]
+      },
+      "status": "paid"
+    }
+  }
+}

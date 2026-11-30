@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
+import { billingProvider } from "@/lib/providers";
 import { guard } from "@/lib/services/guard";
 import { approveDeal, proposeTerms, rejectDeal, withdrawDeal } from "@/lib/services/deals";
 import { runHandover } from "@/lib/services/handover";
@@ -45,7 +46,7 @@ export async function approveDealAction(formData: FormData): Promise<void> {
 
   const result = await approveDeal(user.id, org.id, str(formData, "dealVersionId"), env.APP_ENV, str(formData, "idempotencyKey") || undefined);
   // Agreed: the handover (U3) starts right away; a failing step shows on the screen with "Zopakovat" (A18).
-  if (result.ok && result.status === "AGREED") await runHandover(user.id, org.id, str(formData, "dealId"), env.APP_ENV);
+  if (result.ok && result.status === "AGREED") await runHandover(user.id, org.id, str(formData, "dealId"), env.APP_ENV, billingProvider());
   redirect(`/${locale}/panel/dohoda/${dealId}${result.ok ? "" : `?refused=${result.code}`}`);
 }
 
@@ -68,7 +69,7 @@ export async function runHandoverAction(formData: FormData): Promise<void> {
   const dealId = str(formData, "dealId");
   const allowed = await guard(user.id, "deal.propose", { kind: "channel", channelId: str(formData, "channelId"), orgId: org.id });
   if (!allowed.ok) redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}?refused=${allowed.code}`);
-  const result = await runHandover(user.id, org.id, dealId, env.APP_ENV);
+  const result = await runHandover(user.id, org.id, dealId, env.APP_ENV, billingProvider());
   redirect(`/${locale}/panel/dohoda/${encodeURIComponent(dealId)}${result.ok ? "" : `?refused=${result.code}`}`);
 }
 

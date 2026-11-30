@@ -10,7 +10,7 @@ import { assertTransition } from "@/lib/domain/case-machine";
 import { generateDocument } from "@/lib/services/documents";
 import { startSigning } from "@/lib/services/signing";
 import { visibleTo } from "@/lib/services/channels";
-import { upTo } from "@/lib/domain/visibility";
+import { buyerSeesChannel, upTo } from "@/lib/domain/visibility";
 import type { MandateInputs } from "@/lib/templates/mandate";
 import type { Locale } from "@/lib/i18n/locales";
 
@@ -455,10 +455,14 @@ export async function readArchive(userId: string | null, caseId: string) {
       },
     },
   });
-  const messages = await db.message.findMany({
+  // The firm's own channels only: if it had bought the case itself, the previous owner's channels stay out.
+  const owned = await db.caseRight.findFirst({ where: { caseId, orgId: right.orgId, kind: "OWNER", revokedAt: until }, select: { grantedAt: true, sourceDealId: true } });
+  const boughtAt = owned?.sourceDealId ? owned.grantedAt : null;
+  const rows = await db.message.findMany({
     where: { ...upTo(until), ...visibleTo(right.orgId), channel: { ...upTo(until), offer: { caseId } } },
-    select: { id: true, channelId: true, authorOrgId: true, kind: true, structuredType: true, values: true, body: true, createdAt: true },
+    select: { id: true, channelId: true, authorOrgId: true, kind: true, structuredType: true, values: true, body: true, createdAt: true, channel: { select: { counterpartyOrgId: true, createdAt: true } } },
     orderBy: { createdAt: "asc" },
   });
+  const messages = rows.filter((m) => buyerSeesChannel(m.channel, right.orgId, boughtAt)).map(({ channel: _channel, ...m }) => m);
   return { ok: true as const, value: { reference: kase.reference, until, events: kase.events, payments: kase.payments, versions: kase.versions, messages } };
 }

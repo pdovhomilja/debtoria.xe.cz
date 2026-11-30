@@ -16,7 +16,7 @@ vi.mock("@/lib/providers/storage", () => ({
 const { proposeTerms, approveDeal, confirmDeal } = await import("@/lib/services/deals");
 const { runHandover, confirmPurchasePrice, uploadCompletionEvidence, verifyCompletion } = await import("@/lib/services/handover");
 const { recordPayment, setAllocationMode, readBalance } = await import("@/lib/services/debtor-payments");
-const { publishOffer } = await import("@/lib/services/offers");
+const { publishOffer, expressInterest } = await import("@/lib/services/offers");
 const { loadCaseCard } = await import("@/lib/services/case-read");
 const { listMessages, sendStructured, exportChannels } = await import("@/lib/services/channels");
 const { readArchive } = await import("@/lib/services/cases");
@@ -73,6 +73,10 @@ describe("T31 original owner's access after the sale (D05)", () => {
     expect(await db.offer.count({ where: { caseId } })).toBe(offers);
     expect(await loadCaseCard(f.A.user.id, caseId)).toEqual({ ok: false, code: "FORBIDDEN" });
     expect(await readBalance(f.A.user.id, caseId)).toEqual({ ok: false, code: "FORBIDDEN" });
+    // The sold listing is closed in the completion: nobody new can express interest and reach B.
+    expect(await db.offer.findUniqueOrThrow({ where: { id: w.offerId }, select: { status: true, closedAt: true } })).toMatchObject({ status: "CLOSED", closedAt: expect.any(Date) });
+    expect(await expressInterest(f.Z.user.id, f.Z.org.id, w.offerId, "sandbox")).toMatchObject({ ok: false });
+    expect(await db.channel.count({ where: { offerId: w.offerId, counterpartyOrgId: f.Z.org.id } })).toBe(0);
     // An outsider still learns nothing: NOT_FOUND, not FORBIDDEN.
     expect(await loadCaseCard(f.Z.user.id, caseId)).toEqual({ ok: false, code: "NOT_FOUND" });
   });
@@ -158,5 +162,17 @@ describe("T31 original owner's access after the sale (D05)", () => {
     expect(new Set(rows.map((r) => r.actorId))).toEqual(new Set([f.S.user.id]));
     expect(aOwner.revokedAt).toEqual(bOwner.grantedAt);
     expect(aArchive.grantedAt).toEqual(bOwner.grantedAt);
+  });
+
+  it("after a resale the buyer's archive holds only its own channels, not the ones of the owner it bought from", async () => {
+    const { f, caseId, channel } = w;
+    // B later sells F1 on: the completion revokes B's OWNER right and grants B ARCHIVE_READONLY (as activateRights does).
+    const at = new Date();
+    await db.caseRight.updateMany({ where: { caseId, orgId: f.B.org.id, kind: "OWNER", revokedAt: null }, data: { revokedAt: at } });
+    await db.caseRight.create({ data: { caseId, orgId: f.B.org.id, kind: "ARCHIVE_READONLY", sourceDealId: "resale", grantedAt: at } });
+    const b = await readArchive(f.B.user.id, caseId);
+    if (!b.ok) throw new Error(b.code);
+    expect(new Set(b.value.messages.map((m) => m.channelId))).toEqual(new Set([channel.B]));
+    expect(b.value.messages.map((m) => m.structuredType)).not.toContain("before-sale-C");
   });
 });

@@ -292,6 +292,8 @@ async function activateRights(tx: Tx, deal: Deal, audit: Omit<AuditEntry, "actio
     const r = await tx.caseRight.create({ data, select: { id: true, orgId: true, kind: true } });
     await log("caseRight.grant", r, { grantedAt: now.toISOString() });
   }
+  // The seller's listings of the case end with the sale: nobody new can express interest and reach the buyer.
+  await tx.offer.updateMany({ where: { caseId, status: { not: "CLOSED" } }, data: { status: "CLOSED", closedAt: now } });
   await tx.case.update({ where: { id: caseId }, data: { ownerOrgId: deal.counterpartyOrgId, origin: "PURCHASED", activeDealId: null } });
 }
 

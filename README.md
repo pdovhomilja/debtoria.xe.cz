@@ -353,7 +353,9 @@ entity `CaseRight`, metadata with `revokedAt`/`grantedAt`). A member of a firm h
 change, no new offer (no re-sale), no live card, balance or channel read. The seller's OWNERs read
 their history with `readArchive(userId, caseId)` (`lib/services/cases.ts`): events, payments, the
 firm's own document versions (list only) and the messages of its channels, all up to the right's
-`grantedAt`; nobody else gets it (`NOT_FOUND`). There is no archive screen yet. The buyer sees, of
+`grantedAt`; a firm that had bought the case itself gets only its own channels, not its seller's.
+Nobody else gets it (`NOT_FOUND`). There is no archive screen yet. The completion also closes the
+case's open listings (`Offer` → `CLOSED`), so nobody new can express interest after the sale. The buyer sees, of
 the channels opened before its purchase, only the winning one (`buyerSeesChannel` in
 `lib/domain/visibility.ts`, applied in the guard's channel path and `exportChannels`); seller
 `CaseNote`s are on no screen.

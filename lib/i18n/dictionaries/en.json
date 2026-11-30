@@ -462,7 +462,8 @@
       "outbox": "Outbox",
       "attorneys": "Attorneys",
       "completion": "Sale completion",
-      "security": "Security"
+      "security": "Security",
+      "readiness": "Readiness"
     },
     "dashboard": {
       "title": "Queues",
@@ -806,6 +807,39 @@
       "verify": "Verify and complete",
       "refused": "Cannot complete: {code}",
       "done": "The sale is complete; the owner changed."
+    },
+    "readiness": {
+      "title": "Production readiness",
+      "intro": "What production still lacks or has as TEST, per module. Production actions (final deal confirmation, orders, subscriptions) are refused with the same list.",
+      "refused": "Refused: {code}",
+      "ready": "Ready",
+      "blocked": "{n} missing",
+      "module": {
+        "manage": "MANAGE",
+        "collect": "COLLECT",
+        "sell": "SELL"
+      },
+      "kind": {
+        "module": "Module switched on",
+        "config": "Config",
+        "feeSchedule": "Fee schedule",
+        "plan": "Plan",
+        "template": "Attorney-approved template",
+        "provider": "Provider"
+      },
+      "state": {
+        "MISSING": "missing",
+        "TEST": "TEST",
+        "OFF": "off"
+      },
+      "prodat": {
+        "title": "SELL in production",
+        "off": "Off until the attorney assesses Debtoria's AML role (O16).",
+        "on": "On.",
+        "reason": "Reason (goes into the audit log)",
+        "turnOn": "Turn SELL on",
+        "turnOff": "Turn SELL off"
+      }
     }
   },
   "debtor": {

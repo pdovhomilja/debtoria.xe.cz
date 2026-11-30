@@ -53,6 +53,17 @@ section on or off; an off section shows "Připravujeme" and its actions (`withMo
 `FEATURE_DISABLED`. A missing or unapproved row counts as off. The migration seeds sandbox with
 all three on and production with PRODAT off (spec O16).
 
+Production readiness (E04): `/admin/pripravenost` (admin) lists per module everything that is
+missing or `TEST` in production: the module switch, `Config` D1–D7 rows the module needs (D5 and D6 for every module), the D1
+`FeeSchedule`, self-checkout `Plan`s, `DocumentTemplate`s without `ATTORNEY_APPROVED` (all SPRAVOVAT
+templates, `AGENCY_MANDATE`, `ASSIGNMENT_CONTRACT`, `ASSIGNMENT_NOTICE`) and sandbox providers
+(`PROVIDER_BILLING≠stripe`, `PROVIDER_EMAIL≠smtp`, `PROVIDER_IDENTITY≠bankid`, SPRAVOVAT also
+`PROVIDER_RENDERER≠gotenberg`). `productionGate()` in `lib/services/readiness.ts` gives the same list to
+every production action: final deal confirmation, document, package and listing-ad orders and plan
+checkout refuse with `{ code: "CONFIG_NOT_APPROVED", missing: [...] }`; messaging is not gated.
+PRODAT in production (O16) is switched on or off only by an admin on that page with a reason
+(`setProdat`, audit `prodat.switch`); it sets `sell` on the production `modules` row.
+
 Members of an org are `OWNER` or `WORKER` (`Membership.role`; the migration turned `owner` into
 `OWNER` and every other string into `WORKER`). A worker reads and works only on the cases assigned
 to them (`CaseAssignment`) and never sells, orders or approves. Every panel read and action goes
@@ -273,8 +284,8 @@ representation and OWNER role (a revocation that landed while the call waited re
 `CASE_COMMITTED`, nothing written), the deal is still open (not rejected, withdrawn or expired) and its offer is still published
 (`DEAL_CLOSED`), the fee schedule of the approved version is still `Config.d1`'s active one
 (`FEE_SCHEDULE_CHANGED`, no new version written: the deal stays as the first side approved it until an owner's next
-proposal or approval writes version n+1), in production `Config.d1` and that `FeeSchedule` are both `APPROVED`
-(`CONFIG_NOT_APPROVED`), and the version is still current (`STALE_VERSION`). Then it writes the
+proposal or approval writes version n+1), in production the module is ready (`productionGate`, see
+production readiness above; `CONFIG_NOT_APPROVED` with the `missing` items), and the version is still current (`STALE_VERSION`). Then it writes the
 approval, `AGREED` (`agreedVersionId`, `agreedAt`), `Case.activeDealId` and one `FeeCharge`
 (`TRANSACTION`) per payer of the schedule, audited as `deal.agree`. The screen sends a key per rendered
 form (`Approval.idempotencyKey`): a double click or a resend after a timeout gets the stored result (same

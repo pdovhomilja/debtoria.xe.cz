@@ -7,6 +7,7 @@ import { OPEN_DEAL, approvalStep, assertDealTransition } from "@/lib/domain/deal
 import { computeCaseProgress } from "@/lib/domain/payments-progress";
 import { CONDITIONS, negotiable, orgPseudonym, proposalSchema, termsHash, type DealTerms } from "@/lib/domain/deal-terms";
 import { guard, guardAudited, type Acting, type GuardFailure } from "@/lib/services/guard";
+import { productionGate, type NotReady } from "@/lib/services/readiness";
 
 // Deals (spec §5–§6, A15). A deal belongs to one channel (offer + counterparty firm). Its terms live in
 // immutable DealVersions; whatever changes (price, balance, parties, fee schedule, payers, package,
@@ -21,7 +22,6 @@ const STALE_VERSION = { ok: false, code: "STALE_VERSION" } as const;
 const DEAL_CLOSED = { ok: false, code: "DEAL_CLOSED" } as const;
 const INVALID_TERMS = { ok: false, code: "INVALID_TERMS" } as const;
 const CASE_COMMITTED = { ok: false, code: "CASE_COMMITTED" } as const;
-const CONFIG_NOT_APPROVED = { ok: false, code: "CONFIG_NOT_APPROVED" } as const;
 const FEE_SCHEDULE_CHANGED = { ok: false, code: "FEE_SCHEDULE_CHANGED" } as const;
 
 type TermsRefusal = { ok: false; code: "CONFIG_NOT_APPROVED" | "FEE_SCHEDULE_MISSING" };
@@ -335,6 +335,7 @@ export async function confirmDeal(
   | typeof CASE_COMMITTED
   | typeof FEE_SCHEDULE_CHANGED
   | TermsRefusal
+  | NotReady
   | { ok: false; code: "NOT_FINAL" | "IDEMPOTENCY_KEY_REUSED" }
   | Agreed
 > {
@@ -369,11 +370,13 @@ export async function confirmDeal(
     if (activeDealId) return activeDealId === deal.id ? DEAL_CLOSED : CASE_COMMITTED;
     // A closed offer cannot be agreed any more.
     if (locked.offer.status !== "PUBLISHED") return DEAL_CLOSED;
-    // The fee schedule the other side approved must still be D1's active one, and in production both
-    // must be APPROVED; checked before the terms sync, which would otherwise just write a new version.
+    // In production every item of the module must be ready (E04: the list /admin/pripravenost shows).
+    // The fee schedule the other side approved must still be D1's active one; both checked before the
+    // terms sync, which would otherwise just write a new version.
     const confirmed = (await tx.dealVersion.findUniqueOrThrow({ where: { id: dealVersionId }, select: { terms: true } })).terms as DealTerms;
+    const notReady = await productionGate(tx, confirmed.type === "SELL" ? "sell" : "collect", environment);
+    if (notReady) return notReady;
     const schedule = await activeFeeSchedule(tx, confirmed.type, environment);
-    if (environment === "production" && schedule?.status !== "APPROVED") return CONFIG_NOT_APPROVED;
     if (schedule?.id !== confirmed.feeScheduleVersionId) return FEE_SCHEDULE_CHANGED;
 
     const synced = await syncDeal(tx, deal.id, userId, allowed.acting, environment);

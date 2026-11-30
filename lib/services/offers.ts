@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DebtorKind, Prisma, type AppEnvironment, type DealType, type EvidenceLevel } from "@prisma/client";
 import { db } from "@/lib/db";
+import { productionGate, type NotReady } from "@/lib/services/readiness";
 import { auditTx, withAudit } from "@/lib/audit";
 import { ConfigMissing, ConfigNotApproved, getConfig, moduleEnabled, type PanelModule } from "@/lib/config";
 import { agencyAdmitted, entryVerdict } from "@/lib/domain/agency-entry";
@@ -290,7 +291,7 @@ export async function orderListingAd(
   idempotencyKey: string,
   environment: AppEnvironment,
 ): Promise<
-  Refused | { ok: false; code: "NOT_FOUND" | "AD_NOT_AVAILABLE" } | { ok: true; orderId: string; replay?: true }
+  Refused | NotReady | { ok: false; code: "NOT_FOUND" | "AD_NOT_AVAILABLE" } | { ok: true; orderId: string; replay?: true }
 > {
   const offer = await ownSellOffer(offerId);
   if (!offer) return userId ? NOT_FOUND : { ok: false, code: "UNAUTHENTICATED" };
@@ -298,6 +299,8 @@ export async function orderListingAd(
   const allowed = await guardAudited(userId, "order.place", { kind: "org", orgId }, environment);
   if (!allowed.ok) return allowed;
   if (!(await moduleEnabled("sell", environment))) return DISABLED;
+  const notReady = await productionGate(db, "sell", environment);
+  if (notReady) return notReady;
   const price = await listingAdPrice(environment);
   if (!price) return { ok: false, code: "AD_NOT_AVAILABLE" };
 

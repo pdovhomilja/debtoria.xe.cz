@@ -122,7 +122,8 @@
     "invalidCredentials": "Invalid email or password.",
     "rateLimited": "Too many failed attempts. Try again later.",
     "invalidInput": "Please check the form and try again.",
-    "protectedNote": "Protected area. Access is logged."
+    "protectedNote": "Protected area. Access is logged.",
+    "cakNumber": "ČAK number (attorneys only)"
   },
   "wizard": {
     "title": "New case",
@@ -439,7 +440,8 @@
       "redaction": "Redaction",
       "cancellations": "Cancellations",
       "repoRates": "Repo rates",
-      "outbox": "Outbox"
+      "outbox": "Outbox",
+      "attorneys": "Attorneys"
     },
     "dashboard": {
       "title": "Queues",
@@ -755,6 +757,23 @@
       "to": "Recipient",
       "message": "Message",
       "attachments": "Attachments"
+    },
+    "attorneys": {
+      "title": "Attorneys",
+      "intro": "Check the number in the ČAK register by hand, then verify or reject the attorney. Clients see only verified attorneys; rejecting ends their document access at once.",
+      "empty": "No attorney profiles.",
+      "firm": "Firm",
+      "cak": "ČAK number",
+      "email": "E-mail",
+      "statusLabel": "Status",
+      "submitted": "Signed up",
+      "verify": "Verify",
+      "reject": "Reject",
+      "status": {
+        "PENDING": "Awaiting verification",
+        "VERIFIED": "Verified",
+        "REJECTED": "Rejected"
+      }
     }
   },
   "debtor": {
@@ -1004,7 +1023,8 @@
         "items": "Items",
         "documents": "Documents",
         "payments": "Payments",
-        "history": "History"
+        "history": "History",
+        "attorney": "Attorney"
       },
       "legacyNote": "A case from the earlier version of the app. Its data is shown unchanged.",
       "origin": {
@@ -1248,6 +1268,50 @@
         "notice": "The debtor reported a payment of {amount}. Not received: the balance stays until you record the payment from the bank statement.",
         "INSTALMENTS": "Instalment request ({count}×)",
         "DISPUTE": "Debtor's dispute"
+      },
+      "attorney": {
+        "intro": "Order a review from a verified attorney. The attorney sees only the documents you choose. The attorney sets the price and invoices you directly; Debtoria charges nothing for it.",
+        "none": "No attorney orders on this case yet.",
+        "attorney": "Attorney",
+        "scope": "Review",
+        "docs": "Shared documents",
+        "statusLabel": "Status",
+        "priceNote": "Attorney's price",
+        "question": "Attorney's question: {text}",
+        "reply": "Your answer: {text}",
+        "replyLabel": "Answer to the attorney",
+        "replyButton": "Answer and share the chosen ones",
+        "orderTitle": "Order a review",
+        "noAttorneys": "No attorney is verified yet.",
+        "chooseDocs": "Which documents the attorney sees",
+        "noDocuments": "This case has no documents yet.",
+        "consent": "By sending this you explicitly order the review from the chosen attorney and share the chosen documents with them.",
+        "submit": "Order the review",
+        "scopeName": {
+          "REVIEW_PRESUIT": "Review of the pre-suit demand",
+          "REVIEW_LAWSUIT": "Review of the lawsuit"
+        },
+        "status": {
+          "REQUESTED": "Ordered",
+          "ACCEPTED": "Accepted",
+          "DECLINED": "Declined",
+          "NEEDS_INFO": "Attorney asks for more information",
+          "ISSUED": "Issued by the attorney",
+          "CLOSED": "Closed"
+        },
+        "result": {
+          "ORDERED": "The review is ordered. The attorney sees only the chosen documents.",
+          "ANSWERED": "Your answer was sent to the attorney.",
+          "INVALID": "Invalid input.",
+          "ATTORNEY_NOT_VERIFIED": "This attorney is not verified.",
+          "NO_DOCUMENTS": "Choose at least one document.",
+          "DOCUMENT_NOT_IN_CASE": "The document does not belong to this case.",
+          "ORDER_OPEN": "The same review with this attorney is already open.",
+          "WRONG_STATUS": "The order is in another state.",
+          "IDENTITY_REQUIRED": "Verify your identity first.",
+          "REPRESENTATION_REQUIRED": "Support must first verify that you may act for the firm.",
+          "FORBIDDEN": "You are not allowed to do this."
+        }
       }
     },
     "offers": {
@@ -1609,6 +1673,41 @@
     "superseded": {
       "title": "Document replaced",
       "body": "This version of the document has been replaced or revoked."
+    }
+  },
+  "attorney": {
+    "title": "Attorney",
+    "orders": "Orders",
+    "empty": "You have no orders yet.",
+    "case": "Case",
+    "scope": "Review",
+    "statusLabel": "Status",
+    "orderedAt": "Ordered",
+    "client": "Client",
+    "priceNote": "Your price",
+    "priceNoteLabel": "Your price and terms (you invoice the client directly)",
+    "question": "Question to the client",
+    "reply": "Client's answer",
+    "docs": "Documents the client shared",
+    "noDocs": "No shared documents.",
+    "conflict": "I declare that I have no conflict of interest in this order.",
+    "accept": "Accept the order",
+    "decline": "Decline",
+    "ask": "Ask for more information",
+    "profile": {
+      "PENDING": "Awaiting verification by support",
+      "VERIFIED": "Verified attorney",
+      "REJECTED": "Profile rejected",
+      "MISSING": "Attorney profile missing"
+    },
+    "result": {
+      "ACCEPTED": "The order is accepted.",
+      "DECLINED": "The order is declined and the document access has ended.",
+      "NEEDS_INFO": "Your question was sent to the client.",
+      "CONFLICT_NOT_DECLARED": "The order cannot be accepted without the conflict declaration.",
+      "WRONG_STATUS": "The order is in another state.",
+      "NOT_FOUND": "Order not found.",
+      "INVALID": "Invalid input."
     }
   }
 }

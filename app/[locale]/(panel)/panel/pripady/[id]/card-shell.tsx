@@ -16,6 +16,7 @@ export const TABS = [
   { key: "documents", slug: "dokumenty" },
   { key: "payments", slug: "platby" },
   { key: "history", slug: "historie" },
+  { key: "attorney", slug: "advokat" },
 ] as const;
 
 export type TabKey = (typeof TABS)[number]["key"];

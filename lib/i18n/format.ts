@@ -24,3 +24,11 @@ export function fmtDate(d: Date, locale: Locale): string {
     dateStyle: "medium",
   }).format(d);
 }
+
+export function fmtDateTime(d: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(localeTags[locale], {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Prague",
+  }).format(d);
+}

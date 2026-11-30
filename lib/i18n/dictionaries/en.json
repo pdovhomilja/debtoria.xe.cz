@@ -420,6 +420,16 @@
       "invoiceNumber": "Invoice no.",
       "invoiceLink": "View invoice",
       "settledBanner": "This case has been settled — the commission invoice is available below."
+    },
+    "offer": {
+      "title": "Collection offer",
+      "propose": "Propose terms",
+      "proposeNote": "A proposal is free and binds nothing. The offer's owner compares the agencies' proposals and picks one; the deal exists only once both sides confirm the same version.",
+      "current": "Your current proposal",
+      "status": "Status",
+      "version": "Version",
+      "refused": "The action is not possible ({code}).",
+      "update": "Change proposal"
     }
   },
   "admin": {
@@ -1393,7 +1403,8 @@
         "DISPUTED": "disputed",
         "TITLE": "enforceable title"
       },
-      "openChannel": "Open the channel"
+      "openChannel": "Open the channel",
+      "proposals": "Agency proposals"
     },
     "channel": {
       "title": "Channel",
@@ -1570,7 +1581,15 @@
         "submit": "Request cancellation",
         "requested": "Your cancellation request was sent to support.",
         "cancelled": "Support cancelled this deal. Access to shared documents has ended; the history and the fee stay on record."
-      }
+      },
+      "fixedCosts": "Agency's fixed costs",
+      "scope": "Scope",
+      "scopes": {
+        "AMICABLE": "Out-of-court collection",
+        "AMICABLE_PLUS_LEGAL": "Out-of-court and court collection"
+      },
+      "durationDays": "Mandate duration (days)",
+      "days": "{n} days"
     },
     "intake": {
       "newCase": "New case",
@@ -1695,6 +1714,16 @@
         "PACKAGE_EXHAUSTED": "The package is used up; automatic SMS are not sent.",
         "PACKAGE_EXPIRED": "The package has expired; automatic SMS are not sent."
       }
+    },
+    "proposals": {
+      "title": "Agency proposals",
+      "intro": "Every agency proposal on this collection offer, oldest first. Agencies are shown by pseudonym until the deal is confirmed.",
+      "empty": "No proposals yet.",
+      "back": "Back to the offer",
+      "proposedAt": "Proposed",
+      "updatedAt": "Last change",
+      "pick": "Pick and open the deal",
+      "pickNote": "Picking approves and reserves nothing. The other proposals stay open; the deal exists only once both sides confirm the same version."
     }
   },
   "qr": {

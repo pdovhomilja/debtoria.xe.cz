@@ -10,6 +10,7 @@ import { env } from "@/lib/env";
 import { proposableDocuments, readConfirmation } from "@/lib/services/deals";
 import { readHandover } from "@/lib/services/handover";
 import { Badge, Card } from "@/components/ui";
+import { CollectTermsFields, collectRows } from "../../_offers/collect-terms";
 import { approveDealAction, endDealAction, proposeTermsAction, requestCancellationAction, runHandoverAction } from "./actions";
 
 const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
@@ -76,7 +77,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
           {row(tr("case"), `${s.case.reference} · ${tr("balance")} ${fmtMoney(s.case.balance, s.case.currency, locale)}`, "case")}
           {row(tr("counterparty"), s.counterparty.legalName ? `${s.counterparty.pseudonym} · ${s.counterparty.legalName}` : s.counterparty.pseudonym, "counterparty")}
           {s.price ? row(tr("price"), fmtMoney(s.price.amount, s.price.currency, locale), "price") : null}
-          {s.collection ? row(tr("commission"), `${s.collection.commissionPct} %`, "commission") : null}
+          {s.collection ? collectRows(s.collection, dict, locale).map(([key, label, value]) => row(label, value, key)) : null}
           {row(tr("package"), s.package.length ? s.package.map(docLabel).join(", ") : tr("none"), "package")}
           {row(
             tr("conditions"),
@@ -151,10 +152,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
                 <input name="price" type="number" min="1" step="0.01" defaultValue={s.price?.amount} className={FIELD} />
               </label>
             ) : (
-              <label className="flex flex-col text-[12px]">
-                {tr("commission")}
-                <input name="commissionPct" type="number" min="0.01" max="100" step="0.01" defaultValue={s.collection?.commissionPct} className={FIELD} />
-              </label>
+              <CollectTermsFields dict={dict} locale={locale} value={s.collection} />
             )}
             <input type="hidden" name="currency" value={s.price?.currency ?? "CZK"} />
             {docs.length > 0 ? (

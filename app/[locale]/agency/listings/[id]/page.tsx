@@ -4,17 +4,30 @@ import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { requireAgency } from "@/lib/authz";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 import { buildRedactedListing } from "@/lib/domain/listing-view";
+import { readOffer } from "@/lib/services/offers";
+import { ownProposal } from "@/lib/services/deals";
 import { Card } from "@/components/ui";
 import { placeBidAction } from "./actions";
+import { AgencyOffer } from "./offer";
 
 export default async function AgencyListingDetailPage({
   params,
+  searchParams,
 }: PageProps<"/[locale]/agency/listings/[id]">) {
   const { locale, id } = await params;
   if (!isLocale(locale)) notFound();
-  const { agency } = await requireAgency();
+  const { user, agency } = await requireAgency();
   const dict = await getDictionary(locale);
+
+  // C02: the id of a COLLECT offer (new cases) instead of an old listing.
+  const offer = await readOffer(user.id, agency.organizationId, id, env.APP_ENV);
+  if (offer.ok && offer.offer.type === "COLLECT") {
+    const { refused } = await searchParams;
+    const proposal = await ownProposal(user.id, agency.organizationId, id);
+    return <AgencyOffer offer={offer.offer} proposal={proposal} refused={typeof refused === "string" ? refused : undefined} dict={dict} locale={locale} />;
+  }
 
   const listing = await db.caseListing.findUnique({
     where: { id },
@@ -43,7 +56,8 @@ export default async function AgencyListingDetailPage({
     myBid: listing.bids[0] ?? null,
   });
 
-  const isOpen = listing.status === "open" && listing.closesAt > new Date();
+  // Bidding is the old flow (C02): new cases go through COLLECT offers, legacy ones keep their form.
+  const isOpen = listing.status === "open" && listing.closesAt > new Date() && listing.case.origin === "LEGACY";
 
   return (
     <div className="flex flex-col gap-10">

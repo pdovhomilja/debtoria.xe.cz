@@ -253,6 +253,19 @@ so an old document link answers 403; audited as `deal.rejected` / `deal.withdraw
 on an expiry). An old confirmation then gets `DEAL_CLOSED` and writes nothing, and the screen shows
 "Nabídka zanikla". A new proposal in the same channel opens a new deal. Nothing sets `expiresAt` yet.
 
+Agency proposals (C02). On a COLLECT offer each agency proposes its terms in its own channel: fee %
+(`commissionPct`, required), fixed costs, scope (`AMICABLE` | `AMICABLE_PLUS_LEGAL`) and duration in
+days (all three optional, refused on SELL with `INVALID_TERMS`). The proposal is that channel's
+`Deal` + `DealVersion` (`proposeTerms`). Approved agencies propose from `/agency/listings/[offerId]`
+(linked from the COLLECT cards on `/agency/feed`; it opens the channel on first use); a creditor firm
+proposes from the channel and changes terms on `/panel/dohoda/[id]`. The owner compares every open
+proposal at `/panel/vymahat/[offerId]` (linked from its own offer, `compareProposals`): agency
+pseudonym, terms, first proposed and last changed, oldest first. "Vybrat" (`pickProposal`, owner only)
+opens that deal's confirmation screen and writes nothing: no approval, no reservation, no fee, the other
+proposals stay open. The deal is made only by both approvals as above; after that the other agencies'
+deals stay as they were, without fees, and picking one answers `CASE_COMMITTED`. The old bid form
+(`/agency/listings/[listingId]`) and the admin award button are shown only for `origin = LEGACY` cases.
+
 After agreement comes the handover, U3 (A18, `lib/services/handover.ts`, migration `handover`). The
 final click starts it (`runHandover`), and the deal goes `AGREED → HANDING_OVER` with one `Handover`
 row. The steps run in order: COLLECT has the package, the contract signature and the fee invoice;

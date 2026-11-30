@@ -8,10 +8,11 @@ import { guard } from "@/lib/services/guard";
 import { approveDeal, proposeTerms, rejectDeal, withdrawDeal } from "@/lib/services/deals";
 import { runHandover } from "@/lib/services/handover";
 import { requestCancellation } from "@/lib/services/corrections";
+import { collectInput } from "../../_offers/collect-terms";
 
 const str = (formData: FormData, k: string) => String(formData.get(k) ?? "");
 
-// Either side's owner proposes the terms (A15): price or commission, package and documents. Every
+// Either side's owner proposes the terms (A15): price or the COLLECT terms (C02), package and documents. Every
 // change is a new version; the deal page then shows it for approval.
 export async function proposeTermsAction(formData: FormData): Promise<void> {
   const { user, org } = await requireCreditorOrg();
@@ -22,7 +23,7 @@ export async function proposeTermsAction(formData: FormData): Promise<void> {
 
   const input = {
     ...(str(formData, "price") && { price: str(formData, "price") }),
-    ...(str(formData, "commissionPct") && { commissionPct: str(formData, "commissionPct") }),
+    ...collectInput(formData),
     currency: str(formData, "currency") || "CZK",
     packageDocVersionIds: formData.getAll("packageDocVersionIds").map(String),
     documentVersionIds: formData.getAll("documentVersionIds").map(String),

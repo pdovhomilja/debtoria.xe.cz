@@ -10,12 +10,22 @@ export type DealTerms = {
   case: { id: string; reference: string; balance: string; currency: string };
   parties: { owner: { orgId: string; legalName: string }; counterparty: { orgId: string; legalName: string } };
   price: { amount: string; currency: string } | null; // SELL
-  collection: { commissionPct: string } | null; // COLLECT: the agency's share of what it recovers
+  collection: CollectionTerms | null; // COLLECT: what the agency proposed (C02)
   packageDocVersionIds: string[]; // handover package
   conditions: string[]; // effectiveness conditions (CONDITIONS below)
   documentVersionIds: string[]; // document versions the terms rely on (e.g. shared redacted copies)
   feeScheduleVersionId: string;
   payers: { side: DealSide; orgId: string; amount: string; currency: string }[];
+};
+
+// COLLECT terms (C02): the agency's share of what it recovers, its fixed costs, the scope of the work
+// and how long the mandate runs. Deals proposed before C02 carry only commissionPct.
+export const COLLECT_SCOPES = ["AMICABLE", "AMICABLE_PLUS_LEGAL"] as const;
+export type CollectionTerms = {
+  commissionPct: string;
+  fixedCosts?: { amount: string; currency: string } | null;
+  scope?: (typeof COLLECT_SCOPES)[number] | null;
+  durationDays?: number | null;
 };
 
 // What makes the deal effective after both approvals: the handover steps of spec §6 (U3).
@@ -31,6 +41,9 @@ const IDS = z.array(z.string().min(1)).max(100).default([]);
 export const proposalSchema = z.strictObject({
   price: MONEY.optional(),
   commissionPct: MONEY.optional(),
+  fixedCosts: MONEY.optional(),
+  scope: z.enum(COLLECT_SCOPES).optional(),
+  durationDays: z.number().int().min(1).max(3650).optional(),
   currency: z.enum(["CZK", "EUR"]).default("CZK"),
   packageDocVersionIds: IDS,
   documentVersionIds: IDS,
@@ -43,14 +56,22 @@ export function money2(v: string): string {
   return `${BigInt(int)}.${frac.padEnd(2, "0")}`;
 }
 
-// The negotiable part of the terms: SELL needs a price, COLLECT a commission. ID lists are sorted so
-// their order is not a change.
+// The negotiable part of the terms: SELL needs a price, COLLECT a commission (plus optional fixed
+// costs, scope and duration, never on SELL). ID lists are sorted so their order is not a change.
 export function negotiable(type: DealType, p: Proposal): Pick<DealTerms, "price" | "collection" | "packageDocVersionIds" | "documentVersionIds"> | null {
-  if (type === "SELL" ? !p.price || p.commissionPct : !p.commissionPct || p.price) return null;
+  const collectOnly = p.fixedCosts !== undefined || p.scope !== undefined || p.durationDays !== undefined;
+  if (type === "SELL" ? !p.price || p.commissionPct || collectOnly : !p.commissionPct || p.price) return null;
   if (p.commissionPct && Number(p.commissionPct) > 100) return null;
   return {
     price: p.price ? { amount: money2(p.price), currency: p.currency } : null,
-    collection: p.commissionPct ? { commissionPct: money2(p.commissionPct) } : null,
+    collection: p.commissionPct
+      ? {
+          commissionPct: money2(p.commissionPct),
+          fixedCosts: p.fixedCosts ? { amount: money2(p.fixedCosts), currency: p.currency } : null,
+          scope: p.scope ?? null,
+          durationDays: p.durationDays ?? null,
+        }
+      : null,
     packageDocVersionIds: [...new Set(p.packageDocVersionIds)].sort(),
     documentVersionIds: [...new Set(p.documentVersionIds)].sort(),
   };

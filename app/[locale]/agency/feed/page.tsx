@@ -40,6 +40,9 @@ export default async function AgencyFeedPage({ params }: PageProps<"/[locale]/ag
               <li key={o.id} data-offer-id={o.id}>
                 <Card>
                   <Summary offer={o} dict={dict} locale={locale} />
+                  <Link href={`/${locale}/agency/listings/${o.id}`} className="mt-4 inline-block text-[13px] underline hover:text-accent">
+                    {t(dict, "agency.offer.propose", {}, locale)}
+                  </Link>
                 </Card>
               </li>
             ))}

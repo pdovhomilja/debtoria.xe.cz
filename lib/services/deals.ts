@@ -590,3 +590,82 @@ export async function proposableDocuments(userId: string | null, orgId: string, 
     orderBy: { createdAt: "asc" },
   });
 }
+
+export type ProposalRow = {
+  dealId: string;
+  agency: string; // pseudonym before U2 (spec §7)
+  status: DealStatus;
+  versionId: string;
+  n: number;
+  collection: DealTerms["collection"];
+  price: DealTerms["price"];
+  proposedAt: Date; // the first version
+  updatedAt: Date; // the current version
+};
+
+// The owner's comparison of every proposal on its offer (C02): one row per deal that is not closed,
+// its current version's terms and when it was first proposed and last changed, oldest first. Read only.
+export async function compareProposals(
+  userId: string | null,
+  orgId: string,
+  offerId: string,
+): Promise<GuardFailure | { ok: true; type: DealType; proposals: ProposalRow[] }> {
+  const offer = await db.offer.findFirst({ where: { id: offerId, case: { deletedAt: null } }, select: { type: true, caseId: true, case: { select: { ownerOrgId: true } } } });
+  if (!offer || offer.case.ownerOrgId !== orgId) return NOT_FOUND;
+  const allowed = await guard(userId, "deal.read", { kind: "case", caseId: offer.caseId });
+  if (!allowed.ok) return allowed;
+  const deals = await db.deal.findMany({
+    where: { offerId, status: { notIn: CLOSED_DEAL }, currentVersionId: { not: null } },
+    select: { id: true, status: true, counterpartyOrgId: true, currentVersionId: true, versions: { select: { id: true, n: true, terms: true, createdAt: true }, orderBy: { n: "asc" } } },
+  });
+  const proposals = deals.map((d) => {
+    const current = d.versions.find((v) => v.id === d.currentVersionId)!;
+    const terms = current.terms as DealTerms;
+    return {
+      dealId: d.id,
+      agency: orgPseudonym(d.counterpartyOrgId),
+      status: d.status,
+      versionId: current.id,
+      n: current.n,
+      collection: terms.collection,
+      price: terms.price,
+      proposedAt: d.versions[0].createdAt,
+      updatedAt: current.createdAt,
+    };
+  });
+  proposals.sort((a, b) => a.proposedAt.getTime() - b.proposedAt.getTime());
+  return { ok: true, type: offer.type, proposals };
+}
+
+// The owner picks one proposal to go on with (C02): it opens that deal's confirmation screen. Picking
+// is not approving: it writes nothing and reserves nothing, the other proposals stay open.
+export async function pickProposal(
+  userId: string | null,
+  orgId: string,
+  dealId: string,
+): Promise<GuardFailure | typeof DEAL_CLOSED | typeof CASE_COMMITTED | { ok: true; dealId: string; versionId: string }> {
+  const deal = await db.deal.findFirst({
+    where: { id: dealId, offer: { case: { deletedAt: null } } },
+    select: { status: true, currentVersionId: true, offer: { select: { caseId: true, case: { select: { ownerOrgId: true, activeDealId: true } } } } },
+  });
+  if (!deal || deal.offer.case.ownerOrgId !== orgId) return NOT_FOUND;
+  const allowed = await guard(userId, "deal.propose", { kind: "case", caseId: deal.offer.caseId });
+  if (!allowed.ok) return allowed;
+  const { activeDealId } = deal.offer.case;
+  if (activeDealId && activeDealId !== dealId) return CASE_COMMITTED;
+  if (CLOSED_DEAL.includes(deal.status) || !deal.currentVersionId) return DEAL_CLOSED;
+  return { ok: true, dealId, versionId: deal.currentVersionId };
+}
+
+// The counterparty firm's own open proposal on an offer (C02, the agency's offer page). Read only.
+export async function ownProposal(userId: string | null, orgId: string, offerId: string) {
+  const ch = await db.channel.findUnique({ where: { offerId_counterpartyOrgId: { offerId, counterpartyOrgId: orgId } }, select: { id: true } });
+  if (!ch || !(await guard(userId, "deal.read", { kind: "channel", channelId: ch.id, orgId })).ok) return null;
+  const deal = await db.deal.findFirst({
+    where: { offerId, counterpartyOrgId: orgId, status: { notIn: CLOSED_DEAL } },
+    select: { id: true, status: true, currentVersionId: true },
+  });
+  if (!deal?.currentVersionId) return null;
+  const v = await db.dealVersion.findUniqueOrThrow({ where: { id: deal.currentVersionId }, select: { n: true, terms: true } });
+  return { dealId: deal.id, status: deal.status, n: v.n, collection: (v.terms as DealTerms).collection };
+}

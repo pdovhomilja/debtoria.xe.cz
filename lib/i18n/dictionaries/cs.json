@@ -1085,6 +1085,38 @@
           "RECONCILED": "Spárováno",
           "REFUNDED": "Vráceno",
           "FAILED": "Neúspěšné"
+        },
+        "externalRef": "Bankovní reference",
+        "interestPending": "Úroky a náklady se zatím nepočítají; zůstatek je jen jistina po platbách.",
+        "balance": {
+          "principal": "Jistina",
+          "lateInterest": "Úrok z prodlení",
+          "interest": "Úrok",
+          "costs": "Náklady",
+          "total": "Zbývá uhradit",
+          "overpaid": "Přeplatek"
+        },
+        "order": {
+          "label": "Započtení plateb",
+          "title": "Pořadí započtení",
+          "BUSINESS": "§ 1932 odst. 1 OZ: náklady, úrok z prodlení, úrok, jistina",
+          "CONSUMER": "§ 1932 odst. 2 OZ (spotřebitel): náklady, jistina, úrok, úrok z prodlení",
+          "PRINCIPAL_ONLY": "Jen na jistinu (dlužník určil, věřitel souhlasí)",
+          "reason": "Důvod (povinný pro „jen na jistinu“)",
+          "submit": "Uložit pořadí"
+        },
+        "record": {
+          "title": "Zapsat platbu dlužníka",
+          "paidOn": "Datum připsání",
+          "submit": "Zapsat platbu"
+        },
+        "result": {
+          "RECORDED": "Platba zapsána.",
+          "MODE_SET": "Pořadí započtení uloženo.",
+          "DUPLICATE": "Platba s touto bankovní referencí už je zapsaná.",
+          "INVALID": "Zkontrolujte datum, částku a referenci (u „jen na jistinu“ i důvod).",
+          "CASE_CLOSED": "Případ je uzavřený, platbu už nelze zapsat.",
+          "FORBIDDEN": "K této akci nemáte oprávnění."
         }
       },
       "history": {

@@ -1,0 +1,45 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { requireCreditorOrg } from "@/lib/authz";
+import { env } from "@/lib/env";
+import { guard } from "@/lib/services/guard";
+import { recordPayment, setAllocationMode } from "@/lib/services/debtor-payments";
+
+const field = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
+
+// A debtor payment typed from the bank statement on the Platby tab (B04).
+export async function recordPaymentAction(formData: FormData): Promise<void> {
+  const { user } = await requireCreditorOrg();
+  const locale = field(formData, "locale") || "cs";
+  const caseId = field(formData, "caseId");
+  const back = (code: string) => redirect(`/${locale}/panel/pripady/${caseId}/platby?result=${code}`);
+
+  const allowed = await guard(user.id, "payment.record", { kind: "case", caseId });
+  if (!allowed.ok) back(allowed.code);
+  const result = await recordPayment(
+    user.id,
+    caseId,
+    { paidOn: field(formData, "paidOn"), amount: field(formData, "amount").replace(/\s/g, "").replace(",", "."), externalRef: field(formData, "externalRef") },
+    env.APP_ENV,
+  );
+  back(result.ok ? "RECORDED" : result.code);
+}
+
+// STATUTORY (§ 1932 by debtor kind) or PRINCIPAL_ONLY with the recorded reason (B04).
+export async function setAllocationModeAction(formData: FormData): Promise<void> {
+  const { user } = await requireCreditorOrg();
+  const locale = field(formData, "locale") || "cs";
+  const caseId = field(formData, "caseId");
+  const back = (code: string) => redirect(`/${locale}/panel/pripady/${caseId}/platby?result=${code}`);
+
+  const allowed = await guard(user.id, "payment.record", { kind: "case", caseId });
+  if (!allowed.ok) back(allowed.code);
+  const result = await setAllocationMode(
+    user.id,
+    caseId,
+    field(formData, "mode") === "PRINCIPAL_ONLY" ? { mode: "PRINCIPAL_ONLY", reason: field(formData, "reason") } : { mode: "STATUTORY" },
+    env.APP_ENV,
+  );
+  back(result.ok ? "MODE_SET" : result.code);
+}

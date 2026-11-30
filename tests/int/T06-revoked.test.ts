@@ -17,6 +17,7 @@ let caseOfA: string;
 
 beforeAll(async () => {
   f = await createFixtures(db);
+  await db.config.create({ data: { key: "modules", environment: "sandbox", status: "TEST", value: { manage: true, collect: true, sell: true } } });
   caseOfA = (
     await db.case.create({
       data: {
@@ -41,7 +42,7 @@ async function sessionUser(): Promise<string | null> {
 describe("T06 authority removed mid-deal", () => {
   it("refuses A's next guarded call from the same session once support revokes the representation", async () => {
     sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
-    expect(await publishOffer(await sessionUser(), caseOfA, "SELL", "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
+    expect(await publishOffer(await sessionUser(), caseOfA, "SELL", "sandbox")).toEqual({ ok: true, offerId: expect.any(String) });
 
     const rep = (await representationStatus(f.A.user.id, f.A.org.id))!;
     expect(await revokeRepresentation(f.A.user.id, rep.id, "self-revoke", "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });

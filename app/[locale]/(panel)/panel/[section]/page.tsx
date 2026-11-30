@@ -58,6 +58,11 @@ export default async function PanelSectionPage({
 
           <Card>
             <p className="text-sm text-ink/70">{t(dict, `panel.sections.${current.module}.workEmpty`, {}, locale)}</p>
+            {current.module !== "manage" ? (
+              <Link href={`/${locale}/panel/${current.slug}/nabidky`} className="mt-3 inline-block text-[13px] underline hover:text-accent">
+                {t(dict, "panel.offers.title", {}, locale)}
+              </Link>
+            ) : null}
           </Card>
 
           <section>

@@ -13,6 +13,7 @@ let caseOfA: string;
 
 beforeAll(async () => {
   f = await createFixtures(db);
+  await db.config.create({ data: { key: "modules", environment: "sandbox", status: "TEST", value: { manage: true, collect: true, sell: true } } });
   caseOfA = (
     await db.case.create({
       data: {
@@ -59,7 +60,7 @@ describe("T02 unverified seller and buyer are blocked", () => {
   });
 
   it("does not gate publishOffer(COLLECT) on identity (its entry rule is D4)", async () => {
-    expect(await publishOffer(f.A_unverified.user.id, caseOfA, "COLLECT", "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
+    expect(await publishOffer(f.A_unverified.user.id, caseOfA, "COLLECT", "sandbox")).toEqual({ ok: true, offerId: expect.any(String) });
   });
 
   it("lets A past the identity gate once the sandbox Bank iD login is VERIFIED, onto the representation gate", async () => {
@@ -97,13 +98,14 @@ describe("T02 representation: a verified person binds a firm only after support 
     ]);
 
     expect(await verifyRepresentation(f.S.user.id, submitted.id, "VERIFIED", "Výpis z OR: jednatel", "sandbox")).toEqual({ ok: true });
-    expect(await publishOffer(user, caseOfA, "SELL", "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
+    const published = await publishOffer(user, caseOfA, "SELL", "sandbox");
+    if (!published.ok) throw new Error(published.code);
     expect(
       await db.auditLog.findMany({
-        where: { actorId: user, action: "offer.publishSell.allowed" },
+        where: { actorId: user, action: "offer.publishSell" },
         select: { entityId: true, identityVerificationId: true, representationId: true, actingForOrgId: true },
       }),
-    ).toEqual([{ entityId: caseOfA, identityVerificationId: identity.id, representationId: submitted.id, actingForOrgId: org }]);
+    ).toEqual([{ entityId: published.offerId, identityVerificationId: identity.id, representationId: submitted.id, actingForOrgId: org }]);
     expect(
       await db.auditLog.findFirst({
         where: { action: "representation.verified", entityId: submitted.id },

@@ -1026,6 +1026,54 @@
         "at": "Kdy",
         "empty": "Zatím žádné události."
       }
+    },
+    "offers": {
+      "title": "Nabídky",
+      "intro": "Souhrny pohledávek ostatních firem: pásmo částky, stáří, typ, okres, spor a doložení. Jména, IČ, adresy a dokumenty tu nejsou.",
+      "empty": "Zatím žádné zveřejněné nabídky.",
+      "open": "Detail",
+      "back": "Zpět na nabídky",
+      "own": "Vaše nabídka",
+      "interest": "Mám zájem",
+      "interestSent": "Zájem jste projevili. Komunikace probíhá v soukromém kanálu.",
+      "interestNote": "Projevení zájmu je zdarma a nic nezavazuje.",
+      "refused": "Akci nelze provést ({code}).",
+      "type": {
+        "COLLECT": "Vymáhání",
+        "SELL": "Prodej"
+      },
+      "field": {
+        "amountBand": "Částka",
+        "ageDays": "Po splatnosti",
+        "claimType": "Typ pohledávky",
+        "district": "Okres",
+        "disputeState": "Spor",
+        "evidenceLevel": "Doložení",
+        "publishedAt": "Zveřejněno"
+      },
+      "days": "{n} dní",
+      "unknown": "neuvedeno",
+      "band": {
+        "<10k": "do 10 tis.",
+        "10k-50k": "10–50 tis.",
+        "50k-250k": "50–250 tis.",
+        ">250k": "nad 250 tis."
+      },
+      "claimType": {
+        "BUSINESS": "mezi podnikateli",
+        "CONSUMER": "vůči spotřebiteli"
+      },
+      "disputeState": {
+        "NONE": "bez sporu",
+        "DISPUTED": "sporná",
+        "RESUMED": "spor uzavřen, pokračuje"
+      },
+      "evidenceLevel": {
+        "CLAIMED": "tvrzená",
+        "DOCUMENTED": "doložená",
+        "DISPUTED": "sporná",
+        "TITLE": "přiznaná titulem"
+      }
     }
   },
   "qr": {

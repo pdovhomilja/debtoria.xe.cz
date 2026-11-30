@@ -88,6 +88,19 @@ const table: [string, Actor, Action, Resource, Decision][] = [
   ["worker uploads to an unassigned case", worker, "document.upload", case2, FORBIDDEN],
   ["other firm uploads to A's case", other, "document.upload", case1, NOT_FOUND],
   ["support with break-glass uploads to the case", support, "document.upload", case1, NOT_FOUND],
+  // Marketplace (A11): any member of a firm sees U0 summaries for it; only the owner says "Mám zájem".
+  ["owner views offers for own firm", owner, "offer.view", orgA, ALLOW],
+  ["unverified owner views offers", unverified, "offer.view", orgA, ALLOW],
+  ["worker views offers for own firm", worker, "offer.view", orgA, ALLOW],
+  ["other firm views offers as firm A", other, "offer.view", orgA, FORBIDDEN],
+  ["no membership views offers", nobody, "offer.view", orgA, FORBIDDEN],
+  ["owner says Mám zájem for own firm", owner, "offer.interest", orgA, ALLOW],
+  ["unverified owner says Mám zájem (binds nothing)", unverified, "offer.interest", orgA, ALLOW],
+  ["worker says Mám zájem", worker, "offer.interest", orgA, FORBIDDEN],
+  ["other firm says Mám zájem as firm A", other, "offer.interest", orgA, FORBIDDEN],
+  ["owner closes an offer on own case", owner, "offer.close", case2, ALLOW],
+  ["worker closes an offer on an assigned case", worker, "offer.close", case1, FORBIDDEN],
+  ["other firm closes A's offer", other, "offer.close", case1, NOT_FOUND],
 ];
 
 describe("can(actor, action, resource)", () => {

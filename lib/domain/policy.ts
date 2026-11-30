@@ -21,6 +21,9 @@ export type Action =
   | "offer.publishSell"
   | "offer.publishCollect"
   | "offer.placeBinding"
+  | "offer.close"
+  | "offer.view"
+  | "offer.interest"
   | "representation.submit";
 
 // Actions that bind the firm: only a person with a VERIFIED identity ("who") and a VERIFIED
@@ -59,6 +62,9 @@ export function can(actor: Actor, action: Action, resource: Resource): Decision 
     if (actor.identity !== "VERIFIED") return IDENTITY_REQUIRED;
     return actor.representedOrgIds.includes(orgId) ? ALLOW : REPRESENTATION_REQUIRED;
   }
+
+  // Any member sees the U0 marketplace for their firm (A11); "Mám zájem" stays with the owner.
+  if (action === "offer.view") return ALLOW;
 
   // WORKER: reads assigned cases and their documents, uploads to them; never approves, sells or orders.
   if (WORKER_ACTIONS.has(action) && resource.kind !== "org") {

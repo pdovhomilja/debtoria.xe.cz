@@ -1,5 +1,6 @@
 import type { AppEnvironment, BillingPeriod, Plan, Prisma, Subscription } from "@prisma/client";
 import { db } from "@/lib/db";
+import { productionGate, type NotReady } from "@/lib/services/readiness";
 import { auditTx } from "@/lib/audit";
 import { ConfigMissing, ConfigNotApproved, getConfig } from "@/lib/config";
 import { effectiveStatus, slotPeriod, type BillingStatus } from "@/lib/domain/slots";
@@ -115,11 +116,13 @@ export async function checkout(
   period: BillingPeriod,
   environment: AppEnvironment,
   billing: BillingProvider = fakeBillingProvider,
-): Promise<{ ok: true; redirectUrl?: string } | GuardFailure | PlanRefusal | { ok: false; code: "BILLING_UNAVAILABLE" }> {
+): Promise<{ ok: true; redirectUrl?: string } | GuardFailure | PlanRefusal | NotReady | { ok: false; code: "BILLING_UNAVAILABLE" }> {
   const allowed = await guardAudited(userId, "plan.choose", { kind: "org", orgId }, environment);
   if (!allowed.ok) return allowed;
   const picked = await choosable(planCode, environment);
   if (!picked.ok) return picked;
+  const notReady = await productionGate(db, "manage", environment);
+  if (notReady) return notReady;
   const { plan } = picked;
   const amount = (period === "YEAR" ? plan.priceYearly! : plan.priceMonthly!).toFixed(2);
 

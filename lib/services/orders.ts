@@ -1,5 +1,6 @@
 import { Prisma, type AppEnvironment } from "@prisma/client";
 import { db } from "@/lib/db";
+import { productionGate, type NotReady } from "@/lib/services/readiness";
 import { guard, guardAudited, type GuardFailure } from "@/lib/services/guard";
 import { pragueToday } from "@/lib/services/interest";
 import { documentPriceList, documentTerms, generateCaseDocument, type DocumentTerms, type GeneratedDocumentType } from "@/lib/services/documents";
@@ -30,7 +31,7 @@ export async function quoteDocument(
   return documentTerms(db, c.ownerOrgId, type, environment, await documentPriceList(environment));
 }
 
-type OrderResult = Awaited<ReturnType<typeof generateCaseDocument>> | { ok: true; orderId: string; replay: true };
+type OrderResult = Awaited<ReturnType<typeof generateCaseDocument>> | NotReady | { ok: true; orderId: string; replay: true };
 
 // The acting person confirms the shown price and the document is generated (binding, like a package).
 // Included in the plan → generated with no Order and no charge. Otherwise one Order + one
@@ -49,6 +50,8 @@ export async function orderDocument(
   const { ownerOrgId } = await db.case.findUniqueOrThrow({ where: { id: caseId }, select: { ownerOrgId: true } });
   const allowed = await guardAudited(userId, "order.place", { kind: "org", orgId: ownerOrgId }, environment);
   if (!allowed.ok) return allowed;
+  const notReady = await productionGate(db, "manage", environment);
+  if (notReady) return notReady;
 
   // The key belongs to this order only: same firm, case and document type.
   const replay = async () => {

@@ -1,5 +1,6 @@
 import type { AppEnvironment, ManageStage, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { productionGate, type NotReady } from "@/lib/services/readiness";
 import { auditTx } from "@/lib/audit";
 import { ConfigMissing, ConfigNotApproved, getConfig, type ConfigValue } from "@/lib/config";
 import { sha256hex } from "@/lib/ids";
@@ -41,6 +42,7 @@ export async function balancesOf(client: Prisma.TransactionClient, orgId: string
 
 type OrderResult =
   | { ok: true; orderId: string; replay?: true }
+  | NotReady
   | GuardFailure
   | { ok: false; code: "PACKAGE_NOT_AVAILABLE" } // unknown code, or no readable price list (TEST in production)
   | { ok: false; code: "PLAN_REQUIRED" } // FREE has no packages (O1)
@@ -60,6 +62,8 @@ export async function orderPackage(
   if (!allowed.ok) return allowed;
   const offer = (await readConfig("d6", environment))?.packages.find((p) => p.code === packageCode);
   if (!offer) return { ok: false, code: "PACKAGE_NOT_AVAILABLE" };
+  const notReady = await productionGate(db, "manage", environment);
+  if (notReady) return notReady;
   const grace = await graceDays(environment);
 
   return db.$transaction(async (tx) => {

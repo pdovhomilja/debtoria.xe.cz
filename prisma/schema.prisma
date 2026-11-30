@@ -689,8 +689,52 @@ model DocumentVersion {
   link           DocumentLink?
   purchasePriceRecords PurchasePriceRecord[]
   messages       Message[] // as channel attachment
+  dispatches     Dispatch[]
 
   @@unique([caseId, docType, version])
+}
+
+enum DispatchChannel {
+  EMAIL
+  SMS
+}
+
+enum DispatchStatus {
+  QUEUED
+  ACCEPTED
+  FAILED
+  DELIVERED
+  BOUNCED
+}
+
+// Evidence that a document version went out (B09, spec §5): who it went to, the sha256 of the bytes sent
+// (= DocumentVersion.sha256) and the provider's message ID. One row per idempotency key, so a double
+// click sends once.
+model Dispatch {
+  id                String          @id @default(cuid())
+  documentVersionId String
+  documentVersion   DocumentVersion @relation(fields: [documentVersionId], references: [id])
+  channel           DispatchChannel
+  recipient         String
+  contentSha256     String
+  providerRef       String?
+  status            DispatchStatus
+  idempotencyKey    String          @unique
+  at                DateTime        @default(now())
+
+  @@index([documentVersionId])
+}
+
+// The sandbox e-mail provider's outbox (B09): what would have been sent, shown at /admin/outbox.
+// attachments = [{ filename, contentType, size, sha256 }]; the bytes stay in the document's storage.
+model OutboxEmail {
+  id             String   @id @default(cuid())
+  to             String
+  subject        String
+  text           String
+  attachments    Json
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
 }
 
 // The QR link of one document version (A09): only the sha256 of the random token is stored. It opens

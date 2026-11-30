@@ -203,6 +203,9 @@ async function main() {
     await db.evidence.deleteMany({ where: { caseId } });
     await db.caseEvent.deleteMany({ where: { caseId } });
     await db.caseRight.deleteMany({ where: { caseId } });
+    await db.paymentNotice.deleteMany({ where: { caseId } });
+    await db.debtorRequest.deleteMany({ where: { caseId } });
+    await db.debtorOtp.deleteMany({ where: { caseId } });
     await db.documentVersion.deleteMany({ where: { caseId } });
     await db.supportAccess.deleteMany({ where: { caseId } });
     const debtorId = existingCase.debtorId;
@@ -315,6 +318,8 @@ async function main() {
   }
   const activated = await activateCase(creditor.userId, f1.caseId, env.APP_ENV);
   if (!activated.ok) throw new Error(`F1 activation: ${activated.code}`);
+  // The payee account on the debtor page (B10): the standard's example IBAN, not a real account.
+  await db.case.update({ where: { id: f1.caseId }, data: { payeeIban: "CZ6508000000192000145399" } });
   console.log("Seeded F1 (synthetic, 4 invoices, ACTIVE, 1 slot):", f1.caseId);
 }
 

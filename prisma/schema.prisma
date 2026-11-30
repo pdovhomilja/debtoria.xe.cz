@@ -451,6 +451,7 @@ model Case {
   interestRatePct  Decimal?      @db.Decimal(5, 2) // CONTRACTUAL only
   interestSource   String? // CONTRACTUAL only, e.g. "smlouva čl. 5"
   recoveryCosts    Boolean       @default(false) // NV 351/2013 § 3, applied only for debtorKind BUSINESS
+  payeeIban        String? // the owner's account shown to the debtor with VS and QR Platba (B10)
   assignmentMode AssignmentMode       @default(OPEN_BIDDING)
   includeLegal   Boolean              @default(false)
   evidence       Evidence[]
@@ -475,6 +476,9 @@ model Case {
   supportAccess  SupportAccess[]
   claimItems     ClaimItem[]
   slot           CaseSlot?
+  paymentNotices PaymentNotice[]
+  debtorRequests DebtorRequest[]
+  debtorOtps     DebtorOtp[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   deletedAt      DateTime?
@@ -611,6 +615,55 @@ model DebtorAccessToken {
   tokenHash String   @unique
   expiresAt DateTime
   createdAt DateTime @default(now())
+
+  @@index([caseId])
+}
+
+// The debtor says "I paid" on the portal (B10). Initiated only: it never changes the balance and is
+// never a debtor payment; the owner records the payment from the bank statement.
+model PaymentNotice {
+  id        String   @id @default(cuid())
+  caseId    String
+  case      Case     @relation(fields: [caseId], references: [id])
+  amount    Decimal  @db.Decimal(14, 2)
+  currency  String
+  createdAt DateTime @default(now())
+
+  @@index([caseId])
+}
+
+enum DebtorRequestKind {
+  INSTALMENTS
+  DISPUTE
+}
+
+// An instalment request or a dispute from the debtor portal (B10), shown on the case card. An
+// instalment request creates no schedule; a dispute sets Case.disputeState = DISPUTED.
+model DebtorRequest {
+  id          String            @id @default(cuid())
+  caseId      String
+  case        Case              @relation(fields: [caseId], references: [id])
+  kind        DebtorRequestKind
+  instalments Int?
+  message     String
+  createdAt   DateTime          @default(now())
+
+  @@index([caseId])
+}
+
+// E-mail OTP to the debtor's recorded address (B10, O13). A right code opens the portal's sensitive
+// part for a while: grantHash = sha256 of the random grant kept in the debtor's cookie.
+model DebtorOtp {
+  id         String    @id @default(cuid())
+  caseId     String
+  case       Case      @relation(fields: [caseId], references: [id])
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  usedAt     DateTime?
+  grantHash  String?   @unique
+  grantUntil DateTime?
+  createdAt  DateTime  @default(now())
 
   @@index([caseId])
 }

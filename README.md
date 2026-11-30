@@ -300,9 +300,11 @@ the handover, and sees its status there. After DONE the agency's screens authori
 `CaseRight(AGENCY_MANDATE)`, never `Award`: `/agency/cases`, `/agency/cases/[id]` and the collection
 flow (`lib/services/collection.ts`). A new case shows the agreed terms and exactly the handover package
 (each version opens through `/api/doc/[id]`; the policy lets any member of the mandate firm read the
-package versions, nothing else of the case). Its collection status lives in `collectionStatus`: the
-agency's first step moves `AWARDED → IN_COLLECTION`, and payments go through `recordPayment` (B04,
-source `AGENCY_RECORDED`). Legacy cases keep `Case.status`, their evidence and documents; the migration
+package versions, nothing else of the case: no debtor details on the case screen or in the list, no raw
+case files through `/api/files`, which admits an agency by the right on legacy cases only). Its
+collection status lives in `collectionStatus`: the agency's first step moves `AWARDED → IN_COLLECTION`
+in the same transaction as that step, with a `collection.started` audit row, and payments go through `recordPayment` (B04,
+source `AGENCY_RECORDED`). Legacy cases keep `Case.status`, the debtor panel, their evidence and documents; the migration
 gives every existing `Award` its `AGENCY_MANDATE` right, and the admin award writes one too.
 
 An agreed deal (`AGREED` or `HANDING_OVER`) is cancelled only by support, with a reason (A19,

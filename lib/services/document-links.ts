@@ -46,12 +46,14 @@ export async function resolveDocumentLink(userId: string | null, token: string):
 
   const { caseId } = link.documentVersion;
   if (userId && (await guard(userId, "case.read", { kind: "case", caseId })).ok) return { kind: "card", caseId };
-  if (toDebtor || !userId) return { kind: "debtor" };
-  // A counterparty goes to its work screen only if it holds a live right and that screen admits it.
-  // Only AGENCY_MANDATE has a work screen so far; attorney (B14) and archive (D05) rights get denied.
-  const right = await db.caseRight.findFirst({
-    where: { caseId, case: { deletedAt: null }, kind: "AGENCY_MANDATE", revokedAt: null, org: { memberships: { some: { userId } } } },
-    select: { id: true },
-  });
-  return right && (await agencyWorkspaceAdmits(userId, caseId)) ? { kind: "work", caseId } : { kind: "denied" };
+  if (userId) {
+    // A counterparty goes to its work screen only if it holds a live right and that screen admits it.
+    // Only AGENCY_MANDATE has a work screen so far; attorney (B14) and archive (D05) rights get denied.
+    const right = await db.caseRight.findFirst({
+      where: { caseId, case: { deletedAt: null }, kind: "AGENCY_MANDATE", revokedAt: null, org: { memberships: { some: { userId } } } },
+      select: { id: true },
+    });
+    if (right && (await agencyWorkspaceAdmits(userId, caseId))) return { kind: "work", caseId };
+  }
+  return toDebtor ? { kind: "debtor" } : { kind: "denied" };
 }

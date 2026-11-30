@@ -117,6 +117,18 @@ describe("T32 QR grants nothing", () => {
     await db.caseRight.updateMany({ where: { caseId, orgId: f.X.org.id }, data: { revokedAt: null } });
   });
 
+  it("a letter sent to the debtor: logged-in readers still resolve by their rights; only the rest get the debtor page", async () => {
+    const link = await db.documentLink.findUniqueOrThrow({ where: { tokenHash: (await import("@/lib/ids")).sha256hex(tokens[0]) } });
+    const v = await db.documentVersion.findUniqueOrThrow({ where: { id: link.documentVersionId } });
+    await db.dispatch.create({
+      data: { documentVersionId: v.id, channel: "EMAIL", recipient: "d@example.test", contentSha256: v.sha256, status: "ACCEPTED", providerRef: "stand-in", idempotencyKey: "t32-sent" },
+    });
+    expect(await resolveDocumentLink(f.A.user.id, tokens[0])).toEqual({ kind: "card", caseId });
+    expect(await resolveDocumentLink(f.X.user.id, tokens[0])).toEqual({ kind: "work", caseId });
+    expect(await resolveDocumentLink(f.Z.user.id, tokens[0])).toEqual({ kind: "debtor" });
+    expect(await resolveDocumentLink(null, tokens[0])).toEqual({ kind: "debtor" });
+  });
+
   it("a revoked link or a superseded version shows only 'nahrazen'", async () => {
     const [l1] = await db.documentLink.findMany({ orderBy: { createdAt: "asc" } });
     await db.documentLink.update({ where: { id: l1.id }, data: { revokedAt: new Date() } });

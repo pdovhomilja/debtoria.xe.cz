@@ -1,0 +1,127 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { db } from "@/lib/db";
+import { fmtMoney } from "@/lib/i18n/format";
+import { F1, syntheticInvoicePdf } from "@/prisma/f1";
+import { createFixtures, type Fixtures } from "./fixtures";
+
+// MinIO is the outside boundary: an in-memory bucket stands in for it.
+const bucket = vi.hoisted(() => new Map<string, { content: Buffer; contentType: string }>());
+vi.mock("@/lib/providers/storage", () => ({
+  storage: { put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }) },
+}));
+vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox", APP_URL: "https://debtoria.test" } }));
+
+const { createClaimCase, addClaimItem, confirmClaimItem, updateClaimItem, activateCase } = await import("@/lib/services/claims");
+const { loadCaseCard } = await import("@/lib/services/case-read");
+const { publishOffer } = await import("@/lib/services/offers");
+
+const pdf = (sourceId: string) => ({ name: `${sourceId}.pdf`, type: "application/pdf", bytes: syntheticInvoicePdf(sourceId) });
+
+let f: Fixtures;
+let caseId: string;
+
+async function counts() {
+  const [items, slots, versions, cases] = await Promise.all([
+    db.claimItem.count(),
+    db.caseSlot.count(),
+    db.documentVersion.count(),
+    db.case.count(),
+  ]);
+  return { items, slots, versions, cases };
+}
+
+beforeAll(async () => {
+  f = await createFixtures(db);
+  await db.config.create({ data: { key: "modules", environment: "sandbox", status: "TEST", value: { manage: true, collect: true, sell: true } } });
+});
+
+describe("T25 four invoices into one case, re-import, one slot", () => {
+  it("F1 from four synthetic invoices → one case, four unique items, balance 400 000,00 Kč, one CaseSlot", async () => {
+    const created = await createClaimCase(f.A.user.id, f.A.org.id, { debtor: F1.debtor, debtorKind: F1.debtorKind }, "sandbox");
+    if (!created.ok) throw new Error(created.code);
+    caseId = created.caseId;
+
+    for (const inv of F1.invoices) {
+      const added = await addClaimItem(f.A.user.id, caseId, inv, pdf(inv.sourceId), "sandbox");
+      if (!added.ok) throw new Error(added.code);
+      // Not confirmed yet: activation must wait for the user's confirmation of every item.
+      if (inv === F1.invoices[0]) expect(await activateCase(f.A.user.id, caseId, "sandbox")).toEqual({ ok: false, code: "ITEMS_NOT_CONFIRMED" });
+      expect(await confirmClaimItem(f.A.user.id, added.itemId, "sandbox")).toEqual({ ok: true });
+    }
+    const activated = await activateCase(f.A.user.id, caseId, "sandbox");
+    expect(activated.ok).toBe(true);
+
+    const card = await loadCaseCard(f.A.user.id, caseId);
+    if (!card.ok) throw new Error(card.code);
+    expect(card.value.overview.manageStage).toBe("ACTIVE");
+    expect(card.value.overview.debtorKind).toBe("BUSINESS");
+    expect(card.value.items.map((i) => i.sourceId)).toEqual(F1.invoices.map((i) => i.sourceId));
+    expect(fmtMoney(card.value.overview.amount, card.value.overview.currency, "cs").replace(/\s/g, " ")).toBe("400 000,00 Kč");
+    expect(await counts()).toEqual({ items: 4, slots: 1, versions: 4, cases: 1 });
+
+    // Each item points at its invoice PDF, kept as an OWNER_ONLY version.
+    const items = await db.claimItem.findMany({ where: { caseId }, select: { evidenceId: true } });
+    const versions = await db.documentVersion.findMany({ where: { id: { in: items.map((i) => i.evidenceId!) } }, select: { visibility: true, docType: true } });
+    expect(versions).toEqual(Array(4).fill({ visibility: "OWNER_ONLY", docType: "invoice" }));
+
+    const slot = await db.caseSlot.findUniqueOrThrow({ where: { caseId } });
+    expect(slot.orgId).toBe(f.A.org.id);
+    expect(slot.period).toMatch(/^\d{4}-\d{2}$/);
+    // A second activation is a replay: same slot, nothing new.
+    expect(await activateCase(f.A.user.id, caseId, "sandbox")).toEqual(activated);
+    expect(await db.caseSlot.count()).toBe(1);
+  });
+
+  it("entering invoice #2 again → 'already in case X' with the existing item to update; still four items and one slot", async () => {
+    const before = await counts();
+    const inv = F1.invoices[1];
+    const again = await addClaimItem(f.A.user.id, caseId, inv, pdf(inv.sourceId), "sandbox");
+    const reference = (await db.case.findUniqueOrThrow({ where: { id: caseId } })).reference;
+    const existing = await db.claimItem.findFirstOrThrow({ where: { sourceId: inv.sourceId } });
+    expect(again).toEqual({ ok: false, code: "DUPLICATE", existing: { itemId: existing.id, caseId, reference } });
+    expect(await counts()).toEqual(before);
+
+    // The offered update changes the item in place.
+    expect(await updateClaimItem(f.A.user.id, existing.id, { ...inv, principal: "100000.00", description: "opraveno" }, "sandbox")).toEqual({ ok: true });
+    expect(await counts()).toEqual(before);
+    expect((await db.claimItem.findUniqueOrThrow({ where: { id: existing.id } })).description).toBe("opraveno");
+  });
+
+  it("another file with the same source ID, even in a new draft case → the same warning, no new item, file or slot", async () => {
+    const other = await createClaimCase(f.A.user.id, f.A.org.id, { debtor: F1.debtor, debtorKind: F1.debtorKind }, "sandbox");
+    if (!other.ok) throw new Error(other.code);
+    const before = await counts();
+    const inv = F1.invoices[1];
+    const res = await addClaimItem(f.A.user.id, other.caseId, { ...inv, principal: "99999.00" }, pdf("jiny-soubor"), "sandbox");
+    expect(res).toMatchObject({ ok: false, code: "DUPLICATE", existing: { caseId } });
+    expect(await counts()).toEqual(before);
+  });
+
+  it("another firm may record the same invoice number: the key is per owner", async () => {
+    const created = await createClaimCase(f.B.user.id, f.B.org.id, { debtor: F1.debtor, debtorKind: F1.debtorKind }, "sandbox");
+    if (!created.ok) throw new Error(created.code);
+    const inv = F1.invoices[1];
+    expect((await addClaimItem(f.B.user.id, created.caseId, inv, pdf(inv.sourceId), "sandbox")).ok).toBe(true);
+  });
+
+  it("moving the case to VYMÁHAT (offer draft, then published) → still one slot", async () => {
+    const slots = await db.caseSlot.count({ where: { orgId: f.A.org.id } });
+    await db.offer.create({ data: { caseId, type: "COLLECT", status: "DRAFT", summary: {}, evidenceLevel: "CLAIMED", publishedById: f.A.user.id } });
+    expect((await publishOffer(f.A.user.id, caseId, "COLLECT", "sandbox")).ok).toBe(true);
+    expect(await db.caseSlot.count({ where: { orgId: f.A.org.id } })).toBe(slots);
+    expect(slots).toBe(1);
+  });
+
+  it("refuses another firm, and a worker not assigned to the case", async () => {
+    const inv = { ...F1.invoices[0], sourceId: "F1-X-1" };
+    expect(await addClaimItem(f.Z.user.id, caseId, inv, pdf("x"), "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await addClaimItem(f.A_w.user.id, caseId, inv, pdf("x"), "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await createClaimCase(f.A_w.user.id, f.A.org.id, { debtor: F1.debtor, debtorKind: F1.debtorKind }, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await activateCase(f.Z.user.id, caseId, "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
+  });
+
+  it("a CaseSlot is never deleted or changed", async () => {
+    await expect(db.caseSlot.deleteMany({ where: { caseId } })).rejects.toThrow(/append-only|never/i);
+    await expect(db.caseSlot.updateMany({ where: { caseId }, data: { period: "2000-01" } })).rejects.toThrow(/append-only|never/i);
+  });
+});

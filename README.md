@@ -64,6 +64,16 @@ checkout refuse with `{ code: "CONFIG_NOT_APPROVED", missing: [...] }`; messagin
 PRODAT in production (O16) is switched on or off only by an admin on that page with a reason
 (`setProdat`, audit `prodat.switch`); it sets `sell` on the production `modules` row.
 
+Operations (E06): the first e-mail to a debtor on a case carries the GDPR art. 14 notice
+(`GDPR_NOTICE` template, rendered once per case, recorded as `Dispatch.gdprNoticeId` and shown on the
+card's Dokumenty tab); a failed or bounced first send means the next one carries it again.
+`purgeExpired` (admin GDPR page) anonymises debtors of old closed **legacy** cases only while
+`Config.d7.retention` is null (O11). `proxy.ts` limits per address and minute: 30 requests to `/q/*`,
+30 to `/d/*`, 10 login POSTs (`/login`, `/login/mfa`), then 429 with `Retry-After` (in-memory, one app
+container). `next.config.ts` sends HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy:
+no-referrer`, a Permissions-Policy and `frame-ancestors 'none'`. Backup and restore:
+`docs/15-backup-restore.md` (`scripts/backup.sh`, `scripts/restore.sh`).
+
 Members of an org are `OWNER` or `WORKER` (`Membership.role`; the migration turned `owner` into
 `OWNER` and every other string into `WORKER`). A worker reads and works only on the cases assigned
 to them (`CaseAssignment`) and never sells, orders or approves. Every panel read and action goes
@@ -645,6 +655,7 @@ and checks that no `CommissionLedger` row is written.
 | `pnpm lint` | ESLint (`eslint.config.mjs`) |
 | `pnpm db:migrate` | `prisma migrate dev` |
 | `pnpm db:seed` | Run `prisma/seed.ts` (idempotent — safe to re-run) |
+| `scripts/backup.sh` / `scripts/restore.sh <folder>` | Postgres + MinIO backup and restore, env-driven (`docs/15-backup-restore.md`) |
 | `npx tsx --conditions=react-server scripts/e2e-full-loop.ts` | Full M1→M3 service-layer walkthrough with pass/fail checkpoints |
 
 Several scripts under `scripts/` import `lib/services/collection.ts`, which pulls in

@@ -107,3 +107,15 @@ export interface Storage {
   put(key: string, content: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<{ content: Buffer; contentType: string }>;
 }
+
+// A text message to a debtor (B12). Sandbox only in v1: no SMS provider is chosen, production SMS is
+// off (spec §8). The returned providerRef ties the later delivery receipt to the Dispatch row.
+export type SmsMessage = { to: string; text: string; idempotencyKey: string };
+
+// A provider's delivery receipt; providers send it again on retries, so it must be safe to replay.
+export type SmsReceipt = { providerRef: string; status: "DELIVERED" | "UNDELIVERED" };
+
+export interface SmsProvider {
+  readonly name: string;
+  send(m: SmsMessage): Promise<{ providerRef: string }>;
+}

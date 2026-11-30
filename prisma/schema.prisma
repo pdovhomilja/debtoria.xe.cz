@@ -139,6 +139,9 @@ enum DocumentType {
   PAYMENT_RECEIPT
   CLAIM_STATEMENT // Výpis pohledávky (B06)
   REMINDER // Upomínka (B06)
+  PRESUIT_DRAFT // Pracovní návrh předžalobní výzvy, § 142a OSŘ (B08)
+  EVIDENCE_LIST // Soupis důkazů (B08)
+  LAWSUIT_DRAFT // Pracovní návrh žaloby (B08)
 }
 
 // A template's approval (spec §11): PLACEHOLDER renders "ZKUŠEBNÍ VZOR"; production refuses a

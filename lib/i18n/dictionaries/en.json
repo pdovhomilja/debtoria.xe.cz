@@ -459,7 +459,8 @@
       "cancellations": "Cancellations",
       "repoRates": "Repo rates",
       "outbox": "Outbox",
-      "attorneys": "Attorneys"
+      "attorneys": "Attorneys",
+      "completion": "Sale completion"
     },
     "dashboard": {
       "title": "Queues",
@@ -784,6 +785,25 @@
         "VERIFIED": "Verified",
         "REJECTED": "Rejected"
       }
+    },
+    "completion": {
+      "title": "Sale completion",
+      "intro": "Agreed sales waiting for their completion evidence to be verified. Once verified, the buyer becomes the case owner and the seller keeps a read-only archive. The platform only records the purchase price.",
+      "empty": "No sale waits for verification.",
+      "case": "Case",
+      "parties": "Seller → buyer",
+      "price": "Purchase price",
+      "confirmations": "Price confirmations",
+      "confirmed": "confirmed",
+      "notConfirmed": "not confirmed",
+      "seller": "seller",
+      "buyer": "buyer",
+      "evidence": "Evidence",
+      "noEvidence": "Not uploaded yet",
+      "open": "Open evidence",
+      "verify": "Verify and complete",
+      "refused": "Cannot complete: {code}",
+      "done": "The sale is complete; the owner changed."
     }
   },
   "debtor": {
@@ -1566,7 +1586,8 @@
           "CONTRACT": "Contract signature",
           "FEE_INVOICE": "Fee invoice",
           "PURCHASE_PRICE": "Purchase price confirmation",
-          "COMPLETION": "Completion evidence"
+          "COMPLETION": "Completion evidence",
+          "NOTICE": "Notice to the debtor"
         },
         "stepStatus": {
           "PENDING": "not run yet",
@@ -1583,7 +1604,12 @@
         "notStarted": "The handover has not started yet.",
         "rightsNote": "Rights to the case start only after the last step.",
         "retry": "Retry",
-        "continue": "Continue the handover"
+        "continue": "Continue the handover",
+        "confirmPrice": "Confirm the purchase price {price}",
+        "evidenceNote": "Upload the completion evidence (e.g. a statement showing the price was paid). The owner changes only after support verifies it.",
+        "evidenceUploaded": "The evidence is uploaded and waits for support to verify it.",
+        "evidenceUpload": "Upload completion evidence",
+        "notice": "Notice of assignment to the debtor (send it to the debtor)"
       },
       "cancel": {
         "title": "Cancel the deal",

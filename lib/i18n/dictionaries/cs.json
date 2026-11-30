@@ -459,7 +459,8 @@
       "cancellations": "Storna",
       "repoRates": "Repo sazby",
       "outbox": "Odchozí e-maily",
-      "attorneys": "Advokáti"
+      "attorneys": "Advokáti",
+      "completion": "Dokončení prodeje"
     },
     "dashboard": {
       "title": "Fronty",
@@ -785,6 +786,25 @@
         "VERIFIED": "Ověřen",
         "REJECTED": "Odmítnut"
       }
+    },
+    "completion": {
+      "title": "Dokončení prodeje",
+      "intro": "Prodeje po dohodě, které čekají na ověření dokladu o dokončení. Po ověření se vlastník případu změní na kupujícího, prodávající si ponechá archiv jen ke čtení. Kupní cenu platforma jen eviduje.",
+      "empty": "Žádný prodej nečeká na ověření.",
+      "case": "Případ",
+      "parties": "Prodávající → kupující",
+      "price": "Kupní cena",
+      "confirmations": "Potvrzení ceny",
+      "confirmed": "potvrzeno",
+      "notConfirmed": "nepotvrzeno",
+      "seller": "prodávající",
+      "buyer": "kupující",
+      "evidence": "Doklady",
+      "noEvidence": "Zatím nenahráno",
+      "open": "Otevřít doklad",
+      "verify": "Ověřit a dokončit",
+      "refused": "Nelze dokončit: {code}",
+      "done": "Prodej je dokončen, vlastník se změnil."
     }
   },
   "debtor": {
@@ -1567,7 +1587,8 @@
           "CONTRACT": "Podpis smlouvy",
           "FEE_INVOICE": "Faktura poplatku",
           "PURCHASE_PRICE": "Potvrzení kupní ceny",
-          "COMPLETION": "Doklad o dokončení"
+          "COMPLETION": "Doklad o dokončení",
+          "NOTICE": "Oznámení dlužníkovi"
         },
         "stepStatus": {
           "PENDING": "čeká na spuštění",
@@ -1584,7 +1605,12 @@
         "notStarted": "Předání ještě nezačalo.",
         "rightsNote": "Práva k případu vzniknou až po posledním kroku.",
         "retry": "Zopakovat",
-        "continue": "Pokračovat v předání"
+        "continue": "Pokračovat v předání",
+        "confirmPrice": "Potvrdit kupní cenu {price}",
+        "evidenceNote": "Nahrajte doklad o dokončení prodeje (např. výpis o zaplacení kupní ceny). Vlastník se změní až po ověření podporou.",
+        "evidenceUploaded": "Doklad je nahraný a čeká na ověření podporou.",
+        "evidenceUpload": "Nahrát doklad o dokončení",
+        "notice": "Oznámení dlužníkovi o postoupení (odešlete ho dlužníkovi)"
       },
       "cancel": {
         "title": "Zrušení dohody",

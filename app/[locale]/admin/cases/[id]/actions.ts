@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
 import { validateCase, closeListing, awardCase } from "@/lib/services/marketplace";
-import { reconcilePayment, settleCase, closeCase } from "@/lib/services/payments";
+import { reconcilePayment, closeCase } from "@/lib/services/payments";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { openSupportAccess } from "@/lib/services/support-access";
@@ -46,15 +46,6 @@ export async function reconcilePaymentAction(formData: FormData): Promise<void> 
   const locale = String(formData.get("locale") ?? "en");
 
   await reconcilePayment(paymentId, user.id);
-  revalidatePath(`/${locale}/admin/cases/${caseId}`);
-}
-
-export async function settleCaseAction(formData: FormData): Promise<void> {
-  const { user } = await requireRole("ADMIN");
-  const caseId = String(formData.get("caseId") ?? "");
-  const locale = String(formData.get("locale") ?? "en");
-
-  await settleCase(caseId, user.id);
   revalidatePath(`/${locale}/admin/cases/${caseId}`);
 }
 

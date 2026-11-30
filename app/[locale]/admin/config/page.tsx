@@ -6,7 +6,6 @@ import { fmtMoney } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { Table, Badge } from "@/components/ui";
-import { createPricingRuleAction, deactivatePricingRuleAction } from "./actions";
 
 export default async function AdminConfigPage({
   params,
@@ -43,7 +42,6 @@ export default async function AdminConfigPage({
                   <th>{t(dict, "admin.config.maxAgeDays", {}, locale)}</th>
                   <th>{t(dict, "admin.config.platformPct", {}, locale)}</th>
                   <th>{t(dict, "admin.config.active", {}, locale)}</th>
-                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -63,100 +61,12 @@ export default async function AdminConfigPage({
                           : t(dict, "admin.config.activeNo", {}, locale)}
                       </Badge>
                     </td>
-                    <td>
-                      {r.active ? (
-                        <form action={deactivatePricingRuleAction}>
-                          <input type="hidden" name="id" value={r.id} />
-                          <input type="hidden" name="locale" value={locale} />
-                          <button
-                            type="submit"
-                            className="inline-flex items-center gap-3 rounded-[32px] border border-signal px-5 py-2 text-[13px] text-signal transition-colors hover:bg-signal hover:text-white"
-                          >
-                            {t(dict, "admin.config.deactivate", {}, locale)}
-                          </button>
-                        </form>
-                      ) : null}
-                    </td>
                   </tr>
                 ))}
               </tbody>
             </Table>
           </div>
         )}
-      </section>
-
-      <section className="max-w-lg">
-        <div className="border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
-          {t(dict, "admin.config.addRule", {}, locale)}
-        </div>
-        <form action={createPricingRuleAction} className="flex flex-col gap-6 pt-6">
-          <input type="hidden" name="locale" value={locale} />
-          <label className="flex flex-col gap-2">
-            <span className="text-[11px] uppercase tracking-[0.14em]">
-              {t(dict, "admin.config.country", {}, locale)}
-            </span>
-            <select
-              name="countryCode"
-              defaultValue="CZ"
-              className="w-full border-b border-rule bg-transparent pb-2 outline-none focus:border-accent"
-            >
-              <option value="CZ">Czech Republic</option>
-              <option value="SK">Slovakia</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-2">
-            <span className="text-[11px] uppercase tracking-[0.14em]">
-              {t(dict, "admin.config.minAmount", {}, locale)}
-            </span>
-            <input
-              type="text"
-              name="minAmount"
-              required
-              className="w-full border-b border-rule bg-transparent pb-2 outline-none focus:border-accent"
-            />
-          </label>
-          <label className="flex flex-col gap-2">
-            <span className="text-[11px] uppercase tracking-[0.14em]">
-              {t(dict, "admin.config.maxAmount", {}, locale)}
-            </span>
-            <input
-              type="text"
-              name="maxAmount"
-              className="w-full border-b border-rule bg-transparent pb-2 outline-none focus:border-accent"
-            />
-          </label>
-          <label className="flex flex-col gap-2">
-            <span className="text-[11px] uppercase tracking-[0.14em]">
-              {t(dict, "admin.config.platformPct", {}, locale)}
-            </span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              max="100"
-              name="platformPct"
-              required
-              className="w-full border-b border-rule bg-transparent pb-2 outline-none focus:border-accent"
-            />
-          </label>
-          <label className="flex flex-col gap-2">
-            <span className="text-[11px] uppercase tracking-[0.14em]">
-              {t(dict, "admin.config.maxAgeDays", {}, locale)}
-            </span>
-            <input
-              type="number"
-              name="maxAgeDays"
-              className="w-full border-b border-rule bg-transparent pb-2 outline-none focus:border-accent"
-            />
-          </label>
-          <button
-            type="submit"
-            className="inline-flex items-center gap-3 self-start rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
-          >
-            <span>{t(dict, "admin.config.addRule", {}, locale)}</span>
-            <span aria-hidden>→</span>
-          </button>
-        </form>
       </section>
     </div>
   );

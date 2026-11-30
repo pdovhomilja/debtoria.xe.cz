@@ -764,6 +764,7 @@
     "empty": "You have no notifications yet.",
     "markAllRead": "Mark all as read",
     "templates": {
+      "channel.message": "New message in Debtoria: {link}",
       "listing.published": "Case {reference} was published to the marketplace.",
       "case.rejected": "Case {reference} was rejected during validation.",
       "listing.expired": "The listing for case {reference} expired with no bids.",

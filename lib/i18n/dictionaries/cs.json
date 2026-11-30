@@ -765,6 +765,7 @@
     "empty": "Zatím nemáte žádná oznámení.",
     "markAllRead": "Označit vše jako přečtené",
     "templates": {
+      "channel.message": "Nová zpráva v Debtorii: {link}",
       "listing.published": "Případ {reference} byl zveřejněn na tržišti.",
       "case.rejected": "Případ {reference} byl při validaci zamítnut.",
       "listing.expired": "Nabídkové řízení pro případ {reference} vypršelo bez nabídek.",

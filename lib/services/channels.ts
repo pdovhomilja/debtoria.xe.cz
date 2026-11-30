@@ -5,7 +5,7 @@ import { detectContact, parseStructured } from "@/lib/domain/message-kinds";
 import { guard, type Acting, type GuardFailure } from "@/lib/services/guard";
 import { isSupport } from "@/lib/services/support";
 import { notifyChannelMessage } from "@/lib/services/notify";
-import { inForceWhere } from "@/lib/domain/visibility";
+import { ASSESSMENT_SHEET_TYPE, inForceWhere } from "@/lib/domain/visibility";
 
 // Channels (spec §7, A12): one per offer and counterparty firm. Before U1 only structured messages
 // (lib/domain/message-kinds.ts). After U1, free text and SHARED_REDACTED files wait for support;
@@ -55,7 +55,7 @@ export async function shareableAttachments(userId: string | null, orgId: string,
   const ch = await openChannel(userId, orgId, channelId);
   if (!ch.ok || ch.side !== "OWNER") return [];
   return db.documentVersion.findMany({
-    where: { caseId: ch.caseId, visibility: "SHARED_REDACTED", supersededAt: null },
+    where: { caseId: ch.caseId, visibility: "SHARED_REDACTED", supersededAt: null, docType: { not: ASSESSMENT_SHEET_TYPE } },
     select: { id: true, docType: true, version: true },
     orderBy: { createdAt: "asc" },
   });
@@ -153,7 +153,7 @@ export async function sendFree(
   if ((!body && !input.attachmentDocVersionId) || (body && body.length > MAX_BODY)) return { ok: false, code: "INVALID_MESSAGE" };
   if (input.attachmentDocVersionId) {
     const shareable = await db.documentVersion.count({
-      where: { id: input.attachmentDocVersionId, caseId: ch.caseId, visibility: "SHARED_REDACTED", supersededAt: null },
+      where: { id: input.attachmentDocVersionId, caseId: ch.caseId, visibility: "SHARED_REDACTED", supersededAt: null, docType: { not: ASSESSMENT_SHEET_TYPE } },
     });
     if (!shareable) return { ok: false, code: "ATTACHMENT_NOT_SHAREABLE" };
   }

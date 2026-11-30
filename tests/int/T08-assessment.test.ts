@@ -210,3 +210,32 @@ describe("T08 channel page /panel/kanal/[id]", () => {
     expect(html).not.toContain(w.f.D.name);
   });
 });
+
+describe("T08 U1 review fixes", () => {
+  it("B's assessment sheet cannot be attached in C's channel, even once C has its own grant", async () => {
+    const { f, channel } = w;
+    const g = await grantAssessment(f.A.user.id, f.A.org.id, channel.C, grantInput(), "sandbox");
+    if (!g.ok) throw new Error(g.code);
+    expect(await acceptAssessment(f.C.user.id, f.C.org.id, g.grantId, ASSESSMENT_TERMS.version, "sandbox")).toEqual({ ok: true });
+    const bGrant = await db.accessGrant.findUniqueOrThrow({ where: { id: grantId } });
+    const bSheet = await db.documentVersion.findFirstOrThrow({ where: { id: { in: bGrant.scopeDocVersionIds }, docType: "assessment-sheet" } });
+
+    const { shareableAttachments } = await import("@/lib/services/channels");
+    const files = await shareableAttachments(f.A.user.id, f.A.org.id, channel.C);
+    expect(files.map((d) => d.id)).toContain(V1);
+    expect(files.some((d) => d.docType === "assessment-sheet")).toBe(false);
+    expect(await sendFree(f.A.user.id, f.A.org.id, channel.C, { attachmentDocVersionId: bSheet.id }, "sandbox")).toEqual({ ok: false, code: "ATTACHMENT_NOT_SHAREABLE" });
+    expect((await download(f.C.user.id, bSheet.id)).status).toBe(403);
+    expect(await revokeAssessment(f.A.user.id, f.A.org.id, g.grantId, "konec", "sandbox")).toEqual({ ok: true });
+  });
+
+  it("a grant offered under older terms cannot be accepted, and its page shows no Accept button", async () => {
+    const { f, channel } = w;
+    const g = await grantAssessment(f.A.user.id, f.A.org.id, channel.C, grantInput(), "sandbox");
+    if (!g.ok) throw new Error(g.code);
+    await db.accessGrant.update({ where: { id: g.grantId }, data: { termsVersion: "u1-terms@0" } });
+    const html = await page(f.C.user.id, channel.C);
+    expect(html).not.toContain(`name="grantId" value="${g.grantId}"`);
+    expect(await acceptAssessment(f.C.user.id, f.C.org.id, g.grantId, "u1-terms@0", "sandbox")).toEqual({ ok: false, code: "TERMS_OUTDATED" });
+  });
+});

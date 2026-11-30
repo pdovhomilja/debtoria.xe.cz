@@ -11,6 +11,7 @@ import { storage } from "@/lib/providers/storage";
 import { escapeHtml } from "@/lib/templates/escape";
 import { formatDate, formatMoney, renderLayout } from "@/lib/templates/layout";
 import {
+  ASSESSMENT_SHEET_TYPE,
   ASSESSMENT_TERMS,
   DEBTOR_FIELDS,
   assessmentDebtor,
@@ -29,7 +30,6 @@ import {
 // Nothing here is chargeable.
 
 const NOT_FOUND = { ok: false, code: "NOT_FOUND" } as const;
-const SHEET_TYPE = "assessment-sheet";
 
 async function channelOf(channelId: string) {
   return db.channel.findUniqueOrThrow({
@@ -66,11 +66,11 @@ async function writeSheet(
   const { content, contentType, ext } = await providers(c.debtor.countryCode).renderer.render(html);
   const objectKey = `case/${caseId}/versions/${randomUUID()}.${ext}`;
   await storage.put(objectKey, content, contentType);
-  const last = await tx.documentVersion.findFirst({ where: { caseId, docType: SHEET_TYPE }, orderBy: { version: "desc" }, select: { version: true } });
+  const last = await tx.documentVersion.findFirst({ where: { caseId, docType: ASSESSMENT_SHEET_TYPE }, orderBy: { version: "desc" }, select: { version: true } });
   const v = await tx.documentVersion.create({
     data: {
       caseId,
-      docType: SHEET_TYPE,
+      docType: ASSESSMENT_SHEET_TYPE,
       version: (last?.version ?? 0) + 1,
       authorUserId,
       authorRole: "OWNER",
@@ -91,7 +91,7 @@ async function writeSheet(
 // What an owner may put into a grant: current SHARED_REDACTED versions of the case. Not an earlier
 // assessment sheet: it carries the debtor fields of its own grant.
 const grantableWhere = (caseId: string) =>
-  ({ caseId, visibility: "SHARED_REDACTED", supersededAt: null, docType: { not: SHEET_TYPE } }) satisfies Prisma.DocumentVersionWhereInput;
+  ({ caseId, visibility: "SHARED_REDACTED", supersededAt: null, docType: { not: ASSESSMENT_SHEET_TYPE } }) satisfies Prisma.DocumentVersionWhereInput;
 
 export async function grantableDocuments(userId: string | null, orgId: string, channelId: string) {
   const allowed = await guard(userId, "assessment.grant", { kind: "channel", channelId, orgId });
@@ -184,7 +184,7 @@ export async function acceptAssessment(
   if (!g || g.granteeOrgId !== orgId) return userId ? NOT_FOUND : { ok: false, code: "UNAUTHENTICATED" };
   const allowed = await guardAudited(userId, "assessment.accept", { kind: "org", orgId }, environment);
   if (!allowed.ok) return allowed;
-  if (termsVersion !== g.termsVersion) return { ok: false, code: "TERMS_OUTDATED" };
+  if (termsVersion !== ASSESSMENT_TERMS.version || g.termsVersion !== ASSESSMENT_TERMS.version) return { ok: false, code: "TERMS_OUTDATED" };
   const now = new Date();
   if (grantStatus(g, now) !== "AWAITING_GRANTEE") return { ok: false, code: "NOT_OPEN" };
   return withAudit(async (tx) => {

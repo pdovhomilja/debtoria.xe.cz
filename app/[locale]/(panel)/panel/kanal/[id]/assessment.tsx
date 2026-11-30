@@ -69,15 +69,19 @@ export function Assessment({ side, grants, inForce, documents, maxDays, dict, lo
                   </span>
                 </div>
                 {side === "COUNTERPARTY" && g.status === "AWAITING_GRANTEE" ? (
-                  <form action={acceptAssessmentAction} className="flex flex-col items-start gap-2">
-                    {hidden}
-                    <input type="hidden" name="grantId" value={g.id} />
-                    <input type="hidden" name="termsVersion" value={g.termsVersion} />
-                    <p className="text-[13px] text-ink/80">{g.termsVersion === ASSESSMENT_TERMS.version ? terms : tr("termsOutdated")}</p>
-                    <button type="submit" className={BUTTON}>
-                      {tr("accept")}
-                    </button>
-                  </form>
+                  g.termsVersion === ASSESSMENT_TERMS.version ? (
+                    <form action={acceptAssessmentAction} className="flex flex-col items-start gap-2">
+                      {hidden}
+                      <input type="hidden" name="grantId" value={g.id} />
+                      <input type="hidden" name="termsVersion" value={ASSESSMENT_TERMS.version} />
+                      <p className="text-[13px] text-ink/80">{terms}</p>
+                      <button type="submit" className={BUTTON}>
+                        {tr("accept")}
+                      </button>
+                    </form>
+                  ) : (
+                    <p className="text-[13px] text-ink/80">{tr("termsOutdated")}</p>
+                  )
                 ) : null}
                 {side === "OWNER" && (g.status === "IN_FORCE" || g.status === "AWAITING_GRANTEE") ? (
                   <form action={revokeAssessmentAction} className="flex flex-wrap items-end gap-2">

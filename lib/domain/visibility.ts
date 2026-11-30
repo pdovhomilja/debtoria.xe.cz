@@ -9,6 +9,10 @@ const DAY = 24 * 60 * 60 * 1000;
 export const DEBTOR_FIELDS = ["name", "vatId", "address"] as const;
 export type DebtorField = (typeof DEBTOR_FIELDS)[number];
 
+// The generated "Výpis pro posouzení" carries the debtor fields of one grant: it is read only through
+// that grant, never put into another grant or attached in a channel.
+export const ASSESSMENT_SHEET_TYPE = "assessment-sheet";
+
 // The terms the grantee accepts. A change of the text is a new version; an acceptance names the
 // version it was shown, and an outdated one is refused.
 export const ASSESSMENT_TERMS = {

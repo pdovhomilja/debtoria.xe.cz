@@ -14,6 +14,8 @@ function roleHome(role: UserRole, locale: string): string {
   switch (role) {
     case "AGENCY_MEMBER":
       return `/${locale}/agency`;
+    case "ATTORNEY":
+      return `/${locale}/attorney`;
     case "ADMIN":
     case "SUPPORT":
       return `/${locale}/admin`;
@@ -54,6 +56,7 @@ export async function signupAction(
     ...parsed.data,
     locale,
     asAgency: formData.get("asAgency") === "on",
+    cakNumber: String(formData.get("cakNumber") ?? ""),
   });
   if (!result.ok) return { error: result.error };
 

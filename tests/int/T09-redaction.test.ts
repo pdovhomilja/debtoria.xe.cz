@@ -135,6 +135,20 @@ function poppler(tool: "pdftotext" | "pdfinfo", pdf: Buffer, ...args: string[]) 
   }
 }
 
+// A valid PDF of `pages` empty pages of w × h points.
+function blankPdf(pages: number, w: number, h: number): Buffer {
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(" ")}] /Count ${pages} >>`];
+  for (let i = 0; i < pages; i++) objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] >>`);
+  let out = "%PDF-1.4\n";
+  const offsets = objs.map((o, i) => {
+    const at = out.length;
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return at;
+  });
+  const xref = `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  return Buffer.from(`${out}${xref}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${out.length}\n%%EOF\n`, "latin1");
+}
+
 const LEAKY = readFileSync(join(__dirname, "../fixtures/leaky.pdf"));
 const LEAKS = ["KONTAKT-LEAK", "POD-BOXEM-LEAK", "BILY-TEXT-LEAK", "OCR-VRSTVA-LEAK", "INFO-AUTOR-LEAK", "INFO-PRODUCER-LEAK", "XMP-AUTOR-LEAK"];
 
@@ -157,6 +171,14 @@ describe("T09 redaction and closed communication (files)", () => {
     expect(poppler("pdfinfo", out, "-meta").trim()).toBe("");
     const raw = out.toString("latin1");
     for (const s of [...LEAKS, "/Info", "/Metadata", "xmpmeta", "/Font"]) expect(raw, s).not.toContain(s);
+  });
+
+  it("refuses a PDF over the page cap or with an oversized page, before rendering anything", async () => {
+    const { flattenPdf, MAX_PAGES } = await import("@/lib/providers/flattener");
+    await expect(flattenPdf(blankPdf(MAX_PAGES + 1, 595, 842))).rejects.toThrow(/too many pages/);
+    await expect(flattenPdf(blankPdf(1, 14400, 14400))).rejects.toThrow(/page too large/);
+    const ok = await flattenPdf(blankPdf(MAX_PAGES, 595, 842));
+    expect(poppler("pdfinfo", ok)).toMatch(new RegExp(`Pages:\\s+${MAX_PAGES}\\n`));
   });
 
   it("refuses a file that is not a PDF", async () => {

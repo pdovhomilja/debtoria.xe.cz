@@ -12,11 +12,40 @@ import { promisify } from "node:util";
 const DPI = 150;
 const run = promisify(execFile);
 
+// Bounds on one conversion, checked with pdfinfo before anything is rendered: a small file can still
+// declare thousands of pages or a page metres wide. A2 (1191 × 1684 pt) renders to at most 2481 × 3508 px.
+export const MAX_PAGES = 50;
+const MAX_PAGE_PT = 1684;
+// Conversions run inside the request; at most this many at once, the rest wait their turn.
+const MAX_CONCURRENT = 2;
+let running = 0;
+const waiting: (() => void)[] = [];
+
 export async function flattenPdf(pdf: Buffer): Promise<Buffer> {
+  if (running >= MAX_CONCURRENT) await new Promise<void>((resolve) => waiting.push(resolve));
+  running++;
+  try {
+    return await flatten(pdf);
+  } finally {
+    running--;
+    waiting.shift()?.();
+  }
+}
+
+async function flatten(pdf: Buffer): Promise<Buffer> {
   const dir = await mkdtemp(join(tmpdir(), "flatten-"));
   try {
-    await writeFile(join(dir, "in.pdf"), pdf);
-    await run("pdftoppm", ["-jpeg", "-r", String(DPI), join(dir, "in.pdf"), join(dir, "page")], { timeout: 120_000 });
+    const input = join(dir, "in.pdf");
+    await writeFile(input, pdf);
+    const { stdout: info } = await run("pdfinfo", [input], { timeout: 30_000 });
+    const count = Number(/^Pages:\s+(\d+)$/m.exec(info)?.[1]);
+    if (!(count >= 1)) throw new Error("flatten: no pages");
+    if (count > MAX_PAGES) throw new Error("flatten: too many pages");
+    const { stdout: sizes } = await run("pdfinfo", ["-f", "1", "-l", String(count), input], { timeout: 30_000 });
+    for (const [, w, h] of sizes.matchAll(/^Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts/gm)) {
+      if (Number(w) > MAX_PAGE_PT || Number(h) > MAX_PAGE_PT) throw new Error("flatten: page too large");
+    }
+    await run("pdftoppm", ["-jpeg", "-r", String(DPI), "-l", String(MAX_PAGES), input, join(dir, "page")], { timeout: 120_000 });
     const pages = (await readdir(dir)).filter((f) => f.startsWith("page-")).sort((a, b) => pageNo(a) - pageNo(b));
     if (pages.length === 0) throw new Error("flatten: no pages");
     return imagesToPdf(await Promise.all(pages.map((f) => readFile(join(dir, f)))));

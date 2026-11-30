@@ -33,13 +33,15 @@ export type Action =
   | "representation.submit"
   | "case.create" // open a new case for the firm (B01)
   | "claim.edit" // add, correct and confirm claim items (B01)
-  | "case.activate"; // DRAFT → ACTIVE, uses one of the firm's monthly slots (B01): owners only
+  | "case.activate" // DRAFT → ACTIVE, uses one of the firm's monthly slots (B01): owners only
+  | "plan.choose"; // start a trial or pay a plan for the firm (B02): binding, like an order
 
 // Actions that bind the firm: only a person with a VERIFIED identity ("who") and a VERIFIED
 // representation of that firm ("for whom") may take them (spec §7, T02, T06).
 const BINDING: ReadonlySet<Action> = new Set([
   "deal.approve",
   "order.place",
+  "plan.choose",
   "offer.publishSell",
   "offer.placeBinding",
   "assessment.grant",

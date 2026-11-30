@@ -221,6 +221,7 @@ model Organization {
   invoices     Invoice[]
   orders          Order[]
   feeCharges      FeeCharge[]
+  subscription    Subscription?
   packageBalances PackageBalance[]
   channels        Channel[] // as counterparty
   kycTier      KycTier      @default(NONE)
@@ -1011,6 +1012,35 @@ model Plan {
   stripePriceIds   Json?
 
   @@unique([code, environment])
+}
+
+enum BillingPeriod {
+  MONTH
+  YEAR
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  READ_ONLY
+  CANCELED
+}
+
+// One per firm (B02, spec §5). No row = the FREE plan. Unpaid from currentPeriodEnd; READ_ONLY after
+// Config.d6.graceDays (lib/domain/slots.ts effectiveStatus, computed on read).
+model Subscription {
+  id               String             @id @default(cuid())
+  orgId            String             @unique
+  org              Organization       @relation(fields: [orgId], references: [id])
+  planCode         String
+  period           BillingPeriod
+  status           SubscriptionStatus
+  trialEndsAt      DateTime?
+  currentPeriodEnd DateTime
+  providerRef      String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 }
 
 model FeeSchedule {

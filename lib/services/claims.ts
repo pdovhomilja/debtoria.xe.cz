@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { auditTx, withAudit } from "@/lib/audit";
 import { caseReference } from "@/lib/ids";
 import { assertManageTransition } from "@/lib/domain/manage-stage";
-import { slotPeriod } from "@/lib/domain/slots";
+import { activationVerdict, slotPeriod } from "@/lib/domain/slots";
+import { billingState, graceDays } from "@/lib/services/subscriptions";
 import { guard, type GuardFailure } from "@/lib/services/guard";
 import { uploadDocumentVersion } from "@/lib/services/documents";
 
@@ -241,9 +242,12 @@ export async function activateCase(
   userId: string | null,
   caseId: string,
   environment: AppEnvironment,
-): Promise<{ ok: true; slotId: string } | GuardFailure | { ok: false; code: "NO_ITEMS" | "ITEMS_NOT_CONFIRMED" | "NOT_DRAFT" }> {
+): Promise<
+  { ok: true; slotId: string } | GuardFailure | { ok: false; code: "NO_ITEMS" | "ITEMS_NOT_CONFIRMED" | "NOT_DRAFT" | "NO_PLAN" | "CASE_LIMIT_REACHED" | "READ_ONLY" }
+> {
   const allowed = await guard(userId, "case.activate", { kind: "case", caseId });
   if (!allowed.ok) return allowed;
+  const grace = await graceDays(environment);
 
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Case" WHERE id = ${caseId} FOR UPDATE`;
@@ -255,6 +259,14 @@ export async function activateCase(
     if (kase.manageStage !== "DRAFT") return { ok: false as const, code: "NOT_DRAFT" as const };
     if (kase.claimItems.length === 0) return { ok: false as const, code: "NO_ITEMS" as const };
     if (kase.claimItems.some((i) => !i.confirmedAt)) return { ok: false as const, code: "ITEMS_NOT_CONFIRMED" as const };
+
+    // The firm's monthly slots (B02): lock the firm so two activations cannot both take the last slot.
+    // Lock order Case → Organization. At the limit or in READ_ONLY the case stays DRAFT.
+    await tx.$queryRaw`SELECT id FROM "Organization" WHERE id = ${kase.ownerOrgId} FOR UPDATE`;
+    const billing = await billingState(tx, kase.ownerOrgId, environment, grace);
+    if (!billing.ok) return billing;
+    const verdict = activationVerdict(billing.value);
+    if (!verdict.ok) return verdict;
 
     assertManageTransition("DRAFT", "ACTIVE");
     await tx.case.update({ where: { id: caseId }, data: { manageStage: "ACTIVE" } });

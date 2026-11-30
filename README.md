@@ -293,7 +293,22 @@ sourceId])`, across all its cases): entering it again (any file, any case) creat
 wizard says in which case it already is, with a form to correct that item ("Opravit a potvrdit"; the
 correction counts as its confirmation). Owners create and activate; an assigned worker may add, correct
 and confirm items. Audit rows: `case.create`, `claim.add`, `claim.update`, `claim.confirm`,
-`case.activate`. Monthly limits per plan come with B02.
+`case.activate`.
+
+Plans and the monthly case limit (B02, `lib/services/subscriptions.ts`, "Tarif" → `/panel/tarif`). The
+plan picker lists the `Plan` rows of the environment (FREE · START · BUSINESS · PRO · SCALE ·
+ENTERPRISE "na dotaz", seeded TEST by `prisma/price-list.ts`, labelled ZKUŠEBNÍ), monthly or annual. A
+firm has at most one `Subscription`; none (or `CANCELED`) = FREE. A paid plan can be tried once per firm
+(`trialDays`, 14) or paid through the billing provider's checkout (sandbox: the fake, always paid;
+ACTIVE until now + one month/year, no proration). Trial and payment are binding (`plan.choose`: verified
+identity + representation), audited as `subscription.trial` / `subscription.checkout`; production
+refuses TEST plans (`PLAN_NOT_APPROVED`). A firm is unpaid from `currentPeriodEnd`: `PAST_DUE` for
+`Config.d6.graceDays` (TEST 7; unreadable = 0), then `READ_ONLY`, computed on every read
+(`effectiveStatus` in `lib/domain/slots.ts`, no scheduler). Activation counts the firm's `CaseSlot` rows
+of the current Prague month against `monthlyCaseLimit` (null = no limit) under a lock on the firm: at
+the limit → `CASE_LIMIT_REACHED`, in READ_ONLY → `READ_ONLY`, no plan row → `NO_PLAN`; the case stays
+`DRAFT` and the wizard links to the plan picker. Archiving or closing a case never frees its slot.
+READ_ONLY blocks activation only; reading, messaging and notifications keep working.
 
 ## Demo accounts
 

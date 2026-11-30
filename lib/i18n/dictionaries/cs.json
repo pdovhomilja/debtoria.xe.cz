@@ -12,7 +12,8 @@
       "feed": "Nabídky",
       "admin": "Administrace",
       "panel": "Panel",
-      "identity": "Ověření"
+      "identity": "Ověření",
+      "tariff": "Tarif"
     },
     "actions": {
       "save": "Uložit",
@@ -1359,6 +1360,51 @@
         "NO_ITEMS": "Přidejte alespoň jednu položku.",
         "ITEMS_NOT_CONFIRMED": "Nejdřív potvrďte všechny položky.",
         "NOT_DRAFT": "Případ už není koncept.",
+        "CASE_LIMIT_REACHED": "Tento měsíc jste vyčerpali měsíční limit nových případů vašeho tarifu. Případ zůstává jako koncept.",
+        "READ_ONLY": "Předplatné není zaplacené, účet je jen pro čtení. Nové případy nejde aktivovat; čtení a zprávy fungují dál.",
+        "NO_PLAN": "Ceník tarifů není nastavený. Kontaktujte podporu.",
+        "FORBIDDEN": "K této akci nemáte oprávnění."
+      },
+      "upgrade": "Zobrazit tarify"
+    },
+    "tariff": {
+      "title": "Tarif",
+      "current": "Aktuální tarif: {plan}",
+      "until": "do {date}",
+      "used": "Nové případy v měsíci {period}:",
+      "readOnlyBody": "Předplatné není zaplacené. Účet je jen pro čtení: nové případy ani placenou automatizaci nespustíte, čtení, zprávy a oznámení fungují dál. Po zaplacení se vše obnoví.",
+      "status": {
+        "FREE": "Zdarma",
+        "TRIALING": "Zkušební období",
+        "ACTIVE": "Aktivní",
+        "PAST_DUE": "Po splatnosti",
+        "READ_ONLY": "Jen pro čtení"
+      },
+      "period": {
+        "MONTH": "Měsíčně",
+        "YEAR": "Ročně"
+      },
+      "per": {
+        "MONTH": "/ měsíc",
+        "YEAR": "/ rok"
+      },
+      "test": "ZKUŠEBNÍ",
+      "limit": "Nové případy měsíčně: {n}",
+      "noLimit": "Individuální počet případů",
+      "onRequest": "na dotaz",
+      "vat": "bez DPH {pct} %",
+      "trial": "Vyzkoušet {days} dní zdarma",
+      "pay": "Zaplatit (sandbox)",
+      "result": {
+        "TRIAL_STARTED": "Zkušební období začalo.",
+        "PAID": "Zaplaceno, tarif je aktivní.",
+        "TRIAL_USED": "Zkušební období už vaše firma využila.",
+        "NO_SELF_CHECKOUT": "Tento tarif nejde objednat online.",
+        "PLAN_NOT_APPROVED": "Tento tarif zatím není schválený.",
+        "BILLING_UNAVAILABLE": "Platební brána je nedostupná, zkuste to později. Nic jsme nestrhli.",
+        "NOT_FOUND": "Tarif neexistuje.",
+        "IDENTITY_REQUIRED": "Tarif objedná jen osoba s ověřenou identitou.",
+        "REPRESENTATION_REQUIRED": "Tarif objedná jen osoba s ověřeným zastoupením firmy.",
         "FORBIDDEN": "K této akci nemáte oprávnění."
       }
     }

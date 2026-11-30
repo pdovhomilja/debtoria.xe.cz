@@ -19,6 +19,16 @@ export class FakeBillingProvider implements BillingProvider {
     this.invoices.set(i.idempotencyKey, { ...i, invoiceRef });
     return { invoiceRef };
   }
+
+  // Sandbox checkout: always paid at once, unless the outage switch is on.
+  readonly checkouts: Parameters<BillingProvider["checkout"]>[0][] = [];
+
+  async checkout(i: Parameters<BillingProvider["checkout"]>[0]) {
+    this.calls++;
+    if (this.outage) throw new Error("fake billing outage");
+    this.checkouts.push(i);
+    return { providerRef: `fake-sub-${this.checkouts.length}-${i.orgId}` };
+  }
 }
 
 export const fakeBillingProvider = new FakeBillingProvider();

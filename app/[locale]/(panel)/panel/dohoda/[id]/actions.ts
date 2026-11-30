@@ -33,6 +33,7 @@ export async function proposeTermsAction(formData: FormData): Promise<void> {
 }
 
 // This side's approval of the exact version shown on the screen. A changed version → STALE_VERSION.
+// The second side's approval agrees the deal (A16); the form's key makes a resend a replay.
 export async function approveDealAction(formData: FormData): Promise<void> {
   const { user, org } = await requireCreditorOrg();
   const locale = str(formData, "locale") || "cs";
@@ -40,6 +41,6 @@ export async function approveDealAction(formData: FormData): Promise<void> {
   const allowed = await guard(user.id, "deal.approve", { kind: "channel", channelId: str(formData, "channelId"), orgId: org.id });
   if (!allowed.ok) redirect(`/${locale}/panel/dohoda/${dealId}?refused=${allowed.code}`);
 
-  const result = await approveDeal(user.id, org.id, str(formData, "dealVersionId"), env.APP_ENV);
+  const result = await approveDeal(user.id, org.id, str(formData, "dealVersionId"), env.APP_ENV, str(formData, "idempotencyKey") || undefined);
   redirect(`/${locale}/panel/dohoda/${dealId}${result.ok ? "" : `?refused=${result.code}`}`);
 }

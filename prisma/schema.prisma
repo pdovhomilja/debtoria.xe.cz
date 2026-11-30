@@ -479,6 +479,7 @@ model Case {
   paymentNotices PaymentNotice[]
   debtorRequests DebtorRequest[]
   debtorOtps     DebtorOtp[]
+  jobs           Job[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   deletedAt      DateTime?
@@ -1561,4 +1562,36 @@ model HandoverPackage {
   docVersionIds String[]
   fields        String[]
   createdAt     DateTime @default(now())
+}
+
+// Scheduled work (B11), run by POST /api/cron/tick. REMINDER_SMS = one step of the owner's reminder
+// sequence; it re-checks balance, dispute and package right before sending. idempotencyKey is also the
+// Dispatch key, so a job sends at most once.
+enum JobKind {
+  REMINDER_SMS
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  DONE
+  CANCELLED
+  PAUSED
+  FAILED
+}
+
+model Job {
+  id             String    @id @default(cuid())
+  kind           JobKind
+  caseId         String?
+  case           Case?     @relation(fields: [caseId], references: [id])
+  runAt          DateTime
+  status         JobStatus @default(PENDING)
+  idempotencyKey String    @unique
+  lastError      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, runAt])
+  @@index([caseId])
 }

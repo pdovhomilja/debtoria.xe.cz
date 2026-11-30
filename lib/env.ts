@@ -21,6 +21,8 @@ const envSchema = z.object({
   PROVIDER_EMAIL: z.enum(["outbox", "smtp"]).default("outbox"),
   SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
+  // Scheduler (B11): the secret the cron task sends in x-cron-secret; unset = /api/cron/tick runs nothing.
+  CRON_SECRET: z.string().min(16).optional(),
 }).refine((e) => e.PROVIDER_BILLING !== "stripe" || (e.STRIPE_SECRET_KEY && e.STRIPE_WEBHOOK_SECRET), {
   message: "PROVIDER_BILLING=stripe needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET",
 }).refine((e) => e.PROVIDER_RENDERER !== "gotenberg" || e.GOTENBERG_URL, {

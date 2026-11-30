@@ -1,4 +1,4 @@
-import type { AppEnvironment, Prisma } from "@prisma/client";
+import type { AppEnvironment, ManageStage, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx } from "@/lib/audit";
 import { ConfigMissing, ConfigNotApproved, getConfig, type ConfigValue } from "@/lib/config";
@@ -7,6 +7,8 @@ import { fakeSmsProvider } from "@/lib/providers/fakes/sms";
 import type { SmsProvider, SmsReceipt } from "@/lib/providers/types";
 import { guardAudited, type GuardFailure } from "@/lib/services/guard";
 import { billingState, graceDays } from "@/lib/services/subscriptions";
+import { caseInterest, pragueToday } from "@/lib/services/interest";
+import { fmtMoney } from "@/lib/i18n/format";
 
 // Paid packages (B12, spec §5, §9 D5/D6): a firm on a paid plan orders a package (Order → FeeCharge
 // PACKAGE → PackageBalance); each SMS the provider accepts uses one unit (PackageUsage, one per
@@ -16,6 +18,7 @@ import { billingState, graceDays } from "@/lib/services/subscriptions";
 type PackageOffer = ConfigValue<"d6">["packages"][number];
 
 const DAY = 86_400_000;
+const CLOSED: ManageStage[] = ["PAID", "WRITTEN_OFF", "SOLD", "LEGACY"];
 
 async function readConfig<K extends "d5" | "d6">(key: K, environment: AppEnvironment): Promise<ConfigValue<K> | null> {
   try {
@@ -27,7 +30,7 @@ async function readConfig<K extends "d5" | "d6">(key: K, environment: AppEnviron
 }
 
 // The firm's packages, soonest expiry first, with the units left on each.
-async function balancesOf(client: Prisma.TransactionClient, orgId: string) {
+export async function balancesOf(client: Prisma.TransactionClient, orgId: string) {
   const rows = await client.packageBalance.findMany({
     where: { orgId },
     orderBy: { validUntil: "asc" },
@@ -96,13 +99,15 @@ type SmsResult =
   | { ok: true; dispatchId: string; replay?: true }
   | { ok: false; code: "SMS_OFF" } // production, or no readable D5 config
   | { ok: false; code: "NOT_FOUND" | "NOT_SENDABLE" | "NO_RECIPIENT" | "DISPUTED" | "READ_ONLY" | "NO_PLAN" }
+  | { ok: false; code: "PAID" | "CASE_CLOSED" | "MISSING_REPO_RATE" } // nothing (or no computable amount) to ask for
   | { ok: false; code: "PACKAGE_REQUIRED" | "PACKAGE_EXPIRED" | "PACKAGE_EXHAUSTED" }
   | { ok: false; code: "SENDING" | "SEND_FAILED" };
 
 // An automatic SMS reminder to the debtor (paid automation; B11's jobs call it, no user click). The
 // first call writes a QUEUED Dispatch under the Case → Organization locks, after checking that a
 // valid package has a unit left once the firm's other in-flight SMS are counted (no overdraft under
-// parallel sends). The provider runs outside the transaction; when it accepts, the Dispatch becomes
+// parallel sends). Under the same lock it re-checks the case: closed or a balance of 0 sends nothing,
+// otherwise the text carries the balance as of today (B11: a partial payment lowers the next message). The provider runs outside the transaction; when it accepts, the Dispatch becomes
 // ACCEPTED and one PackageUsage is written for it (Config.d5.smsConsumeOn). A repeat with the same key
 // sends nothing and reports the first outcome.
 export async function sendAutomaticSms(
@@ -132,7 +137,14 @@ export async function sendAutomaticSms(
       if (seen.status === "FAILED") return { ok: false as const, code: "SEND_FAILED" as const };
       return { ok: true as const, dispatchId: seen.id, replay: true as const };
     }
-    const c = await tx.case.findUniqueOrThrow({ where: { id: v.caseId }, select: { reference: true, disputeState: true, debtor: { select: { phone: true } } } });
+    const c = await tx.case.findUniqueOrThrow({
+      where: { id: v.caseId },
+      select: { reference: true, currency: true, manageStage: true, disputeState: true, debtor: { select: { phone: true } } },
+    });
+    if (CLOSED.includes(c.manageStage)) return { ok: false as const, code: "CASE_CLOSED" as const };
+    const owed = await caseInterest(tx, v.caseId, pragueToday());
+    if (!owed.ok) return { ok: false as const, code: "MISSING_REPO_RATE" as const };
+    if (owed.balance.total === 0) return { ok: false as const, code: "PAID" as const };
     if (c.disputeState === "DISPUTED") return { ok: false as const, code: "DISPUTED" as const };
     if (!c.debtor.phone) return { ok: false as const, code: "NO_RECIPIENT" as const };
     const state = await billingState(tx, orgId, environment, grace);
@@ -147,7 +159,8 @@ export async function sendAutomaticSms(
     const inFlight = await tx.dispatch.count({ where: { channel: "SMS", status: "QUEUED", documentVersion: { case: { ownerOrgId: orgId } } } });
     if (valid.reduce((sum, b) => sum + b.left, 0) - inFlight <= 0) return { ok: false as const, code: "PACKAGE_EXHAUSTED" as const };
 
-    const text = `Debtoria: upomínka k pohledávce ${c.reference}. Prosíme o úhradu, platební údaje jsou v upomínce.`;
+    const amount = fmtMoney(owed.balance.total / 100, c.currency, "cs").replace(/\s/g, " ");
+    const text = `Debtoria: upomínka k pohledávce ${c.reference}, dlužná částka ${amount}. Prosíme o úhradu, platební údaje jsou v upomínce.`;
     const row = await tx.dispatch.create({
       data: { documentVersionId: versionId, channel: "SMS", recipient: c.debtor.phone, contentSha256: sha256hex(Buffer.from(text)), status: "QUEUED", idempotencyKey },
       select: { id: true },

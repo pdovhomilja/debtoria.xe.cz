@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma, type AppEnvironment, type DealSide, type DealStatus, type DealType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx } from "@/lib/audit";
@@ -19,6 +20,9 @@ const NOT_FOUND = { ok: false, code: "NOT_FOUND" } as const;
 const STALE_VERSION = { ok: false, code: "STALE_VERSION" } as const;
 const DEAL_CLOSED = { ok: false, code: "DEAL_CLOSED" } as const;
 const INVALID_TERMS = { ok: false, code: "INVALID_TERMS" } as const;
+const CASE_COMMITTED = { ok: false, code: "CASE_COMMITTED" } as const;
+const CONFIG_NOT_APPROVED = { ok: false, code: "CONFIG_NOT_APPROVED" } as const;
+const FEE_SCHEDULE_CHANGED = { ok: false, code: "FEE_SCHEDULE_CHANGED" } as const;
 
 type TermsRefusal = { ok: false; code: "CONFIG_NOT_APPROVED" | "FEE_SCHEDULE_MISSING" };
 type Tx = Prisma.TransactionClient;
@@ -201,25 +205,29 @@ class RefusedProposal extends Error {
 }
 
 async function dealWithChannel(dealId: string) {
-  const deal = await db.deal.findFirst({ where: { id: dealId, offer: { case: { deletedAt: null } } }, select: { id: true, offerId: true, counterpartyOrgId: true } });
+  const deal = await db.deal.findFirst({
+    where: { id: dealId, offer: { case: { deletedAt: null } } },
+    select: { id: true, offerId: true, counterpartyOrgId: true, offer: { select: { caseId: true } } },
+  });
   return deal && { ...deal, channelId: await channelIdOf(deal) };
 }
 
 // One side's approval of one exact version. A version that is no longer current (the terms changed,
 // here or anywhere they come from) → STALE_VERSION and nothing approved. The first approval sends the
-// deal to AWAITING_COUNTERPARTY; the second side's is the final confirmation (A16).
+// deal to AWAITING_COUNTERPARTY; the second side's is the final confirmation (confirmDeal, A16).
 export async function approveDeal(
   userId: string | null,
   orgId: string,
   dealVersionId: string,
   environment: AppEnvironment,
+  idempotencyKey: string = randomUUID(), // the confirmation screen's key, used when this is the final step
 ): Promise<
   | GuardFailure
   | typeof STALE_VERSION
   | typeof DEAL_CLOSED
   | TermsRefusal
-  | { ok: false; code: "NOT_IMPLEMENTED" }
   | { ok: true; status: DealStatus }
+  | Awaited<ReturnType<typeof confirmDeal>>
 > {
   if (!userId) return { ok: false, code: "UNAUTHENTICATED" };
   const v = await db.dealVersion.findUnique({ where: { id: dealVersionId }, select: { dealId: true } });
@@ -229,9 +237,11 @@ export async function approveDeal(
   if (!allowed.ok) return allowed;
   const side: DealSide = orgId === deal.counterpartyOrgId ? "COUNTERPARTY" : "OWNER";
 
-  return db.$transaction(async (tx) => {
+  const first = await db.$transaction(async (tx) => {
     const synced = await syncDeal(tx, deal.id, userId, allowed.acting, environment);
     if (!synced.ok) return synced;
+    // Agreed meanwhile (a second click that lost the race): confirmDeal answers with the stored result.
+    if (synced.deal.status === "AGREED") return "FINAL" as const;
     if (!OPEN_DEAL.includes(synced.deal.status)) return DEAL_CLOSED;
     if (synced.version.id !== dealVersionId) return STALE_VERSION;
 
@@ -241,7 +251,7 @@ export async function approveDeal(
       side,
     );
     if (step === "ALREADY_APPROVED") return { ok: true as const, status: synced.deal.status };
-    if (step === "FINAL") return { ok: false as const, code: "NOT_IMPLEMENTED" as const };
+    if (step === "FINAL") return "FINAL" as const;
 
     await tx.approval.create({
       data: {
@@ -258,6 +268,131 @@ export async function approveDeal(
     await auditTx(tx, { actorId: userId, action: "deal.approve", entityType: "Deal", entityId: deal.id, dealVersionId, metadata: { side }, environment, ...allowed.acting });
     return { ok: true as const, status: "AWAITING_COUNTERPARTY" as const };
   });
+  // The second side's approval is the final confirmation: its own transaction and checks (A16).
+  return first === "FINAL" ? confirmDeal(userId, orgId, dealVersionId, idempotencyKey, environment) : first;
+}
+
+type Agreed = { ok: true; dealId: string; status: "AGREED"; agreedVersionId: string; feeChargeIds: string[] };
+
+// The final confirmation (A16, spec §6): the second side's approval of the current version commits the
+// deal in one transaction, under row locks on the case and then the deal: the approval, AGREED, the
+// case's one commitment (Case.activeDealId) and one FeeCharge per payer of the version's fee schedule.
+export async function confirmDeal(
+  userId: string | null,
+  orgId: string,
+  dealVersionId: string,
+  idempotencyKey: string,
+  environment: AppEnvironment,
+): Promise<
+  | GuardFailure
+  | typeof STALE_VERSION
+  | typeof DEAL_CLOSED
+  | typeof CASE_COMMITTED
+  | typeof FEE_SCHEDULE_CHANGED
+  | TermsRefusal
+  | { ok: false; code: "NOT_FINAL" | "IDEMPOTENCY_KEY_REUSED" }
+  | Agreed
+> {
+  if (!userId) return { ok: false, code: "UNAUTHENTICATED" };
+  const v = await db.dealVersion.findUnique({ where: { id: dealVersionId }, select: { dealId: true } });
+  const deal = v && (await dealWithChannel(v.dealId));
+  if (!deal) return NOT_FOUND;
+  const target = { kind: "channel", channelId: deal.channelId, orgId } as const;
+  const first = await guardAudited(userId, "deal.approve", target, environment);
+  if (!first.ok) return first;
+  const side: DealSide = orgId === deal.counterpartyOrgId ? "COUNTERPARTY" : "OWNER";
+  // A replay of a confirmation that went through (the response was lost) gets the stored result.
+  const replayed = await db.approval.findUnique({ where: { idempotencyKey }, select: { dealVersionId: true, orgId: true } });
+  if (replayed && (replayed.dealVersionId !== dealVersionId || replayed.orgId !== orgId)) return { ok: false, code: "IDEMPOTENCY_KEY_REUSED" };
+  if (replayed) return agreedResult(db, deal.id, dealVersionId);
+
+  return db.$transaction(async (tx) => {
+    // Always the case first, then the deal: confirmations of two deals on one case queue on the case.
+    await tx.$queryRaw`SELECT id FROM "Case" WHERE id = ${deal.offer.caseId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM "Deal" WHERE id = ${deal.id} FOR UPDATE`;
+    // Identity, representation and OWNER role again, now that nothing else can commit this case: a
+    // revocation or suspension that landed while this call waited refuses it (T06).
+    const allowed = await guardAudited(userId, "deal.approve", target, environment);
+    if (!allowed.ok) return allowed;
+    // A second click that waited for the first one's lock: this side already agreed this version.
+    const locked = await tx.deal.findUniqueOrThrow({ where: { id: deal.id }, select: { agreedVersionId: true, expiresAt: true, offer: { select: { status: true } } } });
+    if (locked.agreedVersionId === dealVersionId && (await tx.approval.count({ where: { dealVersionId, side } }))) return agreedResult(tx, deal.id, dealVersionId);
+    // The case already has its one commitment (another deal won): nothing is written.
+    const { activeDealId } = await tx.case.findUniqueOrThrow({ where: { id: deal.offer.caseId }, select: { activeDealId: true } });
+    if (activeDealId) return activeDealId === deal.id ? DEAL_CLOSED : CASE_COMMITTED;
+    // An expired deal or a closed offer cannot be agreed any more (closing it for good is A17's).
+    if ((locked.expiresAt && locked.expiresAt <= new Date()) || locked.offer.status !== "PUBLISHED") return DEAL_CLOSED;
+    // The fee schedule the other side approved must still be D1's active one, and in production both
+    // must be APPROVED; checked before the terms sync, which would otherwise just write a new version.
+    const confirmed = (await tx.dealVersion.findUniqueOrThrow({ where: { id: dealVersionId }, select: { terms: true } })).terms as DealTerms;
+    const schedule = await activeFeeSchedule(tx, confirmed.type, environment);
+    if (environment === "production" && schedule?.status !== "APPROVED") return CONFIG_NOT_APPROVED;
+    if (schedule?.id !== confirmed.feeScheduleVersionId) return FEE_SCHEDULE_CHANGED;
+
+    const synced = await syncDeal(tx, deal.id, userId, allowed.acting, environment);
+    if (!synced.ok) return synced;
+    if (!OPEN_DEAL.includes(synced.deal.status)) return DEAL_CLOSED;
+    if (synced.version.id !== dealVersionId) return STALE_VERSION;
+
+    const approved = await tx.approval.findMany({ where: { dealVersionId }, select: { side: true } });
+    if (approvalStep(approved.map((a) => a.side), side) !== "FINAL") return { ok: false as const, code: "NOT_FINAL" as const };
+
+    const { terms } = synced.version;
+    await tx.approval.create({
+      data: {
+        dealVersionId,
+        side,
+        userId,
+        orgId,
+        identityVerificationId: allowed.acting.identityVerificationId!,
+        representationId: allowed.acting.representationId!,
+        idempotencyKey,
+      },
+    });
+    assertDealTransition(synced.deal.status, "AGREED");
+    await tx.deal.update({ where: { id: deal.id }, data: { status: "AGREED", agreedVersionId: dealVersionId, agreedAt: new Date() } });
+    await tx.case.update({ where: { id: deal.offer.caseId }, data: { activeDealId: deal.id } });
+    const feeChargeIds: string[] = [];
+    for (const p of terms.payers) {
+      const charge = await tx.feeCharge.create({
+        data: { kind: "TRANSACTION", dealId: deal.id, payerOrgId: p.orgId, amount: p.amount, currency: p.currency, vatPct: schedule.vatPct, feeScheduleVersionId: schedule.id },
+        select: { id: true },
+      });
+      feeChargeIds.push(charge.id);
+    }
+    feeChargeIds.sort();
+    await auditTx(tx, {
+      actorId: userId,
+      action: "deal.agree",
+      entityType: "Deal",
+      entityId: deal.id,
+      dealVersionId,
+      metadata: { side, feeChargeIds, idempotencyKey },
+      environment,
+      ...allowed.acting,
+    });
+    return { ok: true as const, dealId: deal.id, status: "AGREED" as const, agreedVersionId: dealVersionId, feeChargeIds };
+  });
+}
+
+// D1's active schedule for the deal type; null when D1 or the row is missing (or D1 unapproved in production).
+async function activeFeeSchedule(tx: Tx, type: DealType, environment: AppEnvironment) {
+  let version: number;
+  try {
+    version = (await getConfig("d1", environment)).feeScheduleVersion[type];
+  } catch (e) {
+    if (e instanceof ConfigMissing || e instanceof ConfigNotApproved) return null;
+    throw e;
+  }
+  return tx.feeSchedule.findUnique({
+    where: { dealType_version_environment: { dealType: type, version, environment } },
+    select: { id: true, status: true, vatPct: true },
+  });
+}
+
+async function agreedResult(client: Tx, dealId: string, agreedVersionId: string): Promise<Agreed> {
+  const charges = await client.feeCharge.findMany({ where: { dealId }, select: { id: true }, orderBy: { id: "asc" } });
+  return { ok: true, dealId, status: "AGREED", agreedVersionId, feeChargeIds: charges.map((c) => c.id) };
 }
 
 export type ConfirmationScreen = {

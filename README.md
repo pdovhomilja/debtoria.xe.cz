@@ -236,6 +236,26 @@ so an old document link answers 403; audited as `deal.rejected` / `deal.withdraw
 on an expiry). An old confirmation then gets `DEAL_CLOSED` and writes nothing, and the screen shows
 "Nabídka zanikla". A new proposal in the same channel opens a new deal. Nothing sets `expiresAt` yet.
 
+After agreement comes the handover, U3 (A18, `lib/services/handover.ts`, migration `handover`). The
+final click starts it (`runHandover`), and the deal goes `AGREED → HANDING_OVER` with one `Handover`
+row. The steps run in order: COLLECT has the package, the contract signature and the fee invoice;
+SELL adds the purchase price and the completion evidence. Each step can safely run again under the
+same IDs. The package is snapshotted once into `HandoverPackage`, and it is refused when
+`Config.d3.revealPartiesAt = NEVER`. While `Config.d2.contractSignature = SANDBOX_QES`, the contract
+step is a sandbox stand-in until C03 and the SELL ticket add the real contracts. The fee invoice
+goes through the `BillingProvider` port with `FeeCharge.id` as the idempotency key. Its refs are
+kept in the step (`FeeCharge` is append-only), and the in-memory sandbox fake is the default until
+B03. SELL creates the `PurchasePriceRecord` and waits until both sides confirm it (when
+`Config.d2.purchasePriceBeforeU3`). It then waits for completion evidence on that record that
+support has reviewed (`reviewedAt`). If a step fails, the handover is `BLOCKED` and `lastError`
+shows on the deal screen. "Zopakovat" (any owner of either side) starts again from that step. A
+step that waits for a person leaves the handover `PENDING` ("Pokračovat v předání"). Rights are
+granted only in the transaction that marks the last step done. COLLECT gets
+`CaseRight(AGENCY_MANDATE)` and `collectionStatus = AWARDED`. SELL moves the case to the buyer
+(`ownerOrgId`, `origin = PURCHASED`, buyer `OWNER`, seller `ARCHIVE_READONLY`, earlier `OWNER`
+rights revoked, `activeDealId` cleared). Then the deal is `HANDED_OVER`. Audit rows:
+`handover.start`, `handover.step`, `handover.blocked` (reason = the error) and `handover.done`.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

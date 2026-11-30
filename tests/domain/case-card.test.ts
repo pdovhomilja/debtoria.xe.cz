@@ -92,7 +92,7 @@ describe("caseCard projection", () => {
   it("lists uploaded document versions with their type and number among the documents", () => {
     const card = caseCard({ ...legacy, versions: [{ id: "v1", docType: "contract", version: 2, createdAt: new Date("2026-07-01T12:00:00Z"), ...ORIGINAL }] });
     expect(card.documents.map((d) => d.id)).toEqual(["g1", "v1", "e1"]);
-    expect(card.documents[1]).toEqual({ id: "v1", source: "version", name: "contract", version: 2, share: "ORIGINAL", createdAt: new Date("2026-07-01T12:00:00Z") });
+    expect(card.documents[1]).toEqual({ id: "v1", source: "version", name: "contract", version: 2, share: "ORIGINAL", issued: false, createdAt: new Date("2026-07-01T12:00:00Z") });
   });
 
   it("tells originals from redacted copies awaiting review, approved or rejected (A14)", () => {

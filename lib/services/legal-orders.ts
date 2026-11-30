@@ -1,8 +1,13 @@
+import { randomUUID } from "node:crypto";
 import type { AppEnvironment, LegalOrderScope, LegalOrderStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx } from "@/lib/audit";
 import { guard, guardAudited, type GuardFailure } from "@/lib/services/guard";
 import { isSupport } from "@/lib/services/support";
+import { issueDocumentLink } from "@/lib/services/document-links";
+import { storage } from "@/lib/providers/storage";
+import { sha256hex } from "@/lib/ids";
+import { ISSUED_DOC_TYPES } from "@/lib/domain/presuit";
 
 // Attorney module (B14, spec §4 LegalOrder). The client orders a verified attorney directly and picks
 // exactly which document versions to share; the attorney reads only those, through the order's
@@ -154,6 +159,67 @@ export async function answerInfoRequest(
   });
 }
 
+const MAX_ISSUED_BYTES = 10 * 1024 * 1024;
+
+// The attorney uploads the issued version (spec §11, B15): ACCEPTED → ISSUED. A PDF the attorney made and
+// signed, stored as it came (no working-draft label, no app header), origin ISSUED_BY_ATTORNEY, the
+// attorney as author; the attorney's name (firm) and the date come from the profile and createdAt.
+// It supersedes an earlier issued version of the same kind, so only the newest can be sent (dispatch.ts).
+// Comments without an issued version go back through NEEDS_INFO (respondToOrder).
+export async function issueDocument(
+  userId: string | null,
+  orderId: string,
+  file: { type: string; bytes: Buffer },
+  environment: AppEnvironment,
+): Promise<{ ok: true; id: string } | Refusal<"NOT_FOUND" | "BAD_FILE"> | { ok: false; code: "WRONG_STATUS"; status: LegalOrderStatus }> {
+  if (!userId) return { ok: false, code: "NOT_FOUND" };
+  const found = await db.legalOrder.findFirst({ where: { id: orderId, attorneyUserId: userId }, select: { caseId: true } });
+  if (!found) return { ok: false, code: "NOT_FOUND" };
+  if (file.type !== "application/pdf" || file.bytes.length === 0 || file.bytes.length > MAX_ISSUED_BYTES) return { ok: false, code: "BAD_FILE" };
+  const objectKey = `case/${found.caseId}/versions/${randomUUID()}.pdf`;
+  await storage.put(objectKey, file.bytes, file.type);
+
+  return db.$transaction(async (tx) => {
+    // Case → LegalOrder, the repo's lock order.
+    await tx.$queryRaw`SELECT id FROM "Case" WHERE id = ${found.caseId} FOR UPDATE`;
+    const [row] = await tx.$queryRaw<{ status: LegalOrderStatus; scope: LegalOrderScope }[]>`
+      SELECT status, scope FROM "LegalOrder" WHERE id = ${orderId} FOR UPDATE`;
+    if (!(await attorneyFirm(tx, userId))) return { ok: false as const, code: "NOT_FOUND" as const };
+    if (row.status !== "ACCEPTED") return { ok: false as const, code: "WRONG_STATUS" as const, status: row.status };
+
+    const docType = ISSUED_DOC_TYPES[row.scope];
+    const now = new Date();
+    const last = await tx.documentVersion.findFirst({ where: { caseId: found.caseId, docType }, orderBy: { version: "desc" }, select: { version: true } });
+    await tx.documentVersion.updateMany({ where: { caseId: found.caseId, docType, supersededAt: null }, data: { supersededAt: now } });
+    const version = await tx.documentVersion.create({
+      data: {
+        caseId: found.caseId,
+        docType,
+        version: (last?.version ?? 0) + 1,
+        authorUserId: userId,
+        authorRole: "ATTORNEY",
+        purpose: "LEGAL_ORDER",
+        visibility: "ATTORNEY",
+        origin: "ISSUED_BY_ATTORNEY",
+        objectKey,
+        sha256: sha256hex(file.bytes),
+      },
+      select: { id: true },
+    });
+    await issueDocumentLink(tx, version.id);
+    await tx.legalOrder.update({ where: { id: orderId }, data: { status: "ISSUED", issuedDocVersionId: version.id } });
+    await auditTx(tx, {
+      actorId: userId,
+      action: "legalOrder.issued",
+      entityType: "LegalOrder",
+      entityId: orderId,
+      metadata: { caseId: found.caseId, documentVersionId: version.id, docType },
+      environment,
+    });
+    return { ok: true as const, id: version.id };
+  });
+}
+
 // Support's manual ČAK check (spec §4): VERIFIED or REJECTED, audited. Rejecting ends the attorney's
 // reads on the next request (guard reads the profile on every call).
 export async function verifyAttorney(
@@ -195,6 +261,7 @@ export async function caseLegalOrders(userId: string, caseId: string) {
       attorneyPriceNote: true,
       infoRequest: true,
       infoReply: true,
+      issuedDocVersionId: true,
       createdAt: true,
       attorney: { select: { attorneyProfile: { select: { firmName: true, cakNumber: true } } } },
     },
@@ -212,6 +279,7 @@ const ORDER_VIEW = {
   attorneyPriceNote: true,
   infoRequest: true,
   infoReply: true,
+  issuedDocVersionId: true,
   createdAt: true,
   case: { select: { reference: true } },
 } satisfies Prisma.LegalOrderSelect;
@@ -227,7 +295,7 @@ export async function attorneyOrder(userId: string, orderId: string) {
   const [client, documents] = await Promise.all([
     db.organization.findUniqueOrThrow({ where: { id: order.clientOrgId }, select: { legalName: true } }),
     // A declined order has no right left: no document list either.
-    db.documentVersion.findMany({ where: { id: { in: order.status === "DECLINED" ? [] : order.sharedDocVersionIds } }, select: { id: true, docType: true, version: true, origin: true }, orderBy: { createdAt: "asc" } }),
+    db.documentVersion.findMany({ where: { id: { in: order.status === "DECLINED" ? [] : [...order.sharedDocVersionIds, ...(order.issuedDocVersionId ? [order.issuedDocVersionId] : [])] } }, select: { id: true, docType: true, version: true, origin: true }, orderBy: { createdAt: "asc" } }),
   ]);
   return { ...order, clientName: client.legalName, documents };
 }

@@ -77,7 +77,7 @@ export type CaseCardItem = {
 export type CaseCardDocument =
   | { id: string; source: "generated"; name: DocumentType; createdAt: Date }
   | { id: string; source: "evidence"; name: string; kind: string; createdAt: Date }
-  | { id: string; source: "version"; name: string; version: number; share: VersionShare; createdAt: Date };
+  | { id: string; source: "version"; name: string; version: number; share: VersionShare; issued: boolean; createdAt: Date };
 
 // ORIGINAL = an owner-only version (the source of a redacted copy); the rest are flattened copies
 // (A14) by support's decision. null = anything else (e.g. a generated assessment sheet).
@@ -155,7 +155,7 @@ export function caseCard(row: CaseCardRow): CaseCard {
     documents: [
       ...row.documents.map((d): CaseCardDocument => ({ id: d.id, source: "generated", name: d.type, createdAt: d.createdAt })),
       ...row.versions.map(
-        (v): CaseCardDocument => ({ id: v.id, source: "version", name: v.docType, version: v.version, share: versionShare(v), createdAt: v.createdAt }),
+        (v): CaseCardDocument => ({ id: v.id, source: "version", name: v.docType, version: v.version, share: versionShare(v), issued: v.origin === "ISSUED_BY_ATTORNEY", createdAt: v.createdAt }),
       ),
       ...row.evidence.map(
         (e): CaseCardDocument => ({ id: e.id, source: "evidence", name: e.fileName, kind: e.kind, createdAt: e.createdAt }),

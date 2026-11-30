@@ -7,9 +7,11 @@ import { completeVerification, identityStatus, startVerification } from "@/lib/s
 import { representationStatus, submitRepresentation, verifyRepresentation } from "@/lib/services/representation";
 import { fakeBankId } from "@/lib/providers/fakes/identity";
 import { createFixtures, type Fixtures } from "./fixtures";
+import { dealOnCase } from "./deal-setup";
 
 let f: Fixtures;
 let caseOfA: string;
+let dealVersionOfA: string;
 
 beforeAll(async () => {
   f = await createFixtures(db);
@@ -28,6 +30,7 @@ beforeAll(async () => {
       select: { id: true },
     })
   ).id;
+  dealVersionOfA = await dealOnCase(db, caseOfA, f.A_unverified, f.B);
 });
 
 const identityFlags = () => db.identityVerification.count({ where: { status: "VERIFIED" } });
@@ -49,7 +52,7 @@ describe("T02 unverified seller and buyer are blocked", () => {
 
   it("refuses a suspended person the same way, and an unverified owner approveDeal and placeOrder", async () => {
     expect(await placeBindingOffer(f.B_suspended.user.id, f.B_suspended.org.id, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
-    expect(await approveDeal(f.A_unverified.user.id, caseOfA, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
+    expect(await approveDeal(f.A_unverified.user.id, f.A_unverified.org.id, dealVersionOfA, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
     expect(await placeOrder(f.A_unverified.user.id, f.A_unverified.org.id, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
     expect(await refusals(f.A_unverified.user.id)).toEqual(
       expect.arrayContaining([

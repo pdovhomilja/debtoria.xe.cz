@@ -1130,6 +1130,7 @@ model Offer {
   createdAt     DateTime      @default(now())
   channels      Channel[]
   accessGrants  AccessGrant[]
+  deals         Deal[]
 
   @@index([type, status])
   @@index([caseId])
@@ -1208,4 +1209,69 @@ model AccessGrant {
   createdAt           DateTime  @default(now())
 
   @@index([offerId, granteeOrgId])
+}
+
+// Deals (A15, spec §5–§6). One open deal per channel (offer + counterparty firm). Every change to the
+// terms is a new immutable DealVersion; an Approval confirms one exact version and counts only while
+// that version is the deal's current one. DealVersion and Approval rows are append-only (DB trigger).
+enum DealStatus {
+  NEGOTIATING
+  AWAITING_COUNTERPARTY
+  AGREED
+  HANDING_OVER
+  HANDED_OVER
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+  CANCELLED
+}
+
+enum DealSide {
+  OWNER
+  COUNTERPARTY
+}
+
+model Deal {
+  id                String        @id @default(cuid())
+  offerId           String
+  offer             Offer         @relation(fields: [offerId], references: [id])
+  counterpartyOrgId String
+  status            DealStatus    @default(NEGOTIATING)
+  currentVersionId  String?       @unique
+  agreedVersionId   String?       @unique
+  agreedAt          DateTime?
+  expiresAt         DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  versions          DealVersion[]
+
+  @@index([offerId, counterpartyOrgId])
+}
+
+model DealVersion {
+  id          String     @id @default(cuid())
+  dealId      String
+  deal        Deal       @relation(fields: [dealId], references: [id])
+  n           Int
+  termsHash   String // sha256 of the canonical JSON of terms (lib/domain/deal-terms.ts)
+  terms       Json
+  createdById String
+  createdAt   DateTime   @default(now())
+  approvals   Approval[]
+
+  @@unique([dealId, n])
+}
+
+model Approval {
+  id                     String      @id @default(cuid())
+  dealVersionId          String
+  dealVersion            DealVersion @relation(fields: [dealVersionId], references: [id])
+  side                   DealSide
+  userId                 String
+  orgId                  String
+  identityVerificationId String
+  representationId       String
+  at                     DateTime    @default(now())
+
+  @@unique([dealVersionId, side])
 }

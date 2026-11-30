@@ -13,7 +13,8 @@
       "admin": "Admin",
       "panel": "Panel",
       "identity": "Verification",
-      "tariff": "Plan"
+      "tariff": "Plan",
+      "packages": "Packages"
     },
     "actions": {
       "save": "Save",
@@ -1538,6 +1539,38 @@
         "FORBIDDEN": "You are not allowed to do this.",
         "CHECKOUT_PENDING": "We are confirming the payment. The plan becomes active as soon as the payment gateway confirms it.",
         "PORTAL_UNAVAILABLE": "Payment management is unavailable right now, please try again later."
+      }
+    },
+    "packages": {
+      "title": "Packages",
+      "intro": "Paid automation: each automatic SMS to a debtor uses one unit once the gateway accepts it. Notifications, messages and e-mails to the debtor are always free. Nothing is bought automatically: when a package runs out or expires, sending stops.",
+      "test": "TEST",
+      "units": "{n} SMS",
+      "validDays": "valid {days} days from the order",
+      "vat": "excl. VAT {pct} %",
+      "order": "Order (sandbox)",
+      "noOffers": "No package can be ordered right now.",
+      "balances": "Your packages",
+      "none": "You have no package yet.",
+      "left": "Left",
+      "validUntil": "Valid until",
+      "state": {
+        "ACTIVE": "Active",
+        "EXHAUSTED": "Used up",
+        "EXPIRED": "Expired"
+      },
+      "result": {
+        "ORDERED": "The package is ordered and active.",
+        "PLAN_REQUIRED": "Packages come with a paid plan only.",
+        "READ_ONLY": "The account is read-only: pay the plan first.",
+        "PACKAGE_NOT_AVAILABLE": "This package cannot be ordered right now.",
+        "NO_PLAN": "The plan price list is missing.",
+        "IDENTITY_REQUIRED": "Only a person with a verified identity can order a package.",
+        "REPRESENTATION_REQUIRED": "Only a person with a verified representation of the firm can order a package.",
+        "FORBIDDEN": "You are not allowed to do this.",
+        "PACKAGE_REQUIRED": "An automatic SMS needs a package.",
+        "PACKAGE_EXHAUSTED": "The package is used up; automatic SMS are not sent.",
+        "PACKAGE_EXPIRED": "The package has expired; automatic SMS are not sent."
       }
     }
   },

@@ -21,13 +21,14 @@ import { presuitDraft } from "@/lib/templates/presuit-draft";
 import { lawsuitDraft } from "@/lib/templates/lawsuit-draft";
 import { evidenceList } from "@/lib/templates/evidence-list";
 import { escapeHtml } from "@/lib/templates/escape";
-import { mandate, type MandateInputs } from "@/lib/templates/mandate";
+import { agencyMandate, mandate, type AgencyMandateInputs, type MandateInputs } from "@/lib/templates/mandate";
 import { gdprNotice, type GdprNoticeInputs } from "@/lib/templates/gdpr-notice";
 import { awardContract, type AwardContractInputs } from "@/lib/templates/award-contract";
 import { settlement, type SettlementInputs } from "@/lib/templates/settlement";
 
 const TEMPLATE_IDS: Partial<Record<DocumentType, string>> = {
   MANDATE: "ts:mandate@1",
+  AGENCY_MANDATE: "ts:agency-mandate@1",
   GDPR_NOTICE: "ts:gdpr-notice@1",
   AWARD_CONTRACT: "ts:award-contract@1",
   SETTLEMENT: "ts:settlement@1",
@@ -127,6 +128,8 @@ function renderByType(
   switch (type) {
     case "MANDATE":
       return mandate({ ...inputs, language } as MandateInputs);
+    case "AGENCY_MANDATE":
+      return agencyMandate(inputs as unknown as AgencyMandateInputs);
     case "GDPR_NOTICE":
       return gdprNotice({ ...inputs, language } as GdprNoticeInputs);
     case "AWARD_CONTRACT":

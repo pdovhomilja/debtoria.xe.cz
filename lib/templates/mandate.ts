@@ -102,3 +102,54 @@ and will be filled in upon award (___ % of the recovered amount).</p>
 
   return { title, html: renderLayout(title, bodyByLang[lang], lang) };
 }
+
+// C03: the mandate contract between the owner and the agency of a COLLECT deal, filled only from the
+// agreed DealVersion (parties, case, balance at agreement, the agency's terms, package size). Czech.
+export interface AgencyMandateInputs {
+  dealVersionId: string;
+  n: number;
+  termsHash: string;
+  owner: string;
+  agency: string;
+  case: { reference: string; balance: string; currency: string };
+  commissionPct: string;
+  fixedCosts: { amount: string; currency: string } | null;
+  scope: "AMICABLE" | "AMICABLE_PLUS_LEGAL" | null;
+  durationDays: number | null;
+  packageSize: number;
+}
+
+const SCOPE_CS = { AMICABLE: "mimosoudní vymáhání", AMICABLE_PLUS_LEGAL: "mimosoudní i soudní vymáhání" } as const;
+
+export function agencyMandate(i: AgencyMandateInputs): { title: string; html: string } {
+  const title = "Mandátní smlouva o vymáhání pohledávky";
+  const owner = escapeHtml(i.owner);
+  const agency = escapeHtml(i.agency);
+  const body = `
+<h1>${title}</h1>
+<p>Mandant: <strong>${owner}</strong> (věřitel)<br />
+Mandatář: <strong>${agency}</strong> (vymáhací agentura)</p>
+
+<h2>Článek I — Předmět smlouvy</h2>
+<p>Mandant pověřuje mandatáře vymáháním pohledávky <strong>${escapeHtml(i.case.reference)}</strong>, jejíž zůstatek
+ke dni dohody činí <strong>${formatMoney(i.case.balance, i.case.currency, "CS")}</strong>.
+Rozsah: ${i.scope ? SCOPE_CS[i.scope] : "neuveden"}.</p>
+
+<h2>Článek II — Odměna a náklady</h2>
+<p>Odměna mandatáře: <strong>${escapeHtml(i.commissionPct)} %</strong> z vymožené částky.
+Fixní náklady: ${i.fixedCosts ? formatMoney(i.fixedCosts.amount, i.fixedCosts.currency, "CS") : "žádné"}.</p>
+
+<h2>Článek III — Doba trvání a podklady</h2>
+<p>Smlouva se uzavírá ${i.durationDays ? `na ${i.durationDays} dní` : "na dobu neurčitou"}.
+Mandant předává mandatáři balíček podkladů o ${i.packageSize} dokumentech uvedených v dohodě.</p>
+
+<h2>Článek IV — Uzavření</h2>
+<p>Smlouva odpovídá verzi ${i.n} dohody (${escapeHtml(i.dealVersionId)}, otisk ${escapeHtml(i.termsHash)}),
+kterou obě strany schválily v Debtorii, a je podepsána kvalifikovaným podpisem.</p>
+
+<div class="signature-block">
+  <div class="signer"><p>Za mandanta: ${owner}</p></div>
+  <div class="signer"><p>Za mandatáře: ${agency}</p></div>
+</div>`;
+  return { title, html: renderLayout(title, body, "CS") };
+}

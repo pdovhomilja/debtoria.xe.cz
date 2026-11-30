@@ -7,8 +7,10 @@ import { agencyAdmitted, entryVerdict } from "@/lib/domain/agency-entry";
 import type { DealTerms } from "@/lib/domain/deal-terms";
 import { fakeBillingProvider } from "@/lib/providers/fakes/billing";
 import type { BillingProvider } from "@/lib/providers/types";
+import { generateDocument } from "@/lib/services/documents";
 import { guard, guardAudited, type Acting, type GuardFailure } from "@/lib/services/guard";
 import { entryRule } from "@/lib/services/offers";
+import { completeCeremony, startSigning } from "@/lib/services/signing";
 
 // Handover U3 (spec §6, A18). After AGREED each deal gets one Handover row with the ordered steps of
 // its type. Every step is idempotent and keyed by the deal: the package snapshot and the purchase
@@ -62,32 +64,89 @@ async function purchasePriceRecord(ctx: Ctx) {
 }
 
 // COLLECT (C01, T05): the D4 entry rule is checked again at handover (current stage, or the
-// instruction recorded at publishing), and the agency must still be approved by support.
-async function agencyMayEnter(ctx: Ctx): Promise<boolean> {
+// instruction recorded at publishing), and the agency must still be approved by support. Returns what
+// let the agency in (C03: the step's ref, so the audit shows whether it was the client's instruction).
+async function agencyEntry(ctx: Ctx): Promise<"STAGE" | "CLIENT_INSTRUCTION" | null> {
   const [rule, offer, agency] = await Promise.all([
     entryRule(ctx.environment),
     db.offer.findUniqueOrThrow({ where: { id: ctx.offerId }, select: { clientInstructionAt: true, case: { select: { manageStage: true } } } }),
     db.agency.findUnique({ where: { organizationId: ctx.counterpartyOrgId }, select: { status: true } }),
   ]);
-  if (!rule || !agencyAdmitted(agency?.status)) return false;
-  return entryVerdict(rule, { manageStage: offer.case.manageStage, clientInstruction: offer.clientInstructionAt !== null }, "HANDOVER").ok;
+  if (!rule || !agencyAdmitted(agency?.status)) return null;
+  const byStage = entryVerdict(rule, { manageStage: offer.case.manageStage, clientInstruction: false }, "HANDOVER").ok;
+  if (byStage) return "STAGE";
+  const byInstruction = entryVerdict(rule, { manageStage: offer.case.manageStage, clientInstruction: offer.clientInstructionAt !== null }, "HANDOVER").ok;
+  return byInstruction ? "CLIENT_INSTRUCTION" : null;
+}
+
+// COLLECT (C03): the mandate contract, generated from the agreed version once per deal and signed
+// through the sandbox QES ceremony by the two people who approved that version (their approvals stand
+// for the signing clicks); the platform signs last. A retry reuses the document and the request.
+async function signedMandate(ctx: Ctx): Promise<Record<string, string>> {
+  const { terms } = ctx;
+  const [version, kase] = await Promise.all([
+    db.dealVersion.findUniqueOrThrow({ where: { id: ctx.agreedVersionId }, select: { n: true, termsHash: true, approvals: { select: { side: true, userId: true } } } }),
+    db.case.findUniqueOrThrow({ where: { id: terms.case.id }, select: { jurisdiction: true } }),
+  ]);
+  const existing = await db.generatedDocument.findFirst({
+    where: { caseId: terms.case.id, type: "AGENCY_MANDATE", inputs: { path: ["dealVersionId"], equals: ctx.agreedVersionId } },
+    select: { id: true },
+  });
+  const c = terms.collection;
+  const doc =
+    existing ??
+    (await generateDocument({
+      caseId: terms.case.id,
+      type: "AGENCY_MANDATE",
+      language: "CS",
+      countryCode: kase.jurisdiction,
+      inputs: {
+        dealVersionId: ctx.agreedVersionId,
+        n: version.n,
+        termsHash: version.termsHash,
+        owner: terms.parties.owner.legalName,
+        agency: terms.parties.counterparty.legalName,
+        case: { reference: terms.case.reference, balance: terms.case.balance, currency: terms.case.currency },
+        commissionPct: c?.commissionPct ?? "",
+        fixedCosts: c?.fixedCosts ?? null,
+        scope: c?.scope ?? null,
+        durationDays: c?.durationDays ?? null,
+        packageSize: terms.packageDocVersionIds.length,
+      },
+    }));
+  const signer = { creditor: version.approvals.find((a) => a.side === "OWNER")!.userId, agency: version.approvals.find((a) => a.side === "COUNTERPARTY")!.userId };
+  const request =
+    (await db.signatureRequest.findFirst({ where: { documentId: doc.id }, select: { id: true } })) ??
+    (await startSigning(doc.id, [
+      { role: "creditor", userId: signer.creditor, name: terms.parties.owner.legalName },
+      { role: "agency", userId: signer.agency, name: terms.parties.counterparty.legalName },
+      { role: "platform", name: "Debtoria (platforma)" },
+    ]));
+  const pending = await db.signature.findMany({ where: { requestId: request.id, status: "PENDING", signerRole: { in: ["creditor", "agency"] } }, select: { signerRole: true } });
+  for (const { signerRole } of pending) await completeCeremony(request.id, signerRole, signer[signerRole as keyof typeof signer]);
+  // The ceremony stores the signed artifact last; a request left unsigned by a failure there is never "done".
+  const { status } = await db.signatureRequest.findUniqueOrThrow({ where: { id: request.id }, select: { status: true } });
+  if (status !== "SIGNED") throw new StepFailed("MANDATE_NOT_SIGNED");
+  return { generatedDocumentId: doc.id, signatureRequestId: request.id };
 }
 
 const HANDLERS: Record<StepKey, (ctx: Ctx) => Promise<Outcome>> = {
   // The documents listed in the agreed version, snapshotted once. D3 NEVER → no handover ("při nejasnosti nepředat").
   async PACKAGE(ctx) {
-    if (ctx.type === "COLLECT" && !(await agencyMayEnter(ctx))) return { failed: "ENTRY_RULE" };
+    const entry = ctx.type === "COLLECT" ? await agencyEntry(ctx) : null;
+    if (ctx.type === "COLLECT" && !entry) return { failed: "ENTRY_RULE" };
     if ((await config("d3", ctx.environment)).revealPartiesAt === "NEVER") return { failed: "PARTIES_NOT_REVEALED" };
     await db.handoverPackage.createMany({ data: { dealId: ctx.dealId, docVersionIds: ctx.terms.packageDocVersionIds, fields: [] }, skipDuplicates: true });
     const pkg = await db.handoverPackage.findUniqueOrThrow({ where: { dealId: ctx.dealId }, select: { id: true } });
-    return { done: { handoverPackageId: pkg.id } };
+    return { done: { handoverPackageId: pkg.id, ...(entry && { entry }) } };
   },
-  // Sandbox QES stands in for the signed contract of the agreed version (the mandate and assignment
-  // contracts themselves come with C03 and the SELL handover ticket); a signed upload waits for it.
+  // Sandbox QES signs the contract of the agreed version: for COLLECT the mandate contract (C03); the
+  // SELL assignment contract comes with its handover ticket. Without the sandbox a signed upload waits.
   async CONTRACT(ctx) {
     const d2 = await config("d2", ctx.environment);
     if (d2.contractSignature !== "SANDBOX_QES") return { waiting: "SIGNED_CONTRACT_UPLOAD" };
-    return { done: { method: "SANDBOX_QES", dealVersionId: ctx.agreedVersionId } };
+    const mandate = ctx.type === "COLLECT" ? await signedMandate(ctx) : {};
+    return { done: { method: "SANDBOX_QES", dealVersionId: ctx.agreedVersionId, ...mandate } };
   },
   // One invoice per FeeCharge of the deal; the charge's ID is the idempotency key, so a retry after an
   // outage (or after a lost response) never issues a second invoice.

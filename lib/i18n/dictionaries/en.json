@@ -419,7 +419,9 @@
       "invoiceTitle": "Commission invoice",
       "invoiceNumber": "Invoice no.",
       "invoiceLink": "View invoice",
-      "settledBanner": "This case has been settled — the commission invoice is available below."
+      "settledBanner": "This case has been settled — the commission invoice is available below.",
+      "package": "Handover package",
+      "paymentRef": "Payment reference (e.g. variable symbol)"
     },
     "offer": {
       "title": "Collection offer",
@@ -429,7 +431,9 @@
       "status": "Status",
       "version": "Version",
       "refused": "The action is not possible ({code}).",
-      "update": "Change proposal"
+      "update": "Change proposal",
+      "handover": "Case handover",
+      "openCases": "Open the cases you took over"
     }
   },
   "admin": {
@@ -1096,7 +1100,8 @@
           "DEBTOR_NOTICE": "Debtor notice",
           "SETTLEMENT": "Settlement",
           "INSTALLMENT_PLAN": "Instalment plan",
-          "PAYMENT_RECEIPT": "Payment receipt"
+          "PAYMENT_RECEIPT": "Payment receipt",
+          "AGENCY_MANDATE": "Agency mandate contract"
         },
         "version": "Document version",
         "upload": {

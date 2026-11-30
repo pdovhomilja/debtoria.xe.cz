@@ -7,7 +7,9 @@ import { env } from "@/lib/env";
 import { guard } from "@/lib/services/guard";
 import { placeBid } from "@/lib/services/marketplace";
 import { expressInterest } from "@/lib/services/offers";
-import { proposeTerms } from "@/lib/services/deals";
+import { approveDeal, proposeTerms } from "@/lib/services/deals";
+import { runHandover } from "@/lib/services/handover";
+import { billingProvider } from "@/lib/providers";
 import { collectInput } from "@/app/[locale]/(panel)/panel/_offers/collect-terms";
 
 export async function placeBidAction(formData: FormData): Promise<void> {
@@ -47,5 +49,19 @@ export async function proposeOnOfferAction(formData: FormData): Promise<void> {
   const ch = await expressInterest(user.id, agency.organizationId, offerId, env.APP_ENV);
   if (!ch.ok) redirect(`${back}?refused=${ch.code}`);
   const result = await proposeTerms(user.id, agency.organizationId, ch.channelId, collectInput(formData), env.APP_ENV);
+  redirect(result.ok ? back : `${back}?refused=${result.code}`);
+}
+
+// The agency approves (or, second, confirms) the exact version shown (C03). The confirmation that
+// agrees the deal starts the handover right away, as on the owner's deal screen (A18).
+export async function approveOnOfferAction(formData: FormData): Promise<void> {
+  const { user, agency } = await requireAgency();
+  const str = (k: string) => String(formData.get(k) ?? "");
+  const locale = str("locale") || "cs";
+  const back = `/${locale}/agency/listings/${encodeURIComponent(str("offerId"))}`;
+  const allowed = await guard(user.id, "deal.approve", { kind: "channel", channelId: str("channelId"), orgId: agency.organizationId });
+  if (!allowed.ok) redirect(`${back}?refused=${allowed.code}`);
+  const result = await approveDeal(user.id, agency.organizationId, str("dealVersionId"), env.APP_ENV, str("idempotencyKey") || undefined);
+  if (result.ok && result.status === "AGREED") await runHandover(user.id, agency.organizationId, str("dealId"), env.APP_ENV, billingProvider());
   redirect(result.ok ? back : `${back}?refused=${result.code}`);
 }

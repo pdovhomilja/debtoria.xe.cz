@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { buildRedactedListing } from "@/lib/domain/listing-view";
 import { readOffer } from "@/lib/services/offers";
-import { ownProposal } from "@/lib/services/deals";
+import { ownProposal, readConfirmation } from "@/lib/services/deals";
+import { readHandover } from "@/lib/services/handover";
 import { Card } from "@/components/ui";
 import { placeBidAction } from "./actions";
 import { AgencyOffer } from "./offer";
@@ -26,7 +27,20 @@ export default async function AgencyListingDetailPage({
   if (offer.ok && offer.offer.type === "COLLECT") {
     const { refused } = await searchParams;
     const proposal = await ownProposal(user.id, agency.organizationId, id);
-    return <AgencyOffer offer={offer.offer} proposal={proposal} refused={typeof refused === "string" ? refused : undefined} dict={dict} locale={locale} />;
+    // C03: the agency approves or confirms its deal here and follows the handover.
+    const confirmation = proposal ? await readConfirmation(user.id, agency.organizationId, proposal.dealId, env.APP_ENV) : null;
+    const handover = proposal ? await readHandover(user.id, agency.organizationId, proposal.dealId) : null;
+    return (
+      <AgencyOffer
+        offer={offer.offer}
+        proposal={proposal}
+        confirmation={confirmation?.ok ? confirmation.screen : null}
+        handover={handover?.ok ? handover.handover : null}
+        refused={typeof refused === "string" ? refused : undefined}
+        dict={dict}
+        locale={locale}
+      />
+    );
   }
 
   const listing = await db.caseListing.findUnique({

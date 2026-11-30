@@ -1,25 +1,33 @@
 import type { Locale } from "@/lib/i18n/locales";
 import { t, type Dict } from "@/lib/i18n/t";
 import type { OfferView } from "@/lib/domain/offer-projection";
-import type { ownProposal } from "@/lib/services/deals";
+import { randomUUID } from "node:crypto";
+import Link from "next/link";
+import type { ConfirmationScreen, ownProposal } from "@/lib/services/deals";
+import type { HandoverResult } from "@/lib/services/handover";
 import { Badge, Card } from "@/components/ui";
 import { Summary } from "@/app/[locale]/(panel)/panel/_offers/offer-pages";
 import { CollectTermsFields, collectRows } from "@/app/[locale]/(panel)/panel/_offers/collect-terms";
-import { proposeOnOfferAction } from "./actions";
+import { approveOnOfferAction, proposeOnOfferAction } from "./actions";
 
 const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
 
 // A COLLECT offer on the agency's side (C02): the U0 summary, the agency's current proposal and the
-// form that proposes (or changes) its terms in its channel.
+// form that proposes (or changes) its terms in its channel. C03: the approval or final confirmation of
+// the current version, then the handover's status and the way to the case it took over.
 export function AgencyOffer({
   offer,
   proposal,
+  confirmation,
+  handover,
   refused,
   dict,
   locale,
 }: {
   offer: OfferView;
   proposal: Awaited<ReturnType<typeof ownProposal>>;
+  confirmation: ConfirmationScreen | null;
+  handover: HandoverResult | null;
   refused?: string;
   dict: Dict;
   locale: Locale;
@@ -51,6 +59,45 @@ export function AgencyOffer({
               </div>
             ))}
           </dl>
+        </Card>
+      ) : null}
+      {open && confirmation ? (
+        <Card>
+          <div className="flex flex-col gap-3 text-sm">
+            <p data-completes={confirmation.completesDeal ? "yes" : "no"}>
+              {t(dict, `panel.deal.${confirmation.stale ? "changed" : confirmation.approved.mine ? "approvedMine" : confirmation.completesDeal ? "completes" : "firstApproval"}`, {}, locale)}
+            </p>
+            {!confirmation.approved.mine && !confirmation.stale ? (
+              <form action={approveOnOfferAction}>
+                <input type="hidden" name="locale" value={locale} />
+                <input type="hidden" name="offerId" value={offer.id} />
+                <input type="hidden" name="dealId" value={confirmation.dealId} />
+                <input type="hidden" name="channelId" value={confirmation.channelId} />
+                <input type="hidden" name="dealVersionId" value={confirmation.version.id} />
+                {/* One key per rendered screen: a double click or a resend is the same confirmation (A16). */}
+                <input type="hidden" name="idempotencyKey" value={randomUUID()} />
+                <button type="submit" className={BUTTON}>
+                  {t(dict, `panel.deal.${confirmation.completesDeal ? "confirm" : "approve"}`, { n: confirmation.version.n }, locale)}
+                </button>
+              </form>
+            ) : null}
+          </div>
+        </Card>
+      ) : null}
+      {handover ? (
+        <Card>
+          <div className="flex flex-col gap-2 text-sm" data-handover={handover.status}>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[11px] uppercase tracking-[0.14em] text-ink/70">{tr("handover")}</span>
+              <Badge tone={handover.status === "BLOCKED" ? "warning" : "default"}>{t(dict, `panel.deal.handover.status.${handover.status}`, {}, locale)}</Badge>
+            </div>
+            {handover.lastError ? <p className="text-signal">{t(dict, "panel.deal.handover.error", { error: handover.lastError }, locale)}</p> : null}
+            {handover.status === "DONE" ? (
+              <Link href={`/${locale}/agency/cases`} className="self-start hover:text-accent">
+                {tr("openCases")} <span aria-hidden>→</span>
+              </Link>
+            ) : null}
+          </div>
         </Card>
       ) : null}
       {open ? (

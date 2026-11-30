@@ -1,11 +1,44 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
-import { dealWorld, type DealWorld } from "./deal-setup";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FakeBillingProvider } from "@/lib/providers/fakes/billing";
+import { dealOnCase, dealWorld, type DealWorld } from "./deal-setup";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", async () => ({ env: (await import("./channel-setup")).appEnv }));
+// MinIO is the outside boundary: an in-memory bucket stands in for it (the mandate contract, the package files).
+const bucket = vi.hoisted(() => new Map<string, { content: Buffer; contentType: string }>());
+vi.mock("@/lib/providers/storage", () => ({
+  storage: {
+    put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }),
+    get: async (key: string) => {
+      const o = bucket.get(key);
+      if (!o) throw Object.assign(new Error("no such key"), { code: "NoSuchKey" });
+      return o;
+    },
+  },
+}));
+let sessionCookie: string | undefined;
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
+}));
 
 const { proposeTerms, approveDeal, confirmDeal } = await import("@/lib/services/deals");
+const { runHandover } = await import("@/lib/services/handover");
+const { downloadDocumentVersion } = await import("@/lib/services/documents");
+const { agencyWorkspaceAdmits } = await import("@/lib/services/agency-workspace");
+const { logAction } = await import("@/lib/services/collection");
+const { default: WorkspacePage } = await import("@/app/[locale]/agency/cases/[id]/page");
+const { default: ListingPage } = await import("@/app/[locale]/agency/listings/[id]/page");
+
+const listing = async (userId: string, id: string) => {
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  return renderToStaticMarkup(await ListingPage({ params: Promise.resolve({ locale: "cs", id }), searchParams: Promise.resolve({}) } as never));
+};
+const workspace = async (userId: string, id: string) => {
+  sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+  return renderToStaticMarkup(await WorkspacePage({ params: Promise.resolve({ locale: "cs", id }) } as never));
+};
 
 let w: DealWorld;
 let dealId: string;
@@ -62,4 +95,134 @@ describe("T16 deal and exactly one fee", () => {
     expect(audit[0]).toMatchObject({ actorId: f.B.user.id, actingForOrgId: f.B.org.id, identityVerificationId: expect.any(String), representationId: expect.any(String) });
   });
 
+});
+
+// C03: the agency side of T16. A COLLECT deal of A with the approved agency X: one deal agreed, one
+// 1 000 Kč fee, the mandate contract generated from the agreed version and signed in the sandbox, and
+// after the handover X's work screen opens on exactly the package.
+describe("T16 agency: COLLECT handover", () => {
+  let caseId: string;
+  let dealId: string;
+  let v2: string;
+  let inPackage: string;
+  let outside: string;
+
+  beforeAll(async () => {
+    const { f } = w;
+    await db.config.upsert({
+      where: { key_environment: { key: "d2", environment: "sandbox" } },
+      update: {},
+      create: { key: "d2", environment: "sandbox", status: "TEST", value: { bindingMoment: "SECOND_APPROVAL", feePaidBeforeU3: false, purchasePriceBeforeU3: true, contractSignature: "SANDBOX_QES", completionVerifiedBy: "SUPPORT" } },
+    });
+    caseId = (
+      await db.case.create({
+        data: { reference: "CZ-C03-1", ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "5000.00", currency: "CZK", manageStage: "LAWSUIT_DRAFTED" },
+        select: { id: true },
+      })
+    ).id;
+    const doc = async (version: number) => {
+      const objectKey = `cases/${caseId}/c03-v${version}.pdf`;
+      bucket.set(objectKey, { content: Buffer.from(`pdf ${version}`), contentType: "application/pdf" });
+      const row = await db.documentVersion.create({
+        data: { caseId, docType: "INVOICE", version, authorUserId: f.A.user.id, authorRole: "OWNER", purpose: "test", visibility: "SHARED_REDACTED", origin: "REDACTED_FLATTENED", reviewedAt: new Date(), objectKey, sha256: "0".repeat(64) },
+        select: { id: true },
+      });
+      return row.id;
+    };
+    inPackage = await doc(1);
+    outside = await doc(2);
+
+    await dealOnCase(db, caseId, f.A, f.X); // X proposes 20 %
+    const ch = await db.channel.findFirstOrThrow({ where: { offer: { caseId }, counterpartyOrgId: f.X.org.id } });
+    const p = await proposeTerms(f.A.user.id, f.A.org.id, ch.id, { commissionPct: "20", scope: "AMICABLE", durationDays: 90, packageDocVersionIds: [inPackage] }, "sandbox");
+    if (!p.ok) throw new Error(p.code);
+    v2 = p.versionId;
+    expect(await approveDeal(f.A.user.id, f.A.org.id, v2, "sandbox")).toMatchObject({ ok: true });
+    const agreed = await confirmDeal(f.X.user.id, f.X.org.id, v2, "c03-agree", "sandbox");
+    if (!agreed.ok) throw new Error(agreed.code);
+    dealId = agreed.dealId;
+    expect(await runHandover(f.X.user.id, f.X.org.id, dealId, "sandbox", new FakeBillingProvider())).toMatchObject({ ok: true, status: "DONE" });
+  });
+
+  it("one agreed deal, one 1 000 Kč fee for the owner, the mandate right and AWARDED; no Award row", async () => {
+    const { f } = w;
+    expect(await db.deal.findMany({ where: { offer: { caseId }, agreedVersionId: { not: null } }, select: { id: true, status: true } })).toEqual([{ id: dealId, status: "HANDED_OVER" }]);
+    const fees = await db.feeCharge.findMany({ where: { dealId }, select: { payerOrgId: true, amount: true, currency: true } });
+    expect(fees.map((c) => ({ ...c, amount: c.amount.toFixed(2) }))).toEqual([{ payerOrgId: f.A.org.id, amount: "1000.00", currency: "CZK" }]);
+    expect(await db.caseRight.findMany({ where: { caseId, kind: "AGENCY_MANDATE" }, select: { orgId: true, sourceDealId: true, revokedAt: true } })).toEqual([
+      { orgId: f.X.org.id, sourceDealId: dealId, revokedAt: null },
+    ]);
+    expect((await db.case.findUniqueOrThrow({ where: { id: caseId } })).collectionStatus).toBe("AWARDED");
+    expect(await db.award.count({ where: { caseId } })).toBe(0);
+  });
+
+  it("the mandate contract is generated from the agreed version and signed by both approvers in the sandbox", async () => {
+    const { f } = w;
+    const docs = await db.generatedDocument.findMany({ where: { caseId, type: "AGENCY_MANDATE" } });
+    expect(docs).toHaveLength(1);
+    expect(docs[0].inputs).toMatchObject({ dealVersionId: v2 });
+    const html = bucket.get(docs[0].objectKey)!.content.toString("utf8");
+    for (const text of ["CZ-C03-1", f.A.org.legalName, f.X.org.legalName, "20.00 %"]) expect(html).toContain(text);
+
+    const request = await db.signatureRequest.findFirstOrThrow({ where: { documentId: docs[0].id }, include: { signatures: true } });
+    expect(request.status).toBe("SIGNED");
+    expect(request.signatures.map((s) => [s.signerRole, s.signerUserId, s.status]).sort()).toEqual([
+      ["agency", f.X.user.id, "SIGNED"],
+      ["creditor", f.A.user.id, "SIGNED"],
+      ["platform", null, "SIGNED"],
+    ]);
+    const h = await db.handover.findUniqueOrThrow({ where: { dealId } });
+    expect((h.steps as { key: string; ref?: object }[]).find((s) => s.key === "CONTRACT")?.ref).toEqual({
+      method: "SANDBOX_QES",
+      dealVersionId: v2,
+      generatedDocumentId: docs[0].id,
+      signatureRequestId: request.id,
+    });
+  });
+
+  it("X reads exactly the package: the listed version opens, the other version of the case does not, nor for Y", async () => {
+    const { f } = w;
+    expect(await downloadDocumentVersion(f.X.user.id, inPackage, "sandbox")).toMatchObject({ ok: true });
+    expect(await downloadDocumentVersion(f.X.user.id, outside, "sandbox")).toMatchObject({ ok: false });
+    expect(await downloadDocumentVersion(f.Y.user.id, inPackage, "sandbox")).toMatchObject({ ok: false });
+  });
+
+  it("the work screen /agency/cases/[id] admits by the right: X sees the package, Y gets nothing", async () => {
+    const { f } = w;
+    expect(await agencyWorkspaceAdmits(f.X.user.id, caseId)).toBe(true);
+    expect(await agencyWorkspaceAdmits(f.Y.user.id, caseId)).toBe(false);
+    const html = await workspace(f.X.user.id, caseId);
+    expect(html).toContain(`/api/doc/${inPackage}`);
+    expect(html).not.toContain(outside);
+    await expect(workspace(f.Y.user.id, caseId)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+  });
+
+  it("the existing collection flow runs on the right: X logs an action (AWARDED → IN_COLLECTION), Y is refused", async () => {
+    const { f } = w;
+    const x = await db.agency.findUniqueOrThrow({ where: { organizationId: f.X.org.id } });
+    const y = await db.agency.findUniqueOrThrow({ where: { organizationId: f.Y.org.id } });
+    await expect(logAction({ caseId, agencyId: y.id, type: "note", outcome: "x" })).rejects.toThrow();
+    await logAction({ caseId, agencyId: x.id, type: "call", outcome: "debtor reached" });
+    expect(await db.collectionAction.count({ where: { caseId, agencyId: x.id } })).toBe(1);
+    expect((await db.case.findUniqueOrThrow({ where: { id: caseId } })).collectionStatus).toBe("IN_COLLECTION");
+  });
+
+  it("the agency's offer page: the final confirmation once A approved, then the handover status", async () => {
+    const { f } = w;
+    const fresh = await db.case.create({
+      data: { reference: "CZ-C03-2", ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "800.00", currency: "CZK", manageStage: "LAWSUIT_DRAFTED" },
+      select: { id: true },
+    });
+    const version = await dealOnCase(db, fresh.id, f.A, f.X);
+    const offer = await db.offer.findFirstOrThrow({ where: { caseId: fresh.id, type: "COLLECT" } });
+    expect(await listing(f.X.user.id, offer.id)).toContain('data-completes="no"');
+    expect(await approveDeal(f.A.user.id, f.A.org.id, version, "sandbox")).toMatchObject({ ok: true });
+    const html = await listing(f.X.user.id, offer.id);
+    expect(html).toContain('data-completes="yes"');
+    expect(html).toContain(`value="${version}"`);
+    const agreed = await confirmDeal(f.X.user.id, f.X.org.id, version, "c03-page", "sandbox");
+    if (!agreed.ok) throw new Error(agreed.code);
+    await runHandover(f.X.user.id, f.X.org.id, agreed.dealId, "sandbox", new FakeBillingProvider());
+    expect(await listing(f.X.user.id, offer.id)).toContain('data-handover="DONE"');
+  });
 });

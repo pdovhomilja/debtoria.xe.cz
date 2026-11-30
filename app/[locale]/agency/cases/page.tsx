@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n/t";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { requireAgency } from "@/lib/authz";
 import { db } from "@/lib/db";
+import { collectionState } from "@/lib/services/agency-workspace";
 import { Badge, Table, statusTone } from "@/components/ui";
 
 const COUNTED_PAYMENT_STATUSES = new Set(["RECEIVED", "RECONCILED"]);
@@ -17,9 +18,9 @@ export default async function AgencyCasesPage({ params }: PageProps<"/[locale]/a
   const dict = await getDictionary(locale);
 
   const cases = await db.case.findMany({
-    where: { award: { agencyId: agency.id } },
-    include: { award: true, debtor: true, payments: true },
-    orderBy: { award: { awardedAt: "desc" } },
+    where: { deletedAt: null, rights: { some: { orgId: agency.organizationId, kind: "AGENCY_MANDATE", revokedAt: null } } },
+    include: { debtor: true, payments: true, rights: { where: { orgId: agency.organizationId, kind: "AGENCY_MANDATE", revokedAt: null }, select: { grantedAt: true } } },
+    orderBy: { updatedAt: "desc" },
   });
 
   return (
@@ -56,9 +57,9 @@ export default async function AgencyCasesPage({ params }: PageProps<"/[locale]/a
                     <td className="font-mono">{fmtMoney(c.amount.toString(), c.currency, locale)}</td>
                     <td className="font-mono">{fmtMoney((recoveredCents / 100).toFixed(2), c.currency, locale)}</td>
                     <td>
-                      <Badge tone={statusTone(c.status)}>{t(dict, `common.status.${c.status}`, {}, locale)}</Badge>
+                      <Badge tone={statusTone(collectionState(c) ?? c.status)}>{t(dict, `common.status.${collectionState(c) ?? c.status}`, {}, locale)}</Badge>
                     </td>
-                    <td className="font-mono">{c.award ? fmtDate(c.award.awardedAt, locale) : "—"}</td>
+                    <td className="font-mono">{c.rights[0] ? fmtDate(c.rights[0].grantedAt, locale) : "—"}</td>
                     <td>
                       <Link href={`/${locale}/agency/cases/${c.id}`} className="hover:text-accent">
                         {t(dict, "agency.cases.open", {}, locale)} <span aria-hidden>→</span>

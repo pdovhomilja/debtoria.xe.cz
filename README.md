@@ -137,11 +137,13 @@ counterparty. `/admin/ucetnictvi` (admin and support) shows counts and sums per 
 currency, read-only.
 
 A case reaches the marketplace as an `Offer` (U0, `lib/services/offers.ts`): type `COLLECT`
-(VYMÁHAT) or `SELL` (PRODAT), status `DRAFT → PUBLISHED → CLOSED`, at most one open offer per case
-and type (partial unique index). `publishOffer` is the owner's action: SELL needs the verified
+(VYMÁHAT) or `SELL` (PRODAT), status `DRAFT → PUBLISHED → CLOSED` (`lib/domain/offer-machine.ts`), at
+most one open offer per case and type (partial unique index); concurrent publishes return the same
+offer and concurrent closes are a no-op. `publishOffer` is the owner's action: SELL needs the verified
 acting person (identity + representation), COLLECT only the owner role until C01 adds the D4 entry
 rule; a worker is refused. Its `summary` is built by whitelist in `lib/domain/offer-projection.ts`
-and passes the same whitelist again on every read: amount band, days past due, claim type
+and passes the same whitelist again on every read: amount band, days past due (counted
+from the due date, 0 while the claim is not yet due), claim type
 (`debtorKind`), the debtor's district (only `address.district`; there is no fallback to city or
 street, and today's case form records only a city, so the district shows "neuvedeno"), dispute
 state and evidence level (`DISPUTED` if disputed, `DOCUMENTED` if the case has evidence or document

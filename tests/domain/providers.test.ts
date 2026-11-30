@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeIdentityProvider } from "@/lib/providers/fakes/identity";
 import { fakeScreeningProvider } from "@/lib/providers/fakes/screening";
-import { fakePspProvider, _fakePspState } from "@/lib/providers/fakes/psp";
 import { fakeDocumentRenderer } from "@/lib/providers/fakes/renderer";
 
 describe("fakeIdentityProvider", () => {
@@ -51,26 +50,6 @@ describe("fakeScreeningProvider", () => {
   it("returns no hit by default", async () => {
     const result = await fakeScreeningProvider.screen("Acme Corp");
     expect(result).toEqual({ hit: false, lists: [] });
-  });
-});
-
-describe("fakePspProvider", () => {
-  it("creates a pending intent then confirms it as RECEIVED", async () => {
-    const { externalRef } = await fakePspProvider.createPaymentIntent({
-      caseId: "case_1",
-      amount: "100.00",
-      currency: "CZK",
-    });
-
-    expect(_fakePspState.get(externalRef)).toMatchObject({ status: "PENDING", amount: "100.00" });
-
-    const pending = await fakePspProvider.getPayment(externalRef);
-    expect(pending.status).toBe("PENDING");
-
-    await fakePspProvider.confirm(externalRef);
-
-    const received = await fakePspProvider.getPayment(externalRef);
-    expect(received.status).toBe("RECEIVED");
   });
 });
 

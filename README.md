@@ -194,6 +194,23 @@ shareable) or rejects it (superseded, never shareable). Only approved copies can
 be attached in a channel (`SHAREABLE_REDACTED` in `lib/domain/visibility.ts`). Audit rows:
 `document.redacted`, `document.redaction.open/APPROVED/REJECTED`.
 
+Deals (A15, `lib/services/deals.ts`, rules in `lib/domain/deal-machine.ts` and
+`lib/domain/deal-terms.ts`, page `/panel/dohoda/[id]`): either side's owner proposes terms in a channel
+("Navrhnout dohodu": SELL a price, COLLECT the agency's commission, plus the handover package and the
+document versions of the case the terms rely on). Each `DealVersion` holds the full terms (case
+reference and balance, both firms, price or commission, package, effectiveness conditions, documents,
+the fee schedule and each payer's amount) and `termsHash`, the sha256 of their canonical JSON. The terms
+are rebuilt from the live case, firms and `Config.d1` (which `FeeSchedule` version per deal type; default
+1, migration `deals`) on every proposal, read and approval: any difference writes version n+1, puts the
+deal back to `NEGOTIATING` and earlier approvals stop counting (an `Approval` counts only on the current
+version; approving an older one → `STALE_VERSION`). The first approval of a version (identity and
+representation verified) → `AWAITING_COUNTERPARTY`; the second side's final confirmation arrives with
+A16 (now `NOT_IMPLEMENTED`), so nothing is agreed or charged yet and chat messages never agree anything.
+The confirmation screen shows every term from the reader's side, the other firm as `ID-xxxxxx` plus its
+legal name when `Config.d3.revealPartiesAt = U2_CONFIRMATION`, and whether this click completes the deal.
+`DealVersion` and `Approval` rows are append-only (DB trigger). Audit rows: `deal.version`,
+`deal.approve`.
+
 ## Demo accounts
 
 All seeded by `pnpm db:seed` (safe to re-run — it's idempotent, keyed by these fixed emails).

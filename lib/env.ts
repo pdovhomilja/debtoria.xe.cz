@@ -14,8 +14,13 @@ const envSchema = z.object({
   PROVIDER_BILLING: z.enum(["fake", "stripe"]).default("fake"),
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  // Document renderer (B07): stored HTML by default; "gotenberg" renders PDFs and needs GOTENBERG_URL.
+  PROVIDER_RENDERER: z.enum(["html", "gotenberg"]).default("html"),
+  GOTENBERG_URL: z.string().optional(),
 }).refine((e) => e.PROVIDER_BILLING !== "stripe" || (e.STRIPE_SECRET_KEY && e.STRIPE_WEBHOOK_SECRET), {
   message: "PROVIDER_BILLING=stripe needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET",
+}).refine((e) => e.PROVIDER_RENDERER !== "gotenberg" || e.GOTENBERG_URL, {
+  message: "PROVIDER_RENDERER=gotenberg needs GOTENBERG_URL",
 });
 
 export const env = envSchema.parse(process.env);

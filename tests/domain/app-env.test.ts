@@ -56,3 +56,23 @@ describe("PROVIDER_BILLING (B03)", () => {
     expect((await loadEnv(undefined)).PROVIDER_BILLING).toBe("stripe");
   });
 });
+
+describe("PROVIDER_RENDERER (B07)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    for (const [k, v] of Object.entries(required)) vi.stubEnv(k, v);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("defaults to the HTML renderer", async () => {
+    expect((await loadEnv(undefined)).PROVIDER_RENDERER).toBe("html");
+  });
+
+  it("gotenberg without GOTENBERG_URL refuses to start", async () => {
+    vi.stubEnv("PROVIDER_RENDERER", "gotenberg");
+    await expect(loadEnv(undefined)).rejects.toThrow(/GOTENBERG_URL/);
+    vi.resetModules();
+    vi.stubEnv("GOTENBERG_URL", "http://gotenberg:3000");
+    expect((await loadEnv(undefined)).PROVIDER_RENDERER).toBe("gotenberg");
+  });
+});

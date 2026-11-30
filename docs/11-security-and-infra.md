@@ -19,8 +19,10 @@ evidence), payment/financial records, credentials, audit trail.
 
 ## 2. AuthN / AuthZ
 
-- **Authentication:** secure sessions; **MFA mandatory for Admin and Agency**, offered to
-  creditors; strong password policy; rate‑limited login; breach‑password checks.
+- **Authentication:** secure sessions; strong password policy; rate‑limited login; breach‑password checks.
+  **MFA (TOTP, v1 E03)** is required per action, not per role: every binding action (approve, order,
+  plan, binding offer, U1 grant/accept, attorney order), publishing an offer, and every support
+  action. Recovery codes are single use; 5 wrong codes lock the factor for 15 minutes.
 - **Authorization:** **RBAC** (Creditor / Agency / Admin / Support) **plus per‑resource ownership
   checks on every query** — never rely on role alone. Deny‑by‑default.
 - **Pre‑award redaction:** debtor PII is not returned to agencies until award — enforce at the
@@ -95,7 +97,7 @@ Never copy production PII downstream. Feature flags gate country/feature rollout
 
 ## 9. Security checklist (pre‑launch)
 
-- [ ] MFA enforced for admin + agency.
+- [x] MFA enforced for support/admin actions and every binding action (E03).
 - [ ] Per‑resource authorization tests (tenant isolation) green.
 - [ ] Pre‑award PII redaction verified.
 - [ ] Encryption at rest (DB + MinIO) + column encryption for sensitive fields.

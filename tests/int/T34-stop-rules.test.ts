@@ -122,6 +122,56 @@ describe("T34 payment and dispute stop the reminder sequence", () => {
     expect(await dispatchesOf(caseId)).toBe(1);
   });
 
+  it("a resume after a dispute that outlasted every step: one SMS per resume, the rest 7 and 14 days later", async () => {
+    const caseId = await reminderCase();
+    const sms = new FakeSmsProvider();
+    const start = new Date();
+    await activateReminders(f.A.user.id, caseId, "sandbox", start);
+    await db.case.update({ where: { id: caseId }, data: { disputeState: "DISPUTED" } });
+    for (const d of [0, 7, 14]) await runDueJobs("sandbox", { now: new Date(start.getTime() + d * DAY), sms });
+    expect((await jobsOf(caseId)).map((j) => j.status)).toEqual(["PAUSED", "PAUSED", "PAUSED"]);
+
+    const resumedAt = new Date(start.getTime() + 20 * DAY);
+    expect(await resumeAfterDispute(f.A.user.id, caseId, "spor vyřešen", "sandbox", resumedAt)).toEqual({ ok: true });
+    await runDueJobs("sandbox", { now: resumedAt, sms });
+    await runDueJobs("sandbox", { now: new Date(resumedAt.getTime() + 5 * 60_000), sms });
+
+    expect(await dispatchesOf(caseId)).toBe(1);
+    const jobs = await jobsOf(caseId);
+    expect(jobs.map((j) => j.status)).toEqual(["DONE", "PENDING", "PENDING"]);
+    expect(jobs.map((j) => j.runAt.getTime() - resumedAt.getTime())).toEqual([0, 7 * DAY, 14 * DAY]);
+  });
+
+  it("a tick after a long cron outage sends one step, the next ones keep their spacing", async () => {
+    const caseId = await reminderCase();
+    const sms = new FakeSmsProvider();
+    const start = new Date();
+    await activateReminders(f.A.user.id, caseId, "sandbox", start);
+
+    const late = new Date(start.getTime() + 30 * DAY);
+    await runDueJobs("sandbox", { now: late, sms });
+
+    expect(await dispatchesOf(caseId)).toBe(1);
+    const jobs = await jobsOf(caseId);
+    expect(jobs.map((j) => j.status)).toEqual(["DONE", "PENDING", "PENDING"]);
+    expect(jobs.slice(1).map((j) => j.runAt.getTime() - late.getTime())).toEqual([7 * DAY, 14 * DAY]);
+  });
+
+  it("two ticks in parallel after a long cron outage: still one step per case", async () => {
+    const caseId = await reminderCase();
+    const start = new Date();
+    await activateReminders(f.A.user.id, caseId, "sandbox", start);
+    const sms = new FakeSmsProvider();
+    const send = sms.send.bind(sms);
+    sms.send = async (m) => (await new Promise((r) => setTimeout(r, 200)), send(m));
+
+    const late = new Date(start.getTime() + 30 * DAY);
+    await Promise.all([runDueJobs("sandbox", { now: late, sms }), runDueJobs("sandbox", { now: late, sms })]);
+
+    expect(await dispatchesOf(caseId)).toBe(1);
+    expect((await jobsOf(caseId)).map((j) => j.status)).toEqual(["DONE", "PENDING", "PENDING"]);
+  });
+
   it("the same payment event twice: one DebtorPayment", async () => {
     const caseId = await reminderCase();
     const first = await pay(caseId, "100.00", "t34-same");

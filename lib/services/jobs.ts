@@ -16,11 +16,19 @@ export async function runDueJobs(environment: AppEnvironment, deps: { now?: Date
   const due = await db.job.findMany({ where: { status: "PENDING", runAt: { lte: now } }, orderBy: { runAt: "asc" }, take: BATCH, select: { id: true, kind: true, caseId: true, idempotencyKey: true } });
   const result: TickResult = { DONE: 0, CANCELLED: 0, PAUSED: 0, FAILED: 0 };
   for (const job of due) {
-    const claimed = await db.job.updateMany({ where: { id: job.id, status: "PENDING" }, data: { status: "RUNNING" } });
-    if (claimed.count === 0) continue;
+    // Under the Case lock, one step of a case at a time: a parallel tick skips the case while a step
+    // runs, and the sent step re-dates the next ones before it ends (respace in reminders.ts).
+    const claimed = await db.$transaction(async (tx) => {
+      if (job.caseId) {
+        await tx.$queryRaw`SELECT 1 FROM "Case" WHERE id = ${job.caseId} FOR UPDATE`;
+        if (await tx.job.count({ where: { caseId: job.caseId, status: "RUNNING" } })) return 0;
+      }
+      return (await tx.job.updateMany({ where: { id: job.id, status: "PENDING", runAt: { lte: now } }, data: { status: "RUNNING" } })).count;
+    });
+    if (claimed === 0) continue;
     let outcome: { status: keyof TickResult; lastError?: string };
     try {
-      outcome = await runReminderJob(job, environment, deps.sms);
+      outcome = await runReminderJob(job, environment, deps.sms, now);
     } catch (e) {
       // The error name only: messages may quote debtor data (logs stay PII-free, docs/11).
       console.error(`[jobs] ${job.kind} ${job.id} failed: ${(e as Error).name}`);

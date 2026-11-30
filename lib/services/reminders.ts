@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AppEnvironment, JobStatus } from "@prisma/client";
+import type { AppEnvironment, JobStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auditTx } from "@/lib/audit";
 import { fakeSmsProvider } from "@/lib/providers/fakes/sms";
@@ -17,6 +17,22 @@ const DAY = 86_400_000;
 export const REMINDER_STEP_DAYS = [0, 7, 14];
 
 const stepKey = (caseId: string, step: number) => `reminders:${caseId}:${step}`;
+const stepOf = (key: string) => Number(key.slice(key.lastIndexOf(":") + 1));
+
+// Keeps the sequence's spacing for the case's PENDING steps: after a sent step (`sent`), the next one
+// goes no earlier than its gap from `now`; on a resume (no `sent`) the first remaining step is due now.
+// So a long dispute or a cron outage never sends several steps at once.
+async function respace(client: Prisma.TransactionClient, caseId: string, now: Date, sent?: number) {
+  const jobs = await client.job.findMany({ where: { caseId, kind: "REMINDER_SMS", status: "PENDING" }, select: { id: true, runAt: true, idempotencyKey: true } });
+  let prev = sent === undefined ? null : { step: sent, at: now };
+  for (const j of jobs.sort((a, b) => stepOf(a.idempotencyKey) - stepOf(b.idempotencyKey))) {
+    const step = stepOf(j.idempotencyKey);
+    const earliest = prev ? prev.at.getTime() + (REMINDER_STEP_DAYS[step] - REMINDER_STEP_DAYS[prev.step]) * DAY : now.getTime();
+    const runAt = new Date(Math.max(j.runAt.getTime(), earliest));
+    if (runAt.getTime() !== j.runAt.getTime()) await client.job.update({ where: { id: j.id }, data: { runAt } });
+    prev = { step, at: runAt };
+  }
+}
 
 const CURRENT_REMINDER = { docType: "reminder", supersededAt: null } as const;
 
@@ -68,11 +84,15 @@ export async function runReminderJob(
   job: { caseId: string | null; idempotencyKey: string },
   environment: AppEnvironment,
   sms: SmsProvider = fakeSmsProvider,
+  now = new Date(),
 ): Promise<{ status: Exclude<JobStatus, "PENDING" | "RUNNING">; lastError?: string }> {
   const v = job.caseId ? await db.documentVersion.findFirst({ where: { caseId: job.caseId, ...CURRENT_REMINDER }, select: { id: true } }) : null;
   if (!v) return { status: "FAILED", lastError: "NOT_SENDABLE" };
   const r = await sendAutomaticSms(v.id, job.idempotencyKey, environment, sms);
-  if (r.ok) return { status: "DONE" };
+  if (r.ok) {
+    await respace(db, job.caseId!, now, stepOf(job.idempotencyKey));
+    return { status: "DONE" };
+  }
   if (r.code === "PAID" || r.code === "CASE_CLOSED") return { status: "CANCELLED", lastError: r.code };
   if (r.code === "DISPUTED") return { status: "PAUSED", lastError: r.code };
   return { status: "FAILED", lastError: r.code };
@@ -81,7 +101,7 @@ export async function runReminderJob(
 const reasonSchema = z.string().trim().min(1).max(500);
 
 // "Obnovit": the owner ends the dispute stop with a reason (spec §6). disputeState DISPUTED → RESUMED,
-// and the case's PAUSED steps become PENDING again, due on the next tick at the earliest.
+// and the case's PAUSED steps become PENDING again: the first due now, the rest at their usual spacing.
 export async function resumeAfterDispute(
   userId: string | null,
   caseId: string,
@@ -100,7 +120,7 @@ export async function resumeAfterDispute(
     if (c.disputeState !== "DISPUTED") return { ok: false as const, code: "NOT_DISPUTED" as const };
     await tx.case.update({ where: { id: caseId }, data: { disputeState: "RESUMED" } });
     const resumed = await tx.job.updateMany({ where: { caseId, status: "PAUSED" }, data: { status: "PENDING", lastError: null } });
-    await tx.job.updateMany({ where: { caseId, status: "PENDING", runAt: { lt: now } }, data: { runAt: now } });
+    await respace(tx, caseId, now);
     await auditTx(tx, {
       actorId: allowed.actor.userId,
       action: "dispute.resumed",

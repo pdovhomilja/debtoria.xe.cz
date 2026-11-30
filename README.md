@@ -503,7 +503,7 @@ change:
   (`REMINDER_SMS`, due now, +7 and +14 days). Each run re-checks the case under its lock right before
   sending: balance 0 or a closed case → `CANCELLED`, no SMS; a partial payment → the SMS states the
   new balance; `disputeState = DISPUTED` → `PAUSED` until the owner clicks "Obnovit" with a reason
-  (→ `RESUMED`, audited with the reason, paused steps due again). The job's key is the `Dispatch`
+  (→ `RESUMED`, audited with the reason; the first paused step is due at once, the rest keep their 7-day spacing, also after a cron outage, so the debtor never gets several steps in one go). The job's key is the `Dispatch`
   key, so a step sends at most once. Jobs run from `POST /api/cron/tick` with the header
   `x-cron-secret: $CRON_SECRET` (env `CRON_SECRET`, at least 16 characters; unset → 503, nothing
   runs). Coolify: add a scheduled task on the app, every 5 minutes (`*/5 * * * *`), command

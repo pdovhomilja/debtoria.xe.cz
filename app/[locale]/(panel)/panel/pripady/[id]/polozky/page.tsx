@@ -14,6 +14,7 @@ export default async function CaseItemsPage({ params }: PageProps<"/[locale]/pan
           <Table>
             <thead>
               <tr>
+                <th>{t(dict, "panel.intake.sourceId", {}, locale)}</th>
                 <th>{t(dict, "panel.card.items.description", {}, locale)}</th>
                 <th>{t(dict, "panel.card.items.principal", {}, locale)}</th>
                 <th>{t(dict, "panel.card.items.dueDate", {}, locale)}</th>
@@ -22,6 +23,7 @@ export default async function CaseItemsPage({ params }: PageProps<"/[locale]/pan
             <tbody>
               {card.items.map((i, n) => (
                 <tr key={n}>
+                  <td className="font-mono">{i.sourceId ?? "—"}</td>
                   <td>{i.label ?? "—"}</td>
                   <td className="font-mono">{fmtMoney(i.principal, i.currency, locale)}</td>
                   <td className="font-mono">{i.dueDate ? fmtDate(i.dueDate, locale) : "—"}</td>

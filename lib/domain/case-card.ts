@@ -49,9 +49,29 @@ export type CaseCardRow = {
     receivedAt: Date | null;
   }[];
   events: { id: string; type: string; fromState: CaseStatus | null; toState: CaseStatus | null; createdAt: Date }[];
+  claimItems: {
+    id: string;
+    sourceId: string;
+    principal: Prisma.Decimal;
+    currency: string;
+    issueDate: Date | null;
+    dueDate: Date;
+    description: string | null;
+    confirmedAt: Date | null;
+  }[];
 };
 
-export type CaseCardItem = { label: string | null; principal: string; currency: string; dueDate: Date | null };
+// id and sourceId (invoice number) are null for the single amount of a legacy case.
+export type CaseCardItem = {
+  id: string | null;
+  sourceId: string | null;
+  label: string | null;
+  principal: string;
+  currency: string;
+  issueDate: Date | null;
+  dueDate: Date | null;
+  confirmed: boolean;
+};
 
 export type CaseCardDocument =
   | { id: string; source: "generated"; name: DocumentType; createdAt: Date }
@@ -116,10 +136,20 @@ export function caseCard(row: CaseCardRow): CaseCard {
       dueDate: row.dueDate,
       createdAt: row.createdAt,
     },
-    items:
-      legacy && !row.amount.isZero()
-        ? [{ label: row.description, principal: row.amount.toString(), currency: row.currency, dueDate: row.dueDate }]
-        : [],
+    items: legacy
+      ? row.amount.isZero()
+        ? []
+        : [{ id: null, sourceId: null, label: row.description, principal: row.amount.toString(), currency: row.currency, issueDate: null, dueDate: row.dueDate, confirmed: true }]
+      : row.claimItems.map((i) => ({
+          id: i.id,
+          sourceId: i.sourceId,
+          label: i.description,
+          principal: i.principal.toString(),
+          currency: i.currency,
+          issueDate: i.issueDate,
+          dueDate: i.dueDate,
+          confirmed: i.confirmedAt !== null,
+        })),
     documents: [
       ...row.documents.map((d): CaseCardDocument => ({ id: d.id, source: "generated", name: d.type, createdAt: d.createdAt })),
       ...row.versions.map(

@@ -8,6 +8,9 @@ import { sha256hex } from "../lib/ids";
 import { hashPassword } from "../lib/auth/password";
 import { scoreBid } from "../lib/domain/scoring";
 import { seedPriceList } from "./price-list";
+import { F1, syntheticInvoicePdf } from "./f1";
+import { activateCase, addClaimItem, confirmClaimItem, createClaimCase } from "../lib/services/claims";
+import { env } from "../lib/env";
 import type { AccountType, UserRole } from "@prisma/client";
 
 // Demo passwords come from .env (gitignored) so no credentials live in the repo.
@@ -285,6 +288,30 @@ async function main() {
   });
 
   console.log("Seeded demo case:", demoCase.reference, "(OPEN_FOR_BIDS, 1 bid from agency1)");
+
+  // ---------- F1: four synthetic invoices → one active SPRAVOVAT case (B01) ----------
+  //
+  // Built through the claim service, as a user would. Its invoice numbers are unique per owner, so a
+  // rerun finds F1 already there and leaves it alone (a used slot is never deleted).
+
+  const f1Exists = await db.claimItem.findFirst({ where: { ownerOrgId: creditor.orgId, sourceId: F1.invoices[0].sourceId }, select: { case: { select: { reference: true } } } });
+  if (f1Exists) {
+    console.log("F1 already seeded:", f1Exists.case.reference);
+    return;
+  }
+  // The demo case above took reference 000001 by hand; move the sequence past it.
+  await db.$executeRaw`CREATE SEQUENCE IF NOT EXISTS case_ref_seq START 1`;
+  await db.$executeRaw`SELECT setval('case_ref_seq', GREATEST((SELECT last_value FROM case_ref_seq), 1))`;
+  const f1 = await createClaimCase(creditor.userId, creditor.orgId, { debtor: F1.debtor, debtorKind: F1.debtorKind }, env.APP_ENV);
+  if (!f1.ok) throw new Error(`F1: ${f1.code}`);
+  for (const inv of F1.invoices) {
+    const item = await addClaimItem(creditor.userId, f1.caseId, inv, { name: `${inv.sourceId}.pdf`, type: "application/pdf", bytes: syntheticInvoicePdf(inv.sourceId) }, env.APP_ENV);
+    if (!item.ok) throw new Error(`F1 ${inv.sourceId}: ${item.code}`);
+    await confirmClaimItem(creditor.userId, item.itemId, env.APP_ENV);
+  }
+  const activated = await activateCase(creditor.userId, f1.caseId, env.APP_ENV);
+  if (!activated.ok) throw new Error(`F1 activation: ${activated.code}`);
+  console.log("Seeded F1 (synthetic, 4 invoices, ACTIVE, 1 slot):", f1.caseId);
 }
 
 main()

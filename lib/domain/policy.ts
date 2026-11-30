@@ -30,7 +30,10 @@ export type Action =
   | "channel.message" // read and write in a channel (A12); U1 and moderation rules live in lib/services/channels.ts
   | "assessment.grant" // grant or revoke U1 on the owner's case (A13)
   | "assessment.accept" // accept U1 terms for the grantee firm (A13)
-  | "representation.submit";
+  | "representation.submit"
+  | "case.create" // open a new case for the firm (B01)
+  | "claim.edit" // add, correct and confirm claim items (B01)
+  | "case.activate"; // DRAFT → ACTIVE, uses one of the firm's monthly slots (B01): owners only
 
 // Actions that bind the firm: only a person with a VERIFIED identity ("who") and a VERIFIED
 // representation of that firm ("for whom") may take them (spec §7, T02, T06).
@@ -44,7 +47,7 @@ const BINDING: ReadonlySet<Action> = new Set([
 ]);
 
 // What a WORKER may do, on assigned cases only.
-const WORKER_ACTIONS: ReadonlySet<Action> = new Set(["case.read", "document.read", "document.upload", "channel.message", "deal.read"]);
+const WORKER_ACTIONS: ReadonlySet<Action> = new Set(["case.read", "document.read", "document.upload", "claim.edit", "channel.message", "deal.read"]);
 
 export type Resource =
   | { kind: "case"; caseId: string; ownerOrgId: string }

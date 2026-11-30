@@ -426,6 +426,8 @@ model Case {
   versions       DocumentVersion[]
   offers         Offer[]
   supportAccess  SupportAccess[]
+  claimItems     ClaimItem[]
+  slot           CaseSlot?
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   deletedAt      DateTime?
@@ -433,6 +435,42 @@ model Case {
   @@index([ownerOrgId])
   @@index([debtorId])
   @@index([status])
+}
+
+// One invoice (or other source) of a case, typed by hand next to its PDF and confirmed by the user (B01).
+// ownerOrgId is denormalised from the case so one invoice number exists once per owner, across cases (T25).
+model ClaimItem {
+  id            String    @id @default(cuid())
+  caseId        String
+  case          Case      @relation(fields: [caseId], references: [id])
+  ownerOrgId    String
+  sourceSystem  String    @default("manual")
+  sourceId      String // invoice number
+  principal     Decimal   @db.Decimal(14, 2)
+  currency      String
+  issueDate     DateTime? @db.Date
+  dueDate       DateTime  @db.Date
+  description   String?
+  evidenceId    String? // DocumentVersion of the uploaded invoice
+  confirmedById String?
+  confirmedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([ownerOrgId, sourceSystem, sourceId])
+  @@index([caseId])
+}
+
+// One activated case in a calendar month (Europe/Prague). Written once on DRAFT → ACTIVE, never deleted (trigger).
+model CaseSlot {
+  id         String   @id @default(cuid())
+  orgId      String
+  period     String // YYYY-MM
+  caseId     String   @unique
+  case       Case     @relation(fields: [caseId], references: [id])
+  consumedAt DateTime @default(now())
+
+  @@index([orgId, period])
 }
 
 model Debtor {

@@ -1135,7 +1135,38 @@
       "moderationNote": "Zprávu i přílohu nejdřív zkontroluje podpora. Kontakty (e-mail, telefon, IČ, web) nepište.",
       "sentForModeration": "Odesláno. Druhá strana zprávu uvidí po schválení podporou.",
       "refused": "Zprávu nelze odeslat ({code}).",
-      "export": "Stáhnout export mých kanálů"
+      "export": "Stáhnout export mých kanálů",
+      "assessment": {
+        "title": "Posouzení (U1)",
+        "inForce": "Přístup k posouzení platí do {date}.",
+        "sheet": "Výpis pro posouzení",
+        "field": {
+          "name": "Název / jméno dlužníka",
+          "vatId": "IČ dlužníka",
+          "address": "Adresa dlužníka"
+        },
+        "status": {
+          "AWAITING_GRANTEE": "Čeká na přijetí podmínek",
+          "IN_FORCE": "Platí",
+          "EXPIRED": "Vypršelo",
+          "REVOKED": "Odvoláno"
+        },
+        "scope": "{docs} dok. · {fields} · do {date}",
+        "accept": "Přijímám podmínky posouzení",
+        "termsOutdated": "Podmínky se mezitím změnily. Požádejte o nové posouzení.",
+        "reason": "Důvod (nepovinný)",
+        "revoke": "Odvolat přístup",
+        "noneOwner": "Zatím jste protistraně nedali přístup k posouzení.",
+        "noneCounterparty": "Přístup k posouzení zatím nemáte. Požádejte o něj strukturovanou zprávou.",
+        "purpose": "Účel",
+        "documents": "Redigované dokumenty",
+        "noDocuments": "Žádné redigované dokumenty.",
+        "fields": "Údaje o dlužníkovi",
+        "days": "Počet dní (nejvýše {max})",
+        "sheetNote": "Protistrana dostane i Výpis pro posouzení: pohledávku a zvolené údaje o dlužníkovi.",
+        "grant": "Dát přístup k posouzení",
+        "configMissing": "Posouzení není v tomto prostředí nastavené (D3)."
+      }
     }
   },
   "qr": {

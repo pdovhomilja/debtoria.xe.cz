@@ -1134,7 +1134,38 @@
       "moderationNote": "Support checks the message and attachment first. Do not write contacts (e-mail, phone, company ID, website).",
       "sentForModeration": "Sent. The other side sees it after support approves it.",
       "refused": "The message cannot be sent ({code}).",
-      "export": "Download an export of my channels"
+      "export": "Download an export of my channels",
+      "assessment": {
+        "title": "Assessment (U1)",
+        "inForce": "Assessment access is valid until {date}.",
+        "sheet": "Assessment sheet",
+        "field": {
+          "name": "Debtor name",
+          "vatId": "Debtor company ID",
+          "address": "Debtor address"
+        },
+        "status": {
+          "AWAITING_GRANTEE": "Awaiting acceptance of terms",
+          "IN_FORCE": "In force",
+          "EXPIRED": "Expired",
+          "REVOKED": "Revoked"
+        },
+        "scope": "{docs} doc(s) · {fields} · until {date}",
+        "accept": "I accept the assessment terms",
+        "termsOutdated": "The terms have changed since. Ask for a new assessment.",
+        "reason": "Reason (optional)",
+        "revoke": "Revoke access",
+        "noneOwner": "You have not given the counterparty assessment access yet.",
+        "noneCounterparty": "You have no assessment access yet. Ask for it with a structured message.",
+        "purpose": "Purpose",
+        "documents": "Redacted documents",
+        "noDocuments": "No redacted documents.",
+        "fields": "Debtor details",
+        "days": "Number of days (at most {max})",
+        "sheetNote": "The counterparty also gets the assessment sheet: the claim and the chosen debtor details.",
+        "grant": "Give assessment access",
+        "configMissing": "Assessment is not configured in this environment (D3)."
+      }
     }
   },
   "qr": {

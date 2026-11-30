@@ -238,13 +238,14 @@ export async function confirmClaimItem(userId: string | null, itemId: string, en
 }
 
 // DRAFT → ACTIVE once every item is confirmed. Writes the case's one CaseSlot (caseId is unique, the
-// row is never deleted); activating again returns the same slot.
+// row is never deleted); activating again returns the same slot. A bought case (origin PURCHASED)
+// uses no slot of the buyer (O4, T30): no CaseSlot, no monthly limit, slotId null.
 export async function activateCase(
   userId: string | null,
   caseId: string,
   environment: AppEnvironment,
 ): Promise<
-  { ok: true; slotId: string } | GuardFailure | { ok: false; code: "NO_ITEMS" | "ITEMS_NOT_CONFIRMED" | "NOT_DRAFT" | "NO_PLAN" | "CASE_LIMIT_REACHED" | "READ_ONLY" }
+  { ok: true; slotId: string | null } | GuardFailure | { ok: false; code: "NO_ITEMS" | "ITEMS_NOT_CONFIRMED" | "NOT_DRAFT" | "NO_PLAN" | "CASE_LIMIT_REACHED" | "READ_ONLY" }
 > {
   const allowed = await guard(userId, "case.activate", { kind: "case", caseId });
   if (!allowed.ok) return allowed;
@@ -254,9 +255,11 @@ export async function activateCase(
     await tx.$queryRaw`SELECT id FROM "Case" WHERE id = ${caseId} FOR UPDATE`;
     const kase = await tx.case.findUniqueOrThrow({
       where: { id: caseId },
-      select: { ownerOrgId: true, manageStage: true, slot: { select: { id: true } }, claimItems: { select: { confirmedAt: true } } },
+      select: { ownerOrgId: true, origin: true, manageStage: true, slot: { select: { id: true } }, claimItems: { select: { confirmedAt: true } } },
     });
     if (kase.slot) return { ok: true as const, slotId: kase.slot.id };
+    const bought = kase.origin === "PURCHASED";
+    if (bought && kase.manageStage !== "DRAFT") return { ok: true as const, slotId: null };
     if (kase.manageStage !== "DRAFT") return { ok: false as const, code: "NOT_DRAFT" as const };
     if (kase.claimItems.length === 0) return { ok: false as const, code: "NO_ITEMS" as const };
     if (kase.claimItems.some((i) => !i.confirmedAt)) return { ok: false as const, code: "ITEMS_NOT_CONFIRMED" as const };
@@ -266,13 +269,13 @@ export async function activateCase(
     await tx.$queryRaw`SELECT id FROM "Organization" WHERE id = ${kase.ownerOrgId} FOR UPDATE`;
     const billing = await billingState(tx, kase.ownerOrgId, environment, grace);
     if (!billing.ok) return billing;
-    const verdict = activationVerdict(billing.value);
+    const verdict = activationVerdict(bought ? { ...billing.value, limit: null } : billing.value);
     if (!verdict.ok) return verdict;
 
     assertManageTransition("DRAFT", "ACTIVE");
     await tx.case.update({ where: { id: caseId }, data: { manageStage: "ACTIVE" } });
     const now = new Date();
-    const slot = await tx.caseSlot.create({ data: { orgId: kase.ownerOrgId, period: slotPeriod(now), caseId, consumedAt: now }, select: { id: true, period: true } });
+    const slot = bought ? null : await tx.caseSlot.create({ data: { orgId: kase.ownerOrgId, period: slotPeriod(now), caseId, consumedAt: now }, select: { id: true, period: true } });
     await auditTx(tx, {
       actorId: allowed.actor.userId,
       action: "case.activate",
@@ -280,9 +283,9 @@ export async function activateCase(
       entityId: caseId,
       environment,
       ...allowed.acting,
-      metadata: { slotId: slot.id, period: slot.period },
+      metadata: slot ? { slotId: slot.id, period: slot.period } : { slotId: null, origin: "PURCHASED" },
     });
-    return { ok: true as const, slotId: slot.id };
+    return { ok: true as const, slotId: slot?.id ?? null };
   });
 }
 

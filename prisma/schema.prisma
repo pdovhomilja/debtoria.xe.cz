@@ -1358,6 +1358,8 @@ model Offer {
   publishedBy   User          @relation(fields: [publishedById], references: [id])
   publishedAt   DateTime?
   closedAt      DateTime?
+  balance       Decimal?      @db.Decimal(14, 2) // COLLECT (C01): the card's balance at publishing; never in the U0 summary
+  clientInstructionAt DateTime? // COLLECT (C01): the owner instructed the handover before the D4 minimum stage
   createdAt     DateTime      @default(now())
   channels      Channel[]
   accessGrants  AccessGrant[]

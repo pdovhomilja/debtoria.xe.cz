@@ -32,7 +32,12 @@ let collectOfferId: string;
 
 beforeAll(async () => {
   f = await createFixtures(db);
-  await db.config.create({ data: { key: "modules", environment: "sandbox", status: "TEST", value: { manage: true, collect: true, sell: true } } });
+  await db.config.createMany({
+    data: [
+      { key: "modules", environment: "sandbox", status: "TEST", value: { manage: true, collect: true, sell: true } },
+      { key: "d4", environment: "sandbox", status: "TEST", value: { minManageStage: "LAWSUIT_DRAFTED", allowOnClientInstruction: true, manualAgencyCheck: true } },
+    ],
+  });
   // F1 (synthetic, spec §3.10): A's claim of 400 000 Kč against D, invoices, an uploaded original.
   await db.debtor.update({
     where: { id: f.D.id },
@@ -58,7 +63,7 @@ beforeAll(async () => {
   sentinels = [f.D.name, "27082440", f.A.org.legalName, f.A.user.email, "FV-2026-0042", "faktura-FV-2026-0042-original.pdf", "Sentinelová", "Řevnice", "CZ-T07-F1", kase.id];
 
   const sell = await publishOffer(f.A.user.id, kase.id, "SELL", "sandbox");
-  const collect = await publishOffer(f.A.user.id, kase.id, "COLLECT", "sandbox");
+  const collect = await publishOffer(f.A.user.id, kase.id, "COLLECT", "sandbox", { clientInstruction: true });
   if (!sell.ok || !collect.ok) throw new Error("publish failed");
   sellOfferId = sell.offerId;
   collectOfferId = collect.offerId;
@@ -91,28 +96,33 @@ describe("T07 safe U0 listing", () => {
     }
   });
 
-  it("keeps every sentinel out of B's and C's JSON, HTML and listing (search) results, for SELL and COLLECT", async () => {
+  it("keeps every sentinel out of B's and C's JSON, HTML and listing (search) results; COLLECT is listed to approved agencies only (C01)", async () => {
     for (const p of [f.B, f.C]) {
-      for (const type of ["SELL", "COLLECT"] as const) {
-        const list = await listOffers(p.user.id, p.org.id, type, "sandbox");
-        if (!list.ok) throw new Error(list.code);
-        expect(list.offers.map((o) => o.id)).toEqual([type === "SELL" ? sellOfferId : collectOfferId]);
-        expect(leaks(JSON.stringify(list))).toEqual([]);
-      }
+      const list = await listOffers(p.user.id, p.org.id, "SELL", "sandbox");
+      if (!list.ok) throw new Error(list.code);
+      expect(list.offers.map((o) => o.id)).toEqual([sellOfferId]);
+      expect(leaks(JSON.stringify(list))).toEqual([]);
+      expect(await listOffers(p.user.id, p.org.id, "COLLECT", "sandbox")).toEqual({ ok: true, offers: [] });
       await signIn(p.user.id);
-      for (const page of [await offerPage(sellOfferId), await listPage(SellListPage), await listPage(CollectListPage)]) {
+      for (const page of [await offerPage(sellOfferId), await listPage(SellListPage)]) {
         expect(page).toContain("Praha-západ"); // the summary is really on the page
         expect(leaks(page)).toEqual([]);
       }
+      expect(await listPage(CollectListPage)).not.toContain("Praha-západ");
     }
+    const agency = await listOffers(f.X.user.id, f.X.org.id, "COLLECT", "sandbox");
+    if (!agency.ok) throw new Error(agency.code);
+    expect(agency.offers.map((o) => o.id)).toEqual([collectOfferId]);
+    expect(agency.offers[0].summary.district).toBe("Praha-západ");
+    expect(leaks(JSON.stringify(agency))).toEqual([]);
   });
 
   it("hides a closed offer and an unknown id (NOT_FOUND), and lists nothing while the module is off", async () => {
     expect(await readOffer(f.B.user.id, f.B.org.id, "no-such-offer", "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
     expect(await closeOffer(f.B.user.id, collectOfferId, "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
     expect(await closeOffer(f.A.user.id, collectOfferId, "sandbox")).toEqual({ ok: true });
-    expect(await readOffer(f.B.user.id, f.B.org.id, collectOfferId, "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
-    expect(await listOffers(f.B.user.id, f.B.org.id, "COLLECT", "sandbox")).toEqual({ ok: true, offers: [] });
+    expect(await readOffer(f.X.user.id, f.X.org.id, collectOfferId, "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await listOffers(f.X.user.id, f.X.org.id, "COLLECT", "sandbox")).toEqual({ ok: true, offers: [] });
 
     await db.config.update({ where: { key_environment: { key: "modules", environment: "sandbox" } }, data: { value: { manage: true, collect: true, sell: false } } });
     expect(await listOffers(f.B.user.id, f.B.org.id, "SELL", "sandbox")).toEqual({ ok: false, code: "FEATURE_DISABLED" });

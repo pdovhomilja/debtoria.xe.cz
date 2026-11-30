@@ -128,7 +128,9 @@ describe("T25 four invoices into one case, re-import, one slot", () => {
   it("moving the case to VYMÁHAT (offer draft, then published) → still one slot", async () => {
     const slots = await db.caseSlot.count({ where: { orgId: f.A.org.id } });
     await db.offer.create({ data: { caseId, type: "COLLECT", status: "DRAFT", summary: {}, evidenceLevel: "CLAIMED", publishedById: f.A.user.id } });
-    expect((await publishOffer(f.A.user.id, caseId, "COLLECT", "sandbox")).ok).toBe(true);
+    // D4 (C01): the case is ACTIVE, so the owner's recorded instruction lets it in.
+    await db.config.create({ data: { key: "d4", environment: "sandbox", status: "TEST", value: { minManageStage: "LAWSUIT_DRAFTED", allowOnClientInstruction: true, manualAgencyCheck: true } } });
+    expect((await publishOffer(f.A.user.id, caseId, "COLLECT", "sandbox", { clientInstruction: true })).ok).toBe(true);
     expect(await db.caseSlot.count({ where: { orgId: f.A.org.id } })).toBe(slots);
     expect(slots).toBe(1);
   });

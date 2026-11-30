@@ -268,6 +268,7 @@ model Organization {
   subscription    Subscription?
   packageBalances PackageBalance[]
   channels        Channel[] // as counterparty
+  wantedProfiles  WantedProfile[]
   kycTier      KycTier      @default(NONE)
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
@@ -1368,6 +1369,29 @@ model Offer {
 
   @@index([type, status])
   @@index([caseId])
+}
+
+enum WantedProfileStatus {
+  ACTIVE
+  CLOSED
+}
+
+// Kupuji "hledám" (D02): what a buyer firm looks for. It only filters the SELL listing and notifies
+// the firm's owners (content-free) when a matching SELL offer is published. Amounts match by band.
+model WantedProfile {
+  id          String              @id @default(cuid())
+  orgId       String
+  org         Organization        @relation(fields: [orgId], references: [id])
+  minAmount   Decimal?            @db.Decimal(14, 2)
+  maxAmount   Decimal?            @db.Decimal(14, 2)
+  claimTypes  DebtorKind[] // empty = any
+  status      WantedProfileStatus @default(ACTIVE)
+  createdById String
+  createdAt   DateTime            @default(now())
+  closedAt    DateTime?
+
+  @@index([status])
+  @@index([orgId])
 }
 
 // Private conversation between the owner and exactly one counterparty org about one offer.

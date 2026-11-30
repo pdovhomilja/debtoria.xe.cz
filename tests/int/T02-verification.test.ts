@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
-import { placeBindingOffer, publishOffer } from "@/lib/services/offers";
-import { approveDeal } from "@/lib/services/deals";
+import { expressInterest, placeBindingOffer, publishOffer } from "@/lib/services/offers";
+import { approveDeal, proposeTerms } from "@/lib/services/deals";
 import { placeOrder } from "@/lib/services/orders";
 import { completeVerification, identityStatus, startVerification } from "@/lib/services/identity";
 import { representationStatus, submitRepresentation, verifyRepresentation } from "@/lib/services/representation";
@@ -16,6 +16,7 @@ vi.mock("@/lib/providers/storage", () => ({ storage: {} }));
 let f: Fixtures;
 let caseOfA: string;
 let dealVersionOfA: string;
+let sellOffer: string; // a published SELL offer of the verified seller A, for the buyers' binding offers
 
 beforeAll(async () => {
   f = await createFixtures(db);
@@ -35,6 +36,13 @@ beforeAll(async () => {
     })
   ).id;
   dealVersionOfA = await dealOnCase(db, caseOfA, f.A_unverified, f.B);
+  const caseOfSeller = await db.case.create({
+    data: { reference: "CZ-T02-S1", ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "50000.00", currency: "CZK" },
+    select: { id: true },
+  });
+  const published = await publishOffer(f.A.user.id, caseOfSeller.id, "SELL", "sandbox");
+  if (!published.ok) throw new Error(published.code);
+  sellOffer = published.offerId;
 });
 
 const identityFlags = () => db.identityVerification.count({ where: { status: "VERIFIED" } });
@@ -45,7 +53,7 @@ describe("T02 unverified seller and buyer are blocked", () => {
   it("refuses unverified A publishOffer(SELL) and unverified B placeBindingOffer with IDENTITY_REQUIRED, audited, no flag", async () => {
     const before = await identityFlags();
     expect(await publishOffer(f.A_unverified.user.id, caseOfA, "SELL", "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
-    expect(await placeBindingOffer(f.B_unverified.user.id, f.B_unverified.org.id, "sandbox")).toEqual({
+    expect(await placeBindingOffer(f.B_unverified.user.id, f.B_unverified.org.id, sellOffer, { price: "30000" }, "sandbox")).toEqual({
       ok: false,
       code: "IDENTITY_REQUIRED",
     });
@@ -55,7 +63,7 @@ describe("T02 unverified seller and buyer are blocked", () => {
   });
 
   it("refuses a suspended person the same way, and an unverified owner approveDeal and placeOrder", async () => {
-    expect(await placeBindingOffer(f.B_suspended.user.id, f.B_suspended.org.id, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
+    expect(await placeBindingOffer(f.B_suspended.user.id, f.B_suspended.org.id, sellOffer, { price: "30000" }, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
     expect(await approveDeal(f.A_unverified.user.id, f.A_unverified.org.id, dealVersionOfA, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
     expect(await placeOrder(f.A_unverified.user.id, f.A_unverified.org.id, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
     expect(await refusals(f.A_unverified.user.id)).toEqual(
@@ -64,6 +72,30 @@ describe("T02 unverified seller and buyer are blocked", () => {
         { action: "order.place.refused", environment: "sandbox" },
       ]),
     );
+  });
+
+  it("refuses unverified B a price through the channel too (proposeTerms on a SELL deal), and leaves no deal", async () => {
+    const ch = await expressInterest(f.B_unverified.user.id, f.B_unverified.org.id, sellOffer, "sandbox");
+    if (!ch.ok) throw new Error(ch.code);
+    expect(await proposeTerms(f.B_unverified.user.id, f.B_unverified.org.id, ch.channelId, { price: "30000" }, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
+    expect(await db.deal.count({ where: { offerId: sellOffer, counterpartyOrgId: f.B_unverified.org.id } })).toBe(0);
+  });
+
+  it("lets a verified B place a binding offer: a deal with a priced DealVersion, audited with who and for whom, 0 FeeCharge", async () => {
+    const placed = await placeBindingOffer(f.B.user.id, f.B.org.id, sellOffer, { price: "30000" }, "sandbox");
+    if (!placed.ok) throw new Error(placed.code);
+    const v = await db.dealVersion.findUniqueOrThrow({ where: { id: placed.versionId }, select: { n: true, dealId: true, terms: true } });
+    expect(v).toMatchObject({ n: 1, dealId: placed.dealId });
+    expect((v.terms as { price: unknown }).price).toEqual({ amount: "30000.00", currency: "CZK" });
+    expect(await db.deal.findUniqueOrThrow({ where: { id: placed.dealId }, select: { offerId: true, counterpartyOrgId: true } })).toEqual({ offerId: sellOffer, counterpartyOrgId: f.B.org.id });
+    const audit = await db.auditLog.findFirstOrThrow({ where: { action: "deal.version", dealVersionId: placed.versionId }, select: { actorId: true, actingForOrgId: true, identityVerificationId: true, representationId: true } });
+    expect(audit).toMatchObject({ actorId: f.B.user.id, actingForOrgId: f.B.org.id, identityVerificationId: expect.any(String), representationId: expect.any(String) });
+    expect(await db.feeCharge.count({ where: { dealId: placed.dealId } })).toBe(0);
+    // Its own offer, a worker, an invalid price and an unknown offer are refused.
+    expect(await placeBindingOffer(f.A.user.id, f.A.org.id, sellOffer, { price: "1" }, "sandbox")).toEqual({ ok: false, code: "OWN_OFFER" });
+    expect(await placeBindingOffer(f.A_w.user.id, f.A.org.id, sellOffer, { price: "1" }, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await placeBindingOffer(f.C.user.id, f.C.org.id, sellOffer, { price: "abc" }, "sandbox")).toEqual({ ok: false, code: "INVALID_TERMS" });
+    expect(await placeBindingOffer(f.C.user.id, f.C.org.id, "no-such-offer", { price: "1" }, "sandbox")).toEqual({ ok: false, code: "NOT_FOUND" });
   });
 
   it("does not gate publishOffer(COLLECT) on identity (its entry rule is D4)", async () => {

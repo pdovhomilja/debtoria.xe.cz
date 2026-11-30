@@ -7,6 +7,7 @@ import { representationStatus, revokeRepresentation } from "@/lib/services/repre
 import { approveDeal, confirmDeal } from "@/lib/services/deals";
 import { createFixtures, type Fixtures } from "./fixtures";
 import { dealOnCase } from "./deal-setup";
+import { seedPriceList } from "@/prisma/price-list";
 
 let sessionCookie: string | undefined;
 vi.mock("server-only", () => ({}));
@@ -17,6 +18,7 @@ vi.mock("next/headers", () => ({
 
 let f: Fixtures;
 let caseOfA: string;
+let sellOfferOfA: string; // published in the first test, while A still represents the firm
 
 beforeAll(async () => {
   f = await createFixtures(db);
@@ -45,7 +47,9 @@ async function sessionUser(): Promise<string | null> {
 describe("T06 authority removed mid-deal", () => {
   it("refuses A's next guarded call from the same session once support revokes the representation", async () => {
     sessionCookie = (await db.session.create({ data: { userId: f.A.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
-    expect(await publishOffer(await sessionUser(), caseOfA, "SELL", "sandbox")).toEqual({ ok: true, offerId: expect.any(String) });
+    const published = await publishOffer(await sessionUser(), caseOfA, "SELL", "sandbox");
+    expect(published).toEqual({ ok: true, offerId: expect.any(String) });
+    if (published.ok) sellOfferOfA = published.offerId;
 
     const rep = (await representationStatus(f.A.user.id, f.A.org.id))!;
     expect(await revokeRepresentation(f.A.user.id, rep.id, "self-revoke", "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
@@ -53,7 +57,7 @@ describe("T06 authority removed mid-deal", () => {
 
     expect(await sessionUser()).toBe(f.A.user.id); // the session still stands
     expect(await publishOffer(await sessionUser(), caseOfA, "SELL", "sandbox")).toEqual({ ok: false, code: "REPRESENTATION_REQUIRED" });
-    expect(await placeBindingOffer(await sessionUser(), f.A.org.id, "sandbox")).toEqual({ ok: false, code: "REPRESENTATION_REQUIRED" });
+    expect(await placeBindingOffer(await sessionUser(), f.A.org.id, sellOfferOfA, { price: "500" }, "sandbox")).toEqual({ ok: false, code: "REPRESENTATION_REQUIRED" });
     expect(await representationStatus(f.A.user.id, f.A.org.id)).toMatchObject({ status: "REVOKED", reason: "Jednatel odvolán, výpis z OR" });
     expect(
       await db.auditLog.findFirst({ where: { action: "representation.revoked", entityId: rep.id }, select: { actorId: true, reason: true, actingForOrgId: true } }),
@@ -63,13 +67,19 @@ describe("T06 authority removed mid-deal", () => {
 
   it("refuses B's next guarded call from the same session once support suspends B's identity", async () => {
     sessionCookie = (await db.session.create({ data: { userId: f.B.user.id, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
-    expect(await placeBindingOffer(await sessionUser(), f.B.org.id, "sandbox")).toEqual({ ok: false, code: "NOT_IMPLEMENTED" });
+    await seedPriceList(db);
+    await db.config.upsert({
+      where: { key_environment: { key: "d1", environment: "sandbox" } },
+      update: {},
+      create: { key: "d1", environment: "sandbox", value: { feeScheduleVersion: { COLLECT: 1, SELL: 1 } } },
+    });
+    expect(await placeBindingOffer(await sessionUser(), f.B.org.id, sellOfferOfA, { price: "500" }, "sandbox")).toMatchObject({ ok: true, n: 1 });
 
     expect(await suspendIdentity(f.B.user.id, f.B.user.id, "self", "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
     expect(await suspendIdentity(f.S.user.id, f.B.user.id, " ", "sandbox")).toEqual({ ok: false, code: "REASON_REQUIRED" });
     expect(await suspendIdentity(f.S.user.id, f.B.user.id, "Podezření na převzetí účtu", "sandbox")).toEqual({ ok: true });
 
-    expect(await placeBindingOffer(await sessionUser(), f.B.org.id, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
+    expect(await placeBindingOffer(await sessionUser(), f.B.org.id, sellOfferOfA, { price: "600" }, "sandbox")).toEqual({ ok: false, code: "IDENTITY_REQUIRED" });
     const identity = await identityStatus(f.B.user.id);
     expect(identity.status).toBe("SUSPENDED");
     expect(

@@ -6,15 +6,18 @@ import { createFixtures, type Fixtures } from "./fixtures";
 // The pages read the session cookie through next/headers; the session row itself is real.
 let sessionCookie: string | undefined;
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/env", () => ({ env: { APP_ENV: "sandbox" } }));
+// Publishing reaches notify() (D02 wanted profiles), whose providers need the MinIO settings.
+vi.mock("@/lib/env", async () => ({ env: (await import("./channel-setup")).appEnv }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
 }));
 
-const { publishOffer, listOffers, readOffer, closeOffer } = await import("@/lib/services/offers");
+const { publishOffer, listOffers, readOffer, closeOffer, saveWantedProfile, closeWantedProfile, listWantedProfiles } = await import("@/lib/services/offers");
 const { default: SellListPage } = await import("@/app/[locale]/(panel)/panel/prodat/nabidky/page");
 const { default: SellOfferPage } = await import("@/app/[locale]/(panel)/panel/prodat/nabidky/[id]/page");
 const { default: CollectListPage } = await import("@/app/[locale]/(panel)/panel/vymahat/nabidky/page");
+const { default: BuyPage } = await import("@/app/[locale]/(panel)/panel/prodat/kupuji/page");
+const { default: BuyOfferPage } = await import("@/app/[locale]/(panel)/panel/prodat/kupuji/[offerId]/page");
 
 async function signIn(userId: string | null) {
   sessionCookie = userId ? (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 60_000) } })).id : undefined;
@@ -138,5 +141,74 @@ describe("T07 safe U0 listing", () => {
     expect(leaks(JSON.stringify(z))).toEqual([]);
     expect(await publishOffer(f.A.user.id, kase, "SELL", "sandbox")).toEqual({ ok: true, offerId: sellOfferId });
     expect(await db.auditLog.count({ where: { action: "offer.publishSell", entityId: sellOfferId, actingForOrgId: f.A.org.id } })).toBe(1);
+  });
+});
+
+// D02 Kupuji: the buyer's view filters the same whitelisted listing; "hledám" profiles filter and notify.
+describe("T07 Kupuji (buyer view)", () => {
+  const buyPage = (q: Record<string, string> = {}) => html(BuyPage({ params: Promise.resolve({ locale: "cs" }), searchParams: Promise.resolve(q) }));
+  const buyOfferPage = (offerId: string) => html(BuyOfferPage({ params: Promise.resolve({ locale: "cs", offerId }), searchParams: Promise.resolve({}) }));
+
+  beforeAll(async () => {
+    await db.config.update({ where: { key_environment: { key: "modules", environment: "sandbox" } }, data: { value: { manage: true, collect: true, sell: true } } });
+  });
+
+  it("filters SELL offers by amount (band), claim type and district", async () => {
+    const ids = async (filter: object) => {
+      const r = await listOffers(f.B.user.id, f.B.org.id, "SELL", "sandbox", filter);
+      if (!r.ok) throw new Error(r.code);
+      return r.offers.map((o) => o.id);
+    };
+    expect(await ids({})).toEqual([sellOfferId]);
+    expect(await ids({ minAmount: "300000", claimType: "BUSINESS", district: "praha-západ" })).toEqual([sellOfferId]);
+    expect(await ids({ maxAmount: "100000" })).toEqual([]);
+    expect(await ids({ claimType: "CONSUMER" })).toEqual([]);
+    expect(await ids({ district: "Brno-město" })).toEqual([]);
+  });
+
+  it("keeps every sentinel out of B's and C's Kupuji list and offer pages; the filter applies on the page", async () => {
+    for (const p of [f.B, f.C]) {
+      await signIn(p.user.id);
+      for (const page of [await buyPage(), await buyOfferPage(sellOfferId)]) {
+        expect(page).toContain("Praha-západ");
+        expect(leaks(page)).toEqual([]);
+      }
+      expect(await buyOfferPage(sellOfferId)).toMatch(/name="price"/);
+      expect(await buyPage({ claimType: "CONSUMER" })).not.toContain("Praha-západ");
+    }
+  });
+
+  it("notifies only the owners of firms whose profile matches a newly published SELL offer, content-free", async () => {
+    const saved = await saveWantedProfile(f.B.user.id, f.B.org.id, { minAmount: "100000", claimTypes: ["BUSINESS"] }, "sandbox");
+    if (!saved.ok) throw new Error(saved.code);
+    expect(await saveWantedProfile(f.C.user.id, f.C.org.id, { maxAmount: "5000" }, "sandbox")).toMatchObject({ ok: true });
+    expect(await saveWantedProfile(f.C.user.id, f.C.org.id, { minAmount: "9000", maxAmount: "10" }, "sandbox")).toEqual({ ok: false, code: "INVALID" });
+    expect(await saveWantedProfile(f.A_w.user.id, f.A.org.id, {}, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await saveWantedProfile(f.Z.user.id, f.B.org.id, {}, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await listWantedProfiles(f.B.user.id, f.B.org.id)).toMatchObject({ ok: true, profiles: [{ id: saved.id, minAmount: "100000.00", maxAmount: null, claimTypes: ["BUSINESS"] }] });
+
+    const kase = await db.case.create({
+      data: { reference: "CZ-T07-F2", ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "400000.00", currency: "CZK", dueDate: new Date("2026-06-29") },
+      select: { id: true },
+    });
+    const published = await publishOffer(f.A.user.id, kase.id, "SELL", "sandbox");
+    if (!published.ok) throw new Error(published.code);
+    const notes = (userId: string) => db.notification.findMany({ where: { userId, template: "wanted.match" }, select: { channel: true, payload: true } });
+    const bNotes = await notes(f.B.user.id);
+    expect(bNotes.filter((n) => n.channel === "inapp")).toEqual([{ channel: "inapp", payload: { link: `/panel/prodat/kupuji/${published.offerId}` } }]);
+    expect(leaks(JSON.stringify(bNotes))).toEqual([]);
+    expect(await notes(f.C.user.id)).toEqual([]);
+    expect(await notes(f.A.user.id)).toEqual([]);
+    // A repeat publish notifies nobody again.
+    await publishOffer(f.A.user.id, kase.id, "SELL", "sandbox");
+    expect((await notes(f.B.user.id)).length).toBe(bNotes.length);
+
+    // A closed profile no longer notifies.
+    expect(await closeWantedProfile(f.Z.user.id, f.B.org.id, saved.id, "sandbox")).toEqual({ ok: false, code: "FORBIDDEN" });
+    expect(await closeWantedProfile(f.B.user.id, f.B.org.id, saved.id, "sandbox")).toEqual({ ok: true });
+    expect(await listWantedProfiles(f.B.user.id, f.B.org.id)).toEqual({ ok: true, profiles: [] });
+    await closeOffer(f.A.user.id, published.offerId, "sandbox");
+    await publishOffer(f.A.user.id, kase.id, "SELL", "sandbox");
+    expect((await notes(f.B.user.id)).length).toBe(bNotes.length);
   });
 });

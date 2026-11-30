@@ -201,6 +201,11 @@ export async function proposeTerms(
   const allowed = await guard(userId, "deal.propose", { kind: "channel", channelId, orgId });
   if (!allowed.ok) return allowed;
   const ch = await channelOf(channelId);
+  // A buyer's price on a SELL offer is a binding purchase offer (D02): verified identity + representation.
+  if (ch.offer.type === "SELL" && orgId === ch.counterpartyOrgId) {
+    const binding = await guardAudited(userId, "offer.placeBinding", { kind: "org", orgId }, environment);
+    if (!binding.ok) return binding;
+  }
   const parsed = proposalSchema.safeParse(input);
   const neg = parsed.success ? negotiable(ch.offer.type, parsed.data) : null;
   if (!neg) return INVALID_TERMS;

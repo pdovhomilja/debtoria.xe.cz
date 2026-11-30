@@ -12,7 +12,8 @@
       "feed": "Bid feed",
       "admin": "Admin",
       "panel": "Panel",
-      "identity": "Verification"
+      "identity": "Verification",
+      "tariff": "Plan"
     },
     "actions": {
       "save": "Save",
@@ -1358,6 +1359,51 @@
         "NO_ITEMS": "Add at least one item.",
         "ITEMS_NOT_CONFIRMED": "Confirm every item first.",
         "NOT_DRAFT": "The case is no longer a draft.",
+        "CASE_LIMIT_REACHED": "You have used this month's new-case limit of your plan. The case stays a draft.",
+        "READ_ONLY": "Your subscription is unpaid, so the account is read-only. New cases cannot be activated; reading and messages keep working.",
+        "NO_PLAN": "No plans are set up. Please contact support.",
+        "FORBIDDEN": "You are not allowed to do this."
+      },
+      "upgrade": "See plans"
+    },
+    "tariff": {
+      "title": "Plan",
+      "current": "Current plan: {plan}",
+      "until": "until {date}",
+      "used": "New cases in {period}:",
+      "readOnlyBody": "The subscription is unpaid. The account is read-only: you cannot start new cases or paid automation; reading, messages and notifications keep working. Paying restores everything.",
+      "status": {
+        "FREE": "Free",
+        "TRIALING": "Trial",
+        "ACTIVE": "Active",
+        "PAST_DUE": "Past due",
+        "READ_ONLY": "Read-only"
+      },
+      "period": {
+        "MONTH": "Monthly",
+        "YEAR": "Annually"
+      },
+      "per": {
+        "MONTH": "/ month",
+        "YEAR": "/ year"
+      },
+      "test": "TEST",
+      "limit": "New cases a month: {n}",
+      "noLimit": "Individual number of cases",
+      "onRequest": "on request",
+      "vat": "excl. VAT {pct} %",
+      "trial": "Try {days} days free",
+      "pay": "Pay (sandbox)",
+      "result": {
+        "TRIAL_STARTED": "Your trial has started.",
+        "PAID": "Paid, the plan is active.",
+        "TRIAL_USED": "Your firm has already used its trial.",
+        "NO_SELF_CHECKOUT": "This plan cannot be ordered online.",
+        "PLAN_NOT_APPROVED": "This plan is not approved yet.",
+        "BILLING_UNAVAILABLE": "The payment gateway is unavailable, please try again later. Nothing was charged.",
+        "NOT_FOUND": "The plan does not exist.",
+        "IDENTITY_REQUIRED": "Only a person with a verified identity can order a plan.",
+        "REPRESENTATION_REQUIRED": "Only a person with a verified representation of the firm can order a plan.",
         "FORBIDDEN": "You are not allowed to do this."
       }
     }

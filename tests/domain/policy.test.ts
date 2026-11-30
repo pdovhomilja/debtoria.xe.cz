@@ -100,6 +100,9 @@ const table: [string, Actor, Action, Resource, Decision][] = [
   ["owner activates own case", owner, "case.activate", case2, ALLOW],
   ["worker activates an assigned case (uses the firm's slot)", worker, "case.activate", case1, FORBIDDEN],
   ["other firm activates A's case", other, "case.activate", case1, NOT_FOUND],
+  ["verified owner chooses a plan for the firm", owner, "plan.choose", orgA, ALLOW],
+  ["worker chooses a plan", worker, "plan.choose", orgA, FORBIDDEN],
+  ["unverified owner chooses a plan (binding)", unverified, "plan.choose", orgA, IDENTITY_REQUIRED],
   // Marketplace (A11): any member of a firm sees U0 summaries for it; only the owner says "Mám zájem".
   ["owner views offers for own firm", owner, "offer.view", orgA, ALLOW],
   ["unverified owner views offers", unverified, "offer.view", orgA, ALLOW],

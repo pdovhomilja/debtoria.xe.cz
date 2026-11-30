@@ -53,7 +53,7 @@ export interface PspProvider {
   confirm(externalRef: string): Promise<void>; // fake-only
 }
 
-// Billing (spec §8). A18 uses the fee invoice only; subscriptions, checkout and webhooks come with B02/B03.
+// Billing (spec §8). A18 uses the fee invoice; B02 the plan checkout; webhooks come with B03.
 export interface BillingProvider {
   readonly name: string;
   // One invoice per fee charge: the same idempotencyKey (FeeCharge.id) always returns the same invoice.
@@ -65,6 +65,8 @@ export interface BillingProvider {
     vatPct: string;
     description: string;
   }): Promise<{ invoiceRef: string }>;
+  // Pays one period of a plan for a firm. Resolves once paid; throws when the provider is unavailable.
+  checkout(i: { orgId: string; planCode: string; period: "MONTH" | "YEAR"; amount: string; currency: string; vatPct: string }): Promise<{ providerRef: string }>;
 }
 
 export interface EmailProvider {

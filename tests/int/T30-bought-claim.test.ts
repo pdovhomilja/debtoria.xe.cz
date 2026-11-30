@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
+import { slotPeriod } from "@/lib/domain/slots";
 import { FakeBillingProvider } from "@/lib/providers/fakes/billing";
 import { dealWorld, type DealWorld } from "./deal-setup";
 
@@ -22,6 +23,12 @@ vi.mock("next/headers", () => ({
 
 const { proposeTerms, approveDeal, confirmDeal } = await import("@/lib/services/deals");
 const { runHandover, confirmPurchasePrice, uploadCompletionEvidence, completionQueue, verifyCompletion } = await import("@/lib/services/handover");
+const { readBalance } = await import("@/lib/services/debtor-payments");
+const { loadCaseCard } = await import("@/lib/services/case-read");
+const { panelSection } = await import("@/lib/services/panel");
+const { publishOffer, expressInterest } = await import("@/lib/services/offers");
+const { activateCase } = await import("@/lib/services/claims");
+const { guard } = await import("@/lib/services/guard");
 const { default: DealPage } = await import("@/app/[locale]/(panel)/panel/dohoda/[id]/page");
 const { default: CompletionPage } = await import("@/app/[locale]/admin/dokonceni/page");
 const signIn = async (userId: string) => {
@@ -44,6 +51,8 @@ let w: DealWorld;
 let dealId: string;
 let versionId: string;
 let evidenceId: string;
+let slotsB: number;
+let balanceA: unknown;
 const billing = new FakeBillingProvider();
 
 beforeAll(async () => {
@@ -51,6 +60,10 @@ beforeAll(async () => {
   const { f, channel, caseId } = w;
   await db.config.create({ data: { key: "d2", environment: "sandbox", status: "TEST", value: D2 } });
   await db.caseRight.create({ data: { caseId, orgId: f.A.org.id, kind: "OWNER" } });
+  slotsB = await db.caseSlot.count({ where: { orgId: f.B.org.id } });
+  const before = await readBalance(f.A.user.id, caseId);
+  if (!before.ok) throw new Error(before.code);
+  balanceA = before.value;
   const p = await proposeTerms(f.A.user.id, f.A.org.id, channel.B, { price: "250000", packageDocVersionIds: [w.doc1] }, "sandbox");
   if (!p.ok) throw new Error(p.code);
   dealId = p.dealId;
@@ -185,5 +198,80 @@ describe("T30 bought claim: sale completion and change of owner (D03)", () => {
     expect(await db.caseRight.count({ where: { caseId } })).toBe(rights.length);
     expect(await db.generatedDocument.count({ where: { caseId, type: "ASSIGNMENT_NOTICE" } })).toBe(1);
     expect(await completionQueue()).toEqual([]);
+  });
+});
+
+describe("T30 bought claim continues in SPRAVOVAT and VYMÁHAT (D04)", () => {
+  it("B sees the bought case in SPRAVOVAT: same ID, the evidenced balance, the package documents; no slot used", async () => {
+    const { f, caseId } = w;
+    const manage = await panelSection(f.B.org.id, "manage", "sandbox");
+    expect(manage.cases.map((c) => c.id)).toContain(caseId);
+    expect((await panelSection(f.A.org.id, "manage", "sandbox")).cases.map((c) => c.id)).not.toContain(caseId);
+
+    const card = await loadCaseCard(f.B.user.id, caseId);
+    if (!card.ok) throw new Error(card.code);
+    expect(card.value.overview).toMatchObject({ id: caseId, reference: "CZ-A12-F1", origin: "PURCHASED" });
+    const docs = card.value.documents.map((d) => d.id);
+    const pkg = await db.handoverPackage.findUniqueOrThrow({ where: { dealId } });
+    expect(pkg.docVersionIds).toEqual([w.doc1]);
+    expect(docs).toEqual(expect.arrayContaining([w.doc1, evidenceId]));
+    // A's upload left out of the package stays A's (D3 LISTED_DOCS_ONLY): not on B's card, not downloadable by B.
+    expect(docs).not.toContain(w.doc2);
+    expect(await guard(f.B.user.id, "document.read", { kind: "document", documentVersionId: w.doc2 })).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await guard(f.B.user.id, "document.read", { kind: "document", documentVersionId: w.doc1 })).toMatchObject({ ok: true });
+    expect(await guard(f.B.user.id, "document.read", { kind: "document", documentVersionId: evidenceId })).toMatchObject({ ok: true });
+    const generated = await db.generatedDocument.findMany({ where: { caseId, type: { in: ["ASSIGNMENT_CONTRACT", "ASSIGNMENT_NOTICE"] } }, select: { id: true } });
+    expect(docs).toEqual(expect.arrayContaining(generated.map((g) => g.id)));
+
+    const balance = await readBalance(f.B.user.id, caseId);
+    expect(balance).toEqual({ ok: true, value: balanceA });
+    expect(await db.caseSlot.count({ where: { orgId: f.B.org.id } })).toBe(slotsB);
+  });
+
+  it("B activates the bought case in SPRAVOVAT without a slot, even with B's FREE month already used", async () => {
+    const { f, caseId } = w;
+    // A's confirmed invoice of the case, sold before A activated it; B's own case already took B's one FREE slot this month.
+    await db.claimItem.create({ data: { caseId, ownerOrgId: f.A.org.id, sourceId: "FV-T30-1", principal: "400000.00", currency: "CZK", dueDate: new Date("2026-06-30"), confirmedById: f.A.user.id, confirmedAt: new Date() } });
+    const own = await db.case.create({ data: { reference: "CZ-T30-B1", ownerOrgId: f.B.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "1000.00", currency: "CZK", manageStage: "ACTIVE" } });
+    await db.caseSlot.create({ data: { orgId: f.B.org.id, period: slotPeriod(new Date()), caseId: own.id } });
+    const slots = await db.caseSlot.count({ where: { orgId: f.B.org.id } });
+
+    expect(await activateCase(f.B.user.id, caseId, "sandbox")).toEqual({ ok: true, slotId: null });
+    expect(await db.case.findUniqueOrThrow({ where: { id: caseId }, select: { manageStage: true } })).toEqual({ manageStage: "ACTIVE" });
+    expect(await db.caseSlot.count({ where: { orgId: f.B.org.id } })).toBe(slots);
+    expect(await db.caseSlot.count({ where: { caseId } })).toBe(0);
+    expect(await db.auditLog.count({ where: { action: "case.activate", entityId: caseId, actorId: f.B.user.id } })).toBe(1);
+    // Activating again is a no-op.
+    expect(await activateCase(f.B.user.id, caseId, "sandbox")).toEqual({ ok: true, slotId: null });
+    expect(await db.auditLog.count({ where: { action: "case.activate", entityId: caseId } })).toBe(1);
+    // A bought case past ACTIVE is not activated again.
+    await db.case.update({ where: { id: caseId }, data: { manageStage: "PAID" } });
+    expect(await activateCase(f.B.user.id, caseId, "sandbox")).toEqual({ ok: false, code: "NOT_DRAFT" });
+    await db.case.update({ where: { id: caseId }, data: { manageStage: "ACTIVE" } });
+  });
+
+  it("B publishes a COLLECT offer: 0 FeeCharge until a new agreement, then exactly one, charged to B", async () => {
+    const { f, caseId } = w;
+    await db.config.create({ data: { key: "d4", environment: "sandbox", status: "TEST", value: { minManageStage: "LAWSUIT_DRAFTED", allowOnClientInstruction: true, manualAgencyCheck: true } } });
+    await db.agency.upsert({ where: { organizationId: f.X.org.id }, update: { status: "approved" }, create: { organizationId: f.X.org.id, status: "approved" } });
+    const fees = await db.feeCharge.count();
+    const slots = await db.caseSlot.count({ where: { orgId: f.B.org.id } });
+
+    const offer = await publishOffer(f.B.user.id, caseId, "COLLECT", "sandbox", { clientInstruction: true });
+    if (!offer.ok) throw new Error(offer.code);
+    const ch = await expressInterest(f.X.user.id, f.X.org.id, offer.offerId, "sandbox");
+    if (!ch.ok) throw new Error(ch.code);
+    const p = await proposeTerms(f.X.user.id, f.X.org.id, ch.channelId, { commissionPct: "20" }, "sandbox");
+    if (!p.ok) throw new Error(p.code);
+    expect(await db.feeCharge.count()).toBe(fees);
+
+    expect(await approveDeal(f.B.user.id, f.B.org.id, p.versionId, "sandbox")).toMatchObject({ ok: true });
+    expect(await db.feeCharge.count()).toBe(fees);
+    expect(await confirmDeal(f.X.user.id, f.X.org.id, p.versionId, "t30-collect", "sandbox")).toMatchObject({ ok: true, status: "AGREED" });
+
+    expect(await db.feeCharge.count()).toBe(fees + 1);
+    const charge = await db.feeCharge.findFirstOrThrow({ where: { dealId: p.dealId } });
+    expect(charge.payerOrgId).toBe(f.B.org.id);
+    expect(await db.caseSlot.count({ where: { orgId: f.B.org.id } })).toBe(slots);
   });
 });

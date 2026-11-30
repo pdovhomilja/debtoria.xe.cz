@@ -102,7 +102,7 @@ export async function confirmClaimItemAction(formData: FormData): Promise<void> 
   redirect(`${base}?result=${result.ok ? "CONFIRMED" : result.code}`);
 }
 
-// DRAFT → ACTIVE: uses one slot, then the case card takes over.
+// DRAFT → ACTIVE: uses one slot (a bought case none), then the case card takes over.
 export async function activateCaseAction(formData: FormData): Promise<void> {
   const { user } = await requireCreditorOrg();
   const locale = String(formData.get("locale") ?? "cs");

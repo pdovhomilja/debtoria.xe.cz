@@ -1,8 +1,8 @@
 import type { Language } from "@prisma/client";
 import { db } from "@/lib/db";
-import type { EmailProvider } from "@/lib/providers/types";
+import type { NotificationEmailProvider } from "@/lib/providers/types";
 
-export const fakeEmailProvider: EmailProvider = {
+export const fakeEmailProvider: NotificationEmailProvider = {
   async send(i) {
     const user = await db.user.findUnique({ where: { email: i.to } });
     if (!user) {

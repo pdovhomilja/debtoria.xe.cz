@@ -32,6 +32,11 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      mailpit: # B09 SMTP adapter test (tests/int/dispatch.test.ts): SMTP sink + HTTP API to read it back
+        image: axllent/mailpit:v1.34.0
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       DATABASE_URL: postgresql://debtoria:debtoria@localhost:5432/debtoria_test
     steps:
@@ -50,3 +55,5 @@ jobs:
       - run: pnpm test:int
         env:
           GOTENBERG_URL: http://localhost:3000 # only here: unit tests assert behaviour without it
+          SMTP_TEST_URL: smtp://localhost:1025
+          MAILPIT_API: http://localhost:8025

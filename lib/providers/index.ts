@@ -7,14 +7,17 @@ import { fakeDocumentRenderer } from "@/lib/providers/fakes/renderer";
 import { fakeBillingProvider } from "@/lib/providers/fakes/billing";
 import { StripeBillingProvider } from "@/lib/providers/stripe-billing";
 import { GotenbergRenderer } from "@/lib/providers/gotenberg-renderer";
+import { outboxEmailProvider } from "@/lib/providers/fakes/outbox-email";
+import { SmtpEmailProvider } from "@/lib/providers/smtp-email";
 import { env } from "@/lib/env";
 import type {
   BillingProvider,
+  EmailProvider,
   SignatureProvider,
   KycProvider,
   ScreeningProvider,
   PspProvider,
-  EmailProvider,
+  NotificationEmailProvider,
   DocumentRenderer,
 } from "@/lib/providers/types";
 
@@ -26,7 +29,7 @@ type ProviderSet = {
   identity: KycProvider;
   screening: ScreeningProvider;
   psp: PspProvider;
-  email: EmailProvider;
+  email: NotificationEmailProvider;
   renderer: DocumentRenderer;
 };
 
@@ -59,4 +62,12 @@ export function billingProvider(): BillingProvider {
   if (env.PROVIDER_BILLING !== "stripe") return fakeBillingProvider;
   stripe ??= new StripeBillingProvider({ secretKey: env.STRIPE_SECRET_KEY!, webhookSecret: env.STRIPE_WEBHOOK_SECRET!, appUrl: env.APP_URL });
   return stripe;
+}
+
+// E-mail to debtors is chosen by env (PROVIDER_EMAIL), never by country; the DB outbox stays the default (B09).
+let smtp: SmtpEmailProvider | undefined;
+export function emailProvider(): EmailProvider {
+  if (env.PROVIDER_EMAIL !== "smtp") return outboxEmailProvider;
+  smtp ??= new SmtpEmailProvider({ url: env.SMTP_URL!, from: env.EMAIL_FROM! });
+  return smtp;
 }

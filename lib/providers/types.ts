@@ -87,8 +87,25 @@ export interface BillingProvider {
   portal?(i: { orgId: string }): Promise<{ url: string }>;
 }
 
-export interface EmailProvider {
+// Notifications by template key (in-app twin rows); still the fake only.
+export interface NotificationEmailProvider {
   send(i: { to: string; template: string; language: Locale; payload: Record<string, unknown> }): Promise<void>;
+}
+
+// A finished e-mail to a debtor (B09): the sandbox writes it to the DB outbox, SMTP sends it. The
+// returned providerRef is the outbox row ID or the SMTP Message-ID. The same idempotencyKey must not
+// produce a second outbox row; SMTP itself has no such guarantee (the Dispatch row is the guard).
+export type EmailMessage = {
+  to: string;
+  subject: string;
+  text: string;
+  attachments: { filename: string; content: Buffer; contentType: string }[];
+  idempotencyKey: string;
+};
+
+export interface EmailProvider {
+  readonly name: string;
+  send(m: EmailMessage): Promise<{ providerRef: string }>;
 }
 
 export interface DocumentRenderer {

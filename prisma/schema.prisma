@@ -199,6 +199,7 @@ model User {
   supportAccess SupportAccess[]
   confirmedOrders Order[]
   feeCorrections  FeeCorrection[]
+  publishedOffers Offer[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   deletedAt     DateTime?
@@ -221,6 +222,7 @@ model Organization {
   orders          Order[]
   feeCharges      FeeCharge[]
   packageBalances PackageBalance[]
+  channels        Channel[] // as counterparty
   kycTier      KycTier      @default(NONE)
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
@@ -422,6 +424,7 @@ model Case {
   assignments    CaseAssignment[]
   rights         CaseRight[]
   versions       DocumentVersion[]
+  offers         Offer[]
   supportAccess  SupportAccess[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
@@ -1093,4 +1096,52 @@ model ProviderEvent {
   receivedAt DateTime @default(now())
 
   @@id([provider, eventId])
+}
+
+// ---------- Offers (v1 spec §5, A11): U0 summary and the "Mám zájem" channel ----------
+
+enum OfferStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum EvidenceLevel {
+  CLAIMED
+  DOCUMENTED
+  DISPUTED
+  TITLE
+}
+
+// At most one non-CLOSED offer per (case, type): partial unique index in the A11 migration.
+model Offer {
+  id            String        @id @default(cuid())
+  caseId        String
+  case          Case          @relation(fields: [caseId], references: [id])
+  type          DealType
+  status        OfferStatus   @default(DRAFT)
+  summary       Json // whitelisted fields only (lib/domain/offer-projection.ts)
+  evidenceLevel EvidenceLevel
+  publishedById String
+  publishedBy   User          @relation(fields: [publishedById], references: [id])
+  publishedAt   DateTime?
+  closedAt      DateTime?
+  createdAt     DateTime      @default(now())
+  channels      Channel[]
+
+  @@index([type, status])
+  @@index([caseId])
+}
+
+// Private conversation between the owner and exactly one counterparty org about one offer.
+model Channel {
+  id                String       @id @default(cuid())
+  offerId           String
+  offer             Offer        @relation(fields: [offerId], references: [id])
+  counterpartyOrgId String
+  counterpartyOrg   Organization @relation(fields: [counterpartyOrgId], references: [id])
+  createdAt         DateTime     @default(now())
+
+  @@unique([offerId, counterpartyOrgId])
+  @@index([counterpartyOrgId])
 }

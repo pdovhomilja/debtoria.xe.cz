@@ -82,7 +82,7 @@ export async function signupCore(input: SignupInput): Promise<SignupResult> {
 export type LoginInput = { email: string; password: string };
 
 export type LoginResult =
-  | { ok: true; userId: string; role: UserRole }
+  | { ok: true; userId: string; role: UserRole; mfa: boolean }
   | { ok: false; error: string };
 
 const MAX_ATTEMPTS = 5;
@@ -123,5 +123,5 @@ export async function loginCore(input: LoginInput): Promise<LoginResult> {
     entityId: user.id,
   });
 
-  return { ok: true, userId: user.id, role: user.role };
+  return { ok: true, userId: user.id, role: user.role, mfa: user.mfaEnabled };
 }

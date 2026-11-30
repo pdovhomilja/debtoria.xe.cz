@@ -245,6 +245,8 @@ model User {
   publishedOffers Offer[]
   attorneyProfile AttorneyProfile?
   legalOrders     LegalOrder[]
+  mfaFactor       MfaFactor?
+  mfaRecoveryCodes MfaRecoveryCode[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   deletedAt     DateTime?
@@ -377,9 +379,36 @@ model Session {
   expiresAt DateTime
   ip        String?
   userAgent String?
+  mfaVerifiedAt DateTime? // E03: set when this session passed the second factor; null for a user with MFA = not signed in yet
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+// E03: the person's TOTP secret. User.mfaEnabled turns true only when a code from it was confirmed.
+// failedCount/lockedUntil rate-limit wrong codes; lastStep refuses a code (30 s step) used before.
+model MfaFactor {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  user        User      @relation(fields: [userId], references: [id])
+  secret      String
+  confirmedAt DateTime?
+  lastStep    Int?
+  failedCount Int       @default(0)
+  lockedUntil DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+// E03: single-use recovery codes, stored as sha256 only; shown once at enrolment.
+model MfaRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, codeHash])
 }
 
 // ---------- Agency ----------

@@ -7,6 +7,7 @@ const COOKIE_NAME = "session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
 export type SessionCtx = {
+  sessionId: string;
   user: User;
   membership: (Membership & { organization: Organization & { agency: Agency | null } }) | null;
 };
@@ -35,13 +36,20 @@ export async function getSession(): Promise<SessionCtx | null> {
     include: { user: true },
   });
   if (!session || session.expiresAt < new Date()) return null;
+  // E03: a person with MFA is signed in only once this session passed the second step.
+  if (session.user.mfaEnabled && !session.mfaVerifiedAt) return null;
 
   const membership = await db.membership.findFirst({
     where: { userId: session.userId },
     include: { organization: { include: { agency: true } } },
   });
 
-  return { user: session.user, membership: membership ?? null };
+  return { sessionId: session.id, user: session.user, membership: membership ?? null };
+}
+
+// The raw session cookie, also for a session still waiting for its second factor (E03 login step).
+export async function currentSessionId(): Promise<string | null> {
+  return (await cookies()).get(COOKIE_NAME)?.value ?? null;
 }
 
 export async function destroySession(): Promise<void> {

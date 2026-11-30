@@ -14,6 +14,7 @@ import {
   ASSESSMENT_SHEET_TYPE,
   ASSESSMENT_TERMS,
   DEBTOR_FIELDS,
+  SHAREABLE_REDACTED,
   assessmentDebtor,
   grantStatus,
   inForceWhere,
@@ -88,10 +89,9 @@ async function writeSheet(
   return v.id;
 }
 
-// What an owner may put into a grant: current SHARED_REDACTED versions of the case. Not an earlier
+// What an owner may put into a grant: approved redacted copies of the case (A14). Not an earlier
 // assessment sheet: it carries the debtor fields of its own grant.
-const grantableWhere = (caseId: string) =>
-  ({ caseId, visibility: "SHARED_REDACTED", supersededAt: null, docType: { not: ASSESSMENT_SHEET_TYPE } }) satisfies Prisma.DocumentVersionWhereInput;
+const grantableWhere = (caseId: string) => ({ caseId, ...SHAREABLE_REDACTED }) satisfies Prisma.DocumentVersionWhereInput;
 
 export async function grantableDocuments(userId: string | null, orgId: string, channelId: string) {
   const allowed = await guard(userId, "assessment.grant", { kind: "channel", channelId, orgId });

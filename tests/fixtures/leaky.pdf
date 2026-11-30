@@ -1,0 +1,61 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Metadata 6 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 739 >>
+stream
+% logo: a filled square and a circle-ish shape
+0.1 0.3 0.8 rg 50 740 60 60 re f
+0.9 0.4 0.1 rg 140 770 m 140 787 153 800 170 800 c 187 800 200 787 200 770 c 200 753 187 740 170 740 c 153 740 140 753 140 770 c f
+% contact line (visible)
+0 0 0 rg BT /F1 12 Tf 50 700 Td (KONTAKT-LEAK jan.leak@example.cz +420 777 123 456) Tj ET
+% text under a black redaction box
+BT /F1 12 Tf 50 660 Td (POD-BOXEM-LEAK Petr Dluznik) Tj ET
+0 0 0 rg 45 655 250 18 re f
+% white hidden text
+1 1 1 rg BT /F1 12 Tf 50 620 Td (BILY-TEXT-LEAK rodne cislo 800101/1234) Tj ET
+% invisible OCR layer (render mode 3)
+BT 3 Tr /F1 12 Tf 50 580 Td (OCR-VRSTVA-LEAK 12345) Tj ET
+% signature stroke
+0 0 0.5 RG 2 w 60 500 m 90 540 110 460 140 510 c 160 540 190 470 220 505 c S
+
+endstream
+endobj
+6 0 obj
+<< /Type /Metadata /Subtype /XML /Length 363 >>
+stream
+<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator><rdf:Seq><rdf:li>XMP-AUTOR-LEAK</rdf:li></rdf:Seq></dc:creator></rdf:Description>
+</rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?>
+endstream
+endobj
+7 0 obj
+<< /Author (INFO-AUTOR-LEAK) /Producer (INFO-PRODUCER-LEAK) /Creator (INFO-CREATOR-LEAK) /Title (INFO-TITLE-LEAK) >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000074 00000 n 
+0000000131 00000 n 
+0000000257 00000 n 
+0000000327 00000 n 
+0000001117 00000 n 
+0000001561 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R /Info 7 0 R >>
+startxref
+1693
+%%EOF

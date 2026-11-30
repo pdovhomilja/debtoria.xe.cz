@@ -13,6 +13,16 @@ export type DebtorField = (typeof DEBTOR_FIELDS)[number];
 // that grant, never put into another grant or attached in a channel.
 export const ASSESSMENT_SHEET_TYPE = "assessment-sheet";
 
+// What an owner may share (grant scope, channel attachment): a current flattened copy that support
+// approved (A14). Never an original, never a copy awaiting review or rejected, never an assessment sheet.
+export const SHAREABLE_REDACTED = {
+  visibility: "SHARED_REDACTED",
+  origin: "REDACTED_FLATTENED",
+  reviewedAt: { not: null },
+  supersededAt: null,
+  docType: { not: ASSESSMENT_SHEET_TYPE },
+} satisfies Prisma.DocumentVersionWhereInput;
+
 // The terms the grantee accepts. A change of the text is a new version; an acceptance names the
 // version it was shown, and an outdated one is refused.
 export const ASSESSMENT_TERMS = {

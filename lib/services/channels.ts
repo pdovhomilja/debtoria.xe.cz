@@ -28,29 +28,36 @@ type Opened = {
 };
 
 // Who reads and writes: the firm on either side of the channel, asked of the guard on every call
-// (owner side: the case; counterparty side: the firm). Anyone else gets NOT_FOUND.
+// (target kind "channel": owner side on the case, counterparty on its firm). Anyone else: NOT_FOUND.
 async function openChannel(userId: string | null, orgId: string, channelId: string): Promise<Opened | GuardFailure> {
-  if (!userId) return { ok: false, code: "UNAUTHENTICATED" };
-  const ch = await db.channel.findFirst({
-    where: { id: channelId, offer: { case: { deletedAt: null } } },
+  const allowed = await guard(userId, "channel.message", { kind: "channel", channelId, orgId });
+  if (!allowed.ok) return allowed;
+  const ch = await db.channel.findUniqueOrThrow({
+    where: { id: channelId },
     select: { id: true, offerId: true, counterpartyOrgId: true, offer: { select: { caseId: true, case: { select: { ownerOrgId: true } } } } },
   });
-  if (!ch) return NOT_FOUND;
-  const ownerOrgId = ch.offer.case.ownerOrgId;
-  const side: Side | null = orgId === ownerOrgId ? "OWNER" : orgId === ch.counterpartyOrgId ? "COUNTERPARTY" : null;
-  if (!side) return NOT_FOUND;
-  const allowed = await guard(userId, "channel.message", side === "OWNER" ? { kind: "case", caseId: ch.offer.caseId } : { kind: "org", orgId });
-  if (!allowed.ok) return allowed;
+  const side: Side = orgId === ch.counterpartyOrgId ? "COUNTERPARTY" : "OWNER";
   return {
     ok: true,
     id: ch.id,
     offerId: ch.offerId,
     caseId: ch.offer.caseId,
     side,
-    otherOrgId: side === "OWNER" ? ch.counterpartyOrgId : ownerOrgId,
+    otherOrgId: side === "OWNER" ? ch.counterpartyOrgId : ch.offer.case.ownerOrgId,
     counterpartyOrgId: ch.counterpartyOrgId,
     acting: allowed.acting,
   };
+}
+
+// SHARED_REDACTED versions of the case the owner's side may attach (A14 produces them).
+export async function shareableAttachments(userId: string | null, orgId: string, channelId: string) {
+  const ch = await openChannel(userId, orgId, channelId);
+  if (!ch.ok || ch.side !== "OWNER") return [];
+  return db.documentVersion.findMany({
+    where: { caseId: ch.caseId, visibility: "SHARED_REDACTED", supersededAt: null },
+    select: { id: true, docType: true, version: true },
+    orderBy: { createdAt: "asc" },
+  });
 }
 
 // U1 for the pair: an AccessGrant both sides signed, not revoked, not expired (A13 adds the
@@ -269,4 +276,17 @@ export async function moderateMessage(
     await notifyChannelMessage(m.authorOrgId === ownerOrgId ? m.channel.counterpartyOrgId : ownerOrgId, m.channelId);
   }
   return { ok: true };
+}
+
+// The file of a PENDING message, for support's decision. Anyone else, or a decided message: null.
+export async function moderationAttachment(userId: string, messageId: string, environment: AppEnvironment) {
+  if (!(await isSupport(userId))) return null;
+  const m = await db.message.findFirst({ where: { id: messageId, moderation: "PENDING" }, select: { attachment: { select: { id: true, objectKey: true } } } });
+  if (!m?.attachment) return null;
+  const { id, objectKey } = m.attachment;
+  await withAudit(async () => ({
+    result: undefined,
+    audit: { actorId: userId, actorRole: "SUPPORT", action: "channel.moderate.openAttachment", entityType: "DocumentVersion", entityId: id, environment },
+  }));
+  return { documentVersionId: id, objectKey };
 }

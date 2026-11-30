@@ -123,7 +123,15 @@ export async function OfferDetailPage({
           {result.offer.own ? (
             <p className="mt-6 text-sm text-ink/70">{t(dict, "panel.offers.own", {}, locale)}</p>
           ) : result.offer.interested ? (
-            <p className="mt-6 text-sm">{t(dict, "panel.offers.interestSent", {}, locale)}</p>
+            <form action={expressInterestAction} className="mt-6 flex flex-col items-start gap-2">
+              <input type="hidden" name="locale" value={locale} />
+              <input type="hidden" name="offerId" value={result.offer.id} />
+              <input type="hidden" name="slug" value={SLUG[type]} />
+              <p className="text-sm">{t(dict, "panel.offers.interestSent", {}, locale)}</p>
+              <button type="submit" className="text-[13px] underline hover:text-accent">
+                {t(dict, "panel.offers.openChannel", {}, locale)}
+              </button>
+            </form>
           ) : (
             <form action={expressInterestAction} className="mt-6 flex flex-col items-start gap-2">
               <input type="hidden" name="locale" value={locale} />

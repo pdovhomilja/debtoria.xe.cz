@@ -1352,6 +1352,18 @@
           "MISSING_REPO_RATE": "Chybí repo sazba ČNB pro výpočet úroků, zůstatek nelze určit.",
           "other": "Akci nelze provést ({code})."
         }
+      },
+      "sell": {
+        "title": "Prodat",
+        "intro": "Zveřejní nabídku PRODAT z tohoto případu. Případ, zůstatek i historie zůstávají beze změny; kupující uvidí jen souhrn bez jmen a dokumentů.",
+        "label": "Doložení pohledávky",
+        "button": "Prodat",
+        "verify": "Prodej může zveřejnit jen osoba s ověřenou totožností a ověřeným zastoupením firmy.",
+        "verifyLink": "Ověřit totožnost",
+        "refused": {
+          "EVIDENCE_LEVEL": "Toto doložení nelze u případu zvolit.",
+          "other": "Akci nelze provést ({code})."
+        }
       }
     },
     "offers": {
@@ -1397,12 +1409,13 @@
       },
       "evidenceLevel": {
         "CLAIMED": "tvrzená",
-        "DOCUMENTED": "doložená",
+        "DOCUMENTED": "doložená smlouvou",
         "DISPUTED": "sporná",
         "TITLE": "přiznaná titulem"
       },
       "openChannel": "Otevřít kanál",
-      "proposals": "Návrhy agentur"
+      "proposals": "Návrhy agentur",
+      "highlighted": "Zvýrazněno"
     },
     "channel": {
       "title": "Kanál",
@@ -1722,6 +1735,20 @@
       "updatedAt": "Poslední změna",
       "pick": "Vybrat a otevřít dohodu",
       "pickNote": "Výběr nic neschvaluje ani nerezervuje. Ostatní návrhy zůstávají otevřené; dohoda vznikne až potvrzením stejné verze oběma stranami."
+    },
+    "ownOffers": {
+      "title": "Nabízím",
+      "intro": "Vaše zveřejněné nabídky PRODAT. Kupující vidí jen souhrn.",
+      "empty": "Zatím nenabízíte žádnou pohledávku. Nabídku zveřejníte tlačítkem Prodat na kartě případu.",
+      "back": "Zpět na Nabízím",
+      "highlight": {
+        "title": "Zvýraznit",
+        "intro": "Zvýrazněná nabídka se kupujícím zobrazí na začátku seznamu, dokud ji neuzavřete. Jde o samostatnou objednávku.",
+        "price": "Cena: {price} {currency} bez DPH (DPH {vat} %)",
+        "button": "Objednat zvýraznění",
+        "unavailable": "Zvýraznění teď nelze objednat.",
+        "done": "Nabídka je zvýrazněná."
+      }
     }
   },
   "qr": {

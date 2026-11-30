@@ -1351,6 +1351,18 @@
           "MISSING_REPO_RATE": "A ČNB repo rate is missing for the interest, so the balance cannot be set.",
           "other": "This action cannot be done ({code})."
         }
+      },
+      "sell": {
+        "title": "Sell",
+        "intro": "Publishes a SELL offer of this case. The case, balance and history stay unchanged; buyers see only a summary without names or documents.",
+        "label": "Evidence of the claim",
+        "button": "Sell",
+        "verify": "Only a person with a verified identity and a verified representation of the firm can publish a sale.",
+        "verifyLink": "Verify identity",
+        "refused": {
+          "EVIDENCE_LEVEL": "This evidence label cannot be chosen for the case.",
+          "other": "This action cannot be done ({code})."
+        }
       }
     },
     "offers": {
@@ -1396,12 +1408,13 @@
       },
       "evidenceLevel": {
         "CLAIMED": "claimed",
-        "DOCUMENTED": "documented",
+        "DOCUMENTED": "documented by contract",
         "DISPUTED": "disputed",
         "TITLE": "enforceable title"
       },
       "openChannel": "Open the channel",
-      "proposals": "Agency proposals"
+      "proposals": "Agency proposals",
+      "highlighted": "Highlighted"
     },
     "channel": {
       "title": "Channel",
@@ -1721,6 +1734,20 @@
       "updatedAt": "Last change",
       "pick": "Pick and open the deal",
       "pickNote": "Picking approves and reserves nothing. The other proposals stay open; the deal exists only once both sides confirm the same version."
+    },
+    "ownOffers": {
+      "title": "I'm offering",
+      "intro": "Your published SELL offers. Buyers see only the summary.",
+      "empty": "You are not offering any claim yet. Publish one with Sell on the case card.",
+      "back": "Back to I'm offering",
+      "highlight": {
+        "title": "Highlight",
+        "intro": "A highlighted offer is shown first to buyers until you close it. It is a separate order.",
+        "price": "Price: {price} {currency} excl. VAT (VAT {vat} %)",
+        "button": "Order the highlight",
+        "unavailable": "The highlight cannot be ordered now.",
+        "done": "The offer is highlighted."
+      }
     }
   },
   "qr": {

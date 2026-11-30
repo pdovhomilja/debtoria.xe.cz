@@ -1,15 +1,15 @@
-import { Prisma, type AppEnvironment, type DealType } from "@prisma/client";
+import { Prisma, type AppEnvironment, type DealType, type EvidenceLevel } from "@prisma/client";
 import { db } from "@/lib/db";
-import { withAudit } from "@/lib/audit";
+import { auditTx, withAudit } from "@/lib/audit";
 import { ConfigMissing, ConfigNotApproved, getConfig, moduleEnabled, type PanelModule } from "@/lib/config";
 import { agencyAdmitted, entryVerdict } from "@/lib/domain/agency-entry";
 import { assertOfferTransition } from "@/lib/domain/offer-machine";
-import { buildOfferSummary, projectOffer, type OfferView } from "@/lib/domain/offer-projection";
+import { buildOfferSummary, evidenceLabelsAllowed, projectOffer, type OfferView } from "@/lib/domain/offer-projection";
 import { guard, guardAudited, type GuardFailure } from "@/lib/services/guard";
 import { caseInterest, pragueToday } from "@/lib/services/interest";
 
 type Refused = GuardFailure | { ok: false; code: "FEATURE_DISABLED" };
-type EntryRefused = { ok: false; code: "ENTRY_RULE" | "MISSING_REPO_RATE" };
+type EntryRefused = { ok: false; code: "ENTRY_RULE" | "MISSING_REPO_RATE" | "EVIDENCE_LEVEL" };
 const DISABLED = { ok: false, code: "FEATURE_DISABLED" } as const;
 const NOT_FOUND = { ok: false, code: "NOT_FOUND" } as const;
 
@@ -36,12 +36,13 @@ async function seesCollect(orgId: string, ownerOrgId: string) {
 // published. SELL needs a verified acting person. COLLECT ("Hledat agenturu", C01) needs the owner
 // role and the D4 entry rule: the minimum stage, or the owner's instruction recorded on the offer and
 // in the audit; it keeps the card's current balance. The summary is built by whitelist (lib/domain/offer-projection.ts).
+// SELL ("Prodat", D01) may carry the owner's evidence label, within evidenceLabelsAllowed; it is audited.
 export async function publishOffer(
   userId: string | null,
   caseId: string,
   type: DealType,
   environment: AppEnvironment,
-  opts: { clientInstruction?: boolean } = {},
+  opts: { clientInstruction?: boolean; evidenceLevel?: EvidenceLevel } = {},
 ): Promise<Refused | EntryRefused | { ok: true; offerId: string }> {
   const allowed = await guardAudited(userId, type === "SELL" ? "offer.publishSell" : "offer.publishCollect", { kind: "case", caseId }, environment);
   if (!allowed.ok) return allowed;
@@ -66,6 +67,9 @@ export async function publishOffer(
     },
   });
   const clientInstruction = type === "COLLECT" && opts.clientInstruction === true;
+  const evidence = { disputeState: kase.disputeState, evidenceCount: kase._count.evidence + kase._count.versions };
+  const label = type === "SELL" ? opts.evidenceLevel : undefined;
+  if (label && !evidenceLabelsAllowed(evidence).includes(label)) return { ok: false, code: "EVIDENCE_LEVEL" };
   let balance: string | null = null;
   if (type === "COLLECT") {
     const rule = await entryRule(environment);
@@ -82,10 +86,10 @@ export async function publishOffer(
       dueDate: kase.dueDate,
       debtorKind: kase.debtorKind,
       debtorAddress: kase.debtor.address,
-      disputeState: kase.disputeState,
-      evidenceCount: kase._count.evidence + kase._count.versions,
+      ...evidence,
     },
     now,
+    label,
   );
   const data = { summary, evidenceLevel, status: "PUBLISHED" as const, publishedById: userId!, publishedAt: now, balance, clientInstructionAt: clientInstruction ? now : null };
 
@@ -104,6 +108,7 @@ export async function publishOffer(
           environment,
           ...allowed.acting,
           ...(clientInstruction && { metadata: { clientInstruction: true } }),
+          ...(label && { metadata: { evidenceLevel: label } }),
         },
       };
     });
@@ -116,6 +121,20 @@ export async function publishOffer(
     }
     throw e;
   }
+}
+
+// What the "Prodat" form on the card offers: the labels the owner may choose and the derived one.
+export async function sellLabels(
+  userId: string | null,
+  caseId: string,
+  environment: AppEnvironment,
+): Promise<Refused | { ok: true; allowed: EvidenceLevel[]; suggested: EvidenceLevel }> {
+  const allowed = await guard(userId, "offer.publishSell", { kind: "case", caseId });
+  if (!allowed.ok) return allowed;
+  if (!(await moduleEnabled("sell", environment))) return DISABLED;
+  const kase = await db.case.findUniqueOrThrow({ where: { id: caseId }, select: { disputeState: true, _count: { select: { evidence: true, versions: true } } } });
+  const labels = evidenceLabelsAllowed({ disputeState: kase.disputeState, evidenceCount: kase._count.evidence + kase._count.versions });
+  return { ok: true, allowed: labels, suggested: labels.includes("DOCUMENTED") ? "DOCUMENTED" : labels[0] };
 }
 
 // PUBLISHED → CLOSED (or DRAFT → CLOSED), by the case owner. Closing twice, or concurrently, is a no-op.
@@ -149,6 +168,13 @@ const VIEW_SELECT = (orgId: string) =>
     channels: { where: { counterpartyOrgId: orgId }, select: { id: true } },
   }) satisfies Prisma.OfferSelect;
 
+// Offers with a listing ad ordered (D01): Order(LISTING_AD).ref = offerId. The ad lasts while the offer is published.
+async function highlightedIds(offerIds: string[]): Promise<Set<string>> {
+  if (offerIds.length === 0) return new Set();
+  const ads = await db.order.findMany({ where: { kind: "LISTING_AD", ref: { in: offerIds } }, select: { ref: true } });
+  return new Set(ads.map((a) => a.ref));
+}
+
 // U0 listing for a marketplace participant acting for orgId: whitelisted summaries only.
 export async function listOffers(
   userId: string | null,
@@ -162,8 +188,11 @@ export async function listOffers(
   const agency = type === "COLLECT" ? await db.agency.findUnique({ where: { organizationId: orgId }, select: { status: true } }) : null;
   const where = type === "COLLECT" && !agencyAdmitted(agency?.status) ? { ...PUBLISHED(type), case: { deletedAt: null, ownerOrgId: orgId } } : PUBLISHED(type);
   const rows = await db.offer.findMany({ where, select: VIEW_SELECT(orgId), orderBy: { publishedAt: "desc" } });
+  const ads = await highlightedIds(rows.map((r) => r.id));
   const now = new Date();
-  return { ok: true, offers: rows.map((r) => projectOffer(r, { viewerOrgId: orgId, interested: r.channels.length > 0 }, now)) };
+  const offers = rows.map((r) => projectOffer(r, { viewerOrgId: orgId, interested: r.channels.length > 0, highlighted: ads.has(r.id) }, now));
+  // Highlighted offers first (D01), each group newest first.
+  return { ok: true, offers: [...offers.filter((o) => o.highlighted), ...offers.filter((o) => !o.highlighted)] };
 }
 
 // One published offer's U0 view. A draft, closed or unknown offer is NOT_FOUND.
@@ -178,7 +207,8 @@ export async function readOffer(
   const row = await db.offer.findFirst({ where: { id: offerId, ...PUBLISHED() }, select: VIEW_SELECT(orgId) });
   if (!row || (row.type === "COLLECT" && !(await seesCollect(orgId, row.case.ownerOrgId)))) return NOT_FOUND;
   if (!(await moduleEnabled(MODULE[row.type], environment))) return DISABLED;
-  return { ok: true, offer: projectOffer(row, { viewerOrgId: orgId, interested: row.channels.length > 0 }, new Date()) };
+  const highlighted = (await highlightedIds([row.id])).has(row.id);
+  return { ok: true, offer: projectOffer(row, { viewerOrgId: orgId, interested: row.channels.length > 0, highlighted }, new Date()) };
 }
 
 // "Mám zájem": opens the one channel between this offer and the counterparty firm. Repeated or
@@ -210,6 +240,93 @@ export async function expressInterest(
   } catch (e) {
     // A concurrent click created it first.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { ok: true, channelId: (await existing())!.id };
+    throw e;
+  }
+}
+
+// ---------- paid listing ad "Zvýraznit" (D01) ----------
+
+async function listingAdPrice(environment: AppEnvironment) {
+  try {
+    return (await getConfig("d6", environment)).listingAd;
+  } catch (e) {
+    if (e instanceof ConfigMissing || e instanceof ConfigNotApproved) return null;
+    throw e;
+  }
+}
+
+// The firm's own published SELL offer, or null.
+const ownSellOffer = (offerId: string) =>
+  db.offer.findFirst({ where: { id: offerId, type: "SELL", ...PUBLISHED() }, select: { id: true, case: { select: { ownerOrgId: true } } } });
+
+// The price shown before the "Zvýraznit" button (price: null = the ad cannot be ordered now).
+export async function quoteListingAd(
+  userId: string | null,
+  offerId: string,
+  environment: AppEnvironment,
+): Promise<Refused | { ok: false; code: "NOT_FOUND" } | { ok: true; highlighted: boolean; price: { price: string; currency: string; vatPct: string } | null }> {
+  const offer = await ownSellOffer(offerId);
+  if (!offer) return userId ? NOT_FOUND : { ok: false, code: "UNAUTHENTICATED" };
+  const allowed = await guard(userId, "order.place", { kind: "org", orgId: offer.case.ownerOrgId });
+  if (!allowed.ok) return allowed;
+  if (!(await moduleEnabled("sell", environment))) return DISABLED;
+  return { ok: true, highlighted: (await highlightedIds([offerId])).has(offerId), price: await listingAdPrice(environment) };
+}
+
+// The acting person confirms the shown price: one Order(LISTING_AD) + one FeeCharge(LISTING_AD) in one
+// transaction under the Offer lock. One ad per offer: a repeat (same key, a new key, or a parallel
+// click) charges nothing more and returns the existing order. Publishing itself is free.
+export async function orderListingAd(
+  userId: string | null,
+  offerId: string,
+  idempotencyKey: string,
+  environment: AppEnvironment,
+): Promise<
+  Refused | { ok: false; code: "NOT_FOUND" | "AD_NOT_AVAILABLE" } | { ok: true; orderId: string; replay?: true }
+> {
+  const offer = await ownSellOffer(offerId);
+  if (!offer) return userId ? NOT_FOUND : { ok: false, code: "UNAUTHENTICATED" };
+  const orgId = offer.case.ownerOrgId;
+  const allowed = await guardAudited(userId, "order.place", { kind: "org", orgId }, environment);
+  if (!allowed.ok) return allowed;
+  if (!(await moduleEnabled("sell", environment))) return DISABLED;
+  const price = await listingAdPrice(environment);
+  if (!price) return { ok: false, code: "AD_NOT_AVAILABLE" };
+
+  try {
+    return await db.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM "Offer" WHERE id = ${offerId} FOR UPDATE`;
+      const seen = await tx.order.findUnique({ where: { idempotencyKey }, select: { id: true, orgId: true, kind: true, ref: true } });
+      if (seen) return seen.orgId === orgId && seen.kind === "LISTING_AD" && seen.ref === offerId ? { ok: true as const, orderId: seen.id, replay: true as const } : NOT_FOUND;
+      const existing = await tx.order.findFirst({ where: { kind: "LISTING_AD", ref: offerId }, select: { id: true } });
+      if (existing) return { ok: true as const, orderId: existing.id, replay: true as const };
+      if (locked?.status !== "PUBLISHED") return NOT_FOUND;
+
+      const order = await tx.order.create({
+        data: { orgId, kind: "LISTING_AD", ref: offerId, priceSnapshot: price, confirmedById: allowed.actor.userId, confirmedAt: new Date(), idempotencyKey },
+        select: { id: true },
+      });
+      const charge = await tx.feeCharge.create({
+        data: { kind: "LISTING_AD", orderId: order.id, payerOrgId: orgId, amount: price.price, currency: price.currency, vatPct: price.vatPct },
+        select: { id: true },
+      });
+      await auditTx(tx, {
+        actorId: allowed.actor.userId,
+        action: "listingAd.ordered",
+        entityType: "Order",
+        entityId: order.id,
+        environment,
+        ...allowed.acting,
+        metadata: { offerId, feeChargeId: charge.id },
+      });
+      return { ok: true as const, orderId: order.id };
+    });
+  } catch (e) {
+    // The same key won a parallel race (P2002 on Order.idempotencyKey): report its order.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      const seen = await db.order.findUnique({ where: { idempotencyKey }, select: { id: true, ref: true } });
+      if (seen?.ref === offerId) return { ok: true, orderId: seen.id, replay: true };
+    }
     throw e;
   }
 }

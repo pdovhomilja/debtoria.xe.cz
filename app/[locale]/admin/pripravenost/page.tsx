@@ -24,6 +24,14 @@ export default async function AdminReadinessPage({ params, searchParams }: PageP
   const modules = await db.config.findUnique({ where: { key_environment: { key: "modules", environment: "production" } } });
   const prodatOn = (modules?.value as { sell?: boolean } | undefined)?.sell === true;
   const refused = (await searchParams).refused;
+  // U08: every item by its name: module, setting (D1–D7), plan, template and provider, never the code.
+  const plans = new Map((await db.plan.findMany({ where: { environment: "production" }, select: { code: true, name: true } })).map((p) => [p.code, p.name]));
+  const itemName = (kind: string, code: string) => {
+    if (kind === "module" || kind === "feeSchedule") return tr(`module.${code.toLowerCase()}`);
+    if (kind === "plan") return code === "*" ? tr("noPlan") : (plans.get(code) ?? code);
+    if (kind === "template") return t(dict, `panel.card.documents.type.${code}`, {}, locale);
+    return tr(`${kind}.${code}`); // config (d1–d7), provider
+  };
 
   return (
     <div className="flex flex-col gap-10">
@@ -31,7 +39,7 @@ export default async function AdminReadinessPage({ params, searchParams }: PageP
       <p className="max-w-2xl text-sm text-ink/70">{tr("intro")}</p>
       {typeof refused === "string" ? (
         <Card className="border-signal-yellow">
-          <p className="text-sm">{tr("refused", { code: refused })}</p>
+          <p className="text-sm">{tr("refused", { code: tr(`refusedCode.${refused}`) })}</p>
         </Card>
       ) : null}
 
@@ -46,7 +54,7 @@ export default async function AdminReadinessPage({ params, searchParams }: PageP
               {items.map((i) => (
                 <li key={i.key} data-item={i.key} className="flex items-center justify-between gap-4 py-2 text-sm">
                   <span>
-                    {tr(`kind.${i.key.split(":")[0]}`)} <span className="font-mono">{i.key.split(":")[1]}</span>
+                    {tr(`kind.${i.key.split(":")[0]}`)}: {itemName(i.key.split(":")[0], i.key.split(":")[1])}
                   </span>
                   <Badge>{tr(`state.${i.state}`)}</Badge>
                 </li>

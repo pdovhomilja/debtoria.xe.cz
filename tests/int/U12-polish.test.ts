@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
-import { dealWorld, type DealWorld } from "./deal-setup";
+import { dealOnCase, dealWorld, type DealWorld } from "./deal-setup";
 import { text } from "./human-text";
 
 // U12: admin menu, audit and history polish; proposal buttons. Data = the E05 walkthrough on the A12
@@ -22,6 +22,8 @@ const { runWalkthrough } = await import("@/scripts/acceptance-walkthrough");
 const { default: HistoryPage } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/historie/page");
 const { default: ArchivePage } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/archiv/page");
 const { default: AuditPage } = await import("@/app/[locale]/admin/audit/page");
+const { default: DealPage } = await import("@/app/[locale]/(panel)/panel/dohoda/[id]/page");
+const { proposeTerms } = await import("@/lib/services/deals");
 
 let w: DealWorld;
 let r: Awaited<ReturnType<typeof runWalkthrough>>;
@@ -83,5 +85,35 @@ describe("U12 audit log: Czech heading, human references", () => {
     const { reference } = await db.case.findUniqueOrThrow({ where: { id: r.agency.caseId }, select: { reference: true } });
     expect(all).toContain(reference);
     expect(all).toContain(`Pracovní návrh předžalobní výzvy · v1 · ${reference}`);
+  });
+});
+
+// A COLLECT deal of A with X on a fresh case: X proposed version 1 (dealOnCase).
+async function collectDeal(reference: string) {
+  const { f } = w;
+  const kase = await db.case.create({
+    data: { reference, ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "5000.00", currency: "CZK", manageStage: "LAWSUIT_DRAFTED" },
+    select: { id: true },
+  });
+  await db.caseRight.create({ data: { caseId: kase.id, orgId: f.A.org.id, kind: "OWNER" } });
+  const versionId = await dealOnCase(db, kase.id, f.A, f.X);
+  const v = await db.dealVersion.findUniqueOrThrow({ where: { id: versionId }, select: { deal: { select: { id: true, offerId: true } } } });
+  const ch = await db.channel.findUniqueOrThrow({ where: { offerId_counterpartyOrgId: { offerId: v.deal.offerId, counterpartyOrgId: f.X.org.id } }, select: { id: true } });
+  return { ...v.deal, channelId: ch.id };
+}
+const WITHDRAW = "Stáhnout svůj návrh";
+const dealPage = (dealId: string) => () => DealPage({ params: Promise.resolve({ locale: "cs", id: dealId }), searchParams: Promise.resolve({}) } as never);
+
+describe("U12 withdraw only for the proposer", () => {
+  it("X proposed: the owner A sees reject but no withdraw; after A proposes version 2, A sees withdraw", async () => {
+    const { f } = w;
+    const d = await collectDeal("CZ-U12-1");
+    const before = text(await html(f.A.user.id, dealPage(d.id)));
+    expect(before).toContain("Odmítnout dohodu");
+    expect(before).not.toContain(WITHDRAW);
+
+    expect(await proposeTerms(f.A.user.id, f.A.org.id, d.channelId, { commissionPct: "25" }, "sandbox")).toMatchObject({ ok: true });
+    const after = text(await html(f.A.user.id, dealPage(d.id)));
+    expect(after).toContain(WITHDRAW);
   });
 });

@@ -43,6 +43,10 @@
     },
     "caseCount": "{count, plural, one{# prípad} few{# prípady} many{# prípadu} other{# prípadov}}"
   },
+  "landing": {
+    "title": "Trhovisko pre vymáhanie pohľadávok",
+    "subtitle": "Prepájame veriteľov s licencovanými vymáhacími agentúrami a pomáhame im rýchlejšie získať späť to, čo im dlžia."
+  },
   "auth": {
     "email": "E-mail",
     "password": "Heslo",

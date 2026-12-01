@@ -43,6 +43,10 @@
     },
     "caseCount": "{count, plural, one{# Fall} other{# Fälle}}"
   },
+  "landing": {
+    "title": "Ein Marktplatz für Inkasso",
+    "subtitle": "Verbindet Gläubiger mit lizenzierten Inkassobüros und hilft, Forderungen schneller einzutreiben."
+  },
   "privacy": {
     "title": "Datenschutzerklärung"
   }

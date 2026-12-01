@@ -43,6 +43,10 @@
     },
     "caseCount": "{count, plural, one{# sprawa} few{# sprawy} many{# spraw} other{# sprawy}}"
   },
+  "landing": {
+    "title": "Rynek usług windykacyjnych",
+    "subtitle": "Łączymy wierzycieli z licencjonowanymi firmami windykacyjnymi i pomagamy szybciej odzyskać należności."
+  },
   "privacy": {
     "title": "Informacja o prywatności"
   }

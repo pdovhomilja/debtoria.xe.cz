@@ -67,11 +67,11 @@
       "heading": "Jeden účet, jeden panel, tři sekce",
       "manage": {
         "name": "Spravovat",
-        "body": "Kapesní vymahač v předplatném. Z faktur vznikne případ, aplikace dopočítá zákonný úrok z prodlení a připraví upomínky, předžalobní výzvu a pracovní návrh žaloby. Advokáta si objednáte a zaplatíte přímo v účtu. Dokumenty zkontroluje a vydá on."
+        "body": "Kapesní vymahač v předplatném. Z faktur vznikne případ, aplikace dopočítá zákonný úrok z prodlení a připraví upomínky, předžalobní výzvu a pracovní návrh žaloby. Advokáta si objednáte v účtu, platíte mu napřímo. Dokumenty zkontroluje a vydá on."
       },
       "collect": {
         "name": "Vymáhat",
-        "body": "Uzavřený kanál k prověřeným licencovaným agenturám. Případ dostane jen agentura, kterou vyberete, a jen když obě strany schválí stejné podmínky. Za sjednanou dohodu platíte jeden poplatek."
+        "body": "Uzavřený kanál k prověřeným licencovaným agenturám. Případ dostane jen agentura, kterou vyberete, a jen když obě strany schválí stejné podmínky. Za sjednanou dohodu se platí jeden poplatek podle ceníku."
       },
       "sell": {
         "name": "Prodat",
@@ -160,14 +160,14 @@
       "yearly": "Ročně",
       "lawsuit": "Návrh žaloby",
       "included": "ano",
-      "notIncluded": "ne",
+      "notIncluded": "za poplatek",
       "noLimit": "individuálně",
       "onRequest": "na dotaz",
       "test": "ZKUŠEBNÍ",
       "testNote": "ZKUŠEBNÍ: ceník ještě není schválený a může se změnit.",
       "vat": "Ceny jsou bez DPH ({pct} %).",
       "annual": "Roční tarif stojí jako {months} měsíců.",
-      "trial": "Placené tarify můžete {days} dní zkoušet zdarma.",
+      "trial": "Firma, která ještě neměla předplatné, může placené tarify {days} dní zkoušet zdarma.",
       "stubLabel": "Tarif {plan}",
       "stubCta": "Založit účet",
       "fees": "Vymáhat a Prodat nemají předplatné. Za každou sjednanou dohodu se platí jeden poplatek podle ceníku v aplikaci. Z vymožených peněz si nic nebereme.",

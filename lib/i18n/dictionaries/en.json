@@ -67,11 +67,11 @@
       "heading": "One account, one panel, three sections",
       "manage": {
         "name": "Manage",
-        "body": "A pocket collector on subscription. Invoices become a case, the app adds statutory late-payment interest and prepares reminders, the pre-suit letter and a working draft of the lawsuit. You order and pay an attorney inside your account, and the attorney reviews and issues the documents."
+        "body": "A pocket collector on subscription. Invoices become a case, the app adds statutory late-payment interest and prepares reminders, the pre-suit letter and a working draft of the lawsuit. You order an attorney in your account and pay them directly. The attorney reviews and issues the documents."
       },
       "collect": {
         "name": "Collect",
-        "body": "A closed channel to vetted, licensed collection agencies. Only the agency you pick gets the case, and only once both sides approve the same terms. You pay one fee per agreed deal."
+        "body": "A closed channel to vetted, licensed collection agencies. Only the agency you pick gets the case, and only once both sides approve the same terms. Each agreed deal carries one fee from the price list."
       },
       "sell": {
         "name": "Sell",
@@ -160,14 +160,14 @@
       "yearly": "Yearly",
       "lawsuit": "Lawsuit draft",
       "included": "yes",
-      "notIncluded": "no",
+      "notIncluded": "one-off fee",
       "noLimit": "custom",
       "onRequest": "on request",
       "test": "TEST",
       "testNote": "TEST: this price list is not approved yet and may change.",
       "vat": "Prices exclude VAT ({pct} %).",
       "annual": "The annual plan costs the same as {months} months.",
-      "trial": "Try any paid plan free for {days} days.",
+      "trial": "A company that has never had a subscription can try a paid plan free for {days} days.",
       "stubLabel": "{plan} plan",
       "stubCta": "Create account",
       "fees": "Collect and Sell have no subscription. Each agreed deal carries one fee from the price list in the app. We take nothing from recovered money.",

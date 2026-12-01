@@ -43,6 +43,10 @@
     },
     "caseCount": "{count, plural, one{# ügy} other{# ügy}}"
   },
+  "landing": {
+    "title": "Piactér a követeléskezeléshez",
+    "subtitle": "Összekötjük a hitelezőket engedéllyel rendelkező behajtó ügynökségekkel, hogy gyorsabban visszakapják járandóságukat."
+  },
   "privacy": {
     "title": "Adatvédelmi tájékoztató"
   }

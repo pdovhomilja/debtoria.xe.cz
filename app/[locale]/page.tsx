@@ -35,13 +35,16 @@ export default async function LandingPage({ params }: PageProps<"/[locale]">) {
 
   let plans: Plan[] | null;
   try {
-    plans = await listPlans(env.APP_ENV);
+    // Production lists only APPROVED plans; sandbox shows TEST rows with their label.
+    plans = (await listPlans(env.APP_ENV)).filter((p) => env.APP_ENV !== "production" || p.status === "APPROVED");
   } catch (e) {
     console.error("landing: price list unavailable", e);
     plans = null;
   }
   const money = (amount: Plan["priceMonthly"], plan: Plan) =>
-    amount === null ? tr("pricing.onRequest") : fmtMoney(amount.toFixed(2), plan.currency, locale, 0);
+    amount === null
+      ? tr("pricing.onRequest")
+      : fmtMoney(amount.toFixed(2), plan.currency, locale, amount.isInteger() ? 0 : 2);
   const paid = plans?.filter((p) => p.priceMonthly !== null && p.priceMonthly.gt(0)) ?? [];
   const free = plans?.find((p) => p.priceMonthly !== null && p.priceMonthly.eq(0));
   const ref = paid[0];

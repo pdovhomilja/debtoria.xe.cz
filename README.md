@@ -408,6 +408,18 @@ in the same transaction as that step, with a `collection.started` audit row, and
 source `AGENCY_RECORDED`). Legacy cases keep `Case.status`, the debtor panel, their evidence and documents; the migration
 gives every existing `Award` its `AGENCY_MANDATE` right, and the admin award writes one too.
 
+Sale during collection (C05, migration `mandate_termination`). While any firm holds an unrevoked
+`AGENCY_MANDATE` on a case, a SELL deal there can be proposed and approved by one side, but the final
+confirmation answers `ACTIVE_COMMITMENT` and writes nothing (no `AGREED`, no `FeeCharge`). The mandate
+is settled in `lib/services/commitments.ts`: `agreeMandateTermination(user, org, caseRightId)` records
+the owner's or the agency's confirmation in the agency channel (policy `deal.propose` on that channel,
+so owners of either side, never a worker); the second side settles it. Support can settle instead with
+`decideMandateTermination(supportId, caseRightId, reason)` (also the only way for a legacy mandate,
+which has no channel). Settling writes `MandateTermination.settledAt`, revokes the right (the agency's
+screens, collection actions, payments and package reads are refused from then on), clears
+`collectionStatus` and `Case.activeDealId`, audited as `mandate.terminated`. A new SELL approval can
+then run. There is no screen for it yet; the services are what C05 ships.
+
 Commission on recovered money and the admin award are retired (C04, spec §1.5–1.6). Nothing writes
 `CommissionLedger` or `PricingRule` any more (`tests/domain/no-commission-writes.test.ts` scans `app/`,
 `lib/` and `scripts/`); old rows stay readable: the ledger figures on `/admin/cases/[id]` and under

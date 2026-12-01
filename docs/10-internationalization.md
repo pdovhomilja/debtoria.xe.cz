@@ -50,7 +50,11 @@
   raw `docType`). `tests/int/U02-labels.test.ts` fails on any dotted key (two parts or more), any
   upper-case word of three letters or more (`SCALE`, `UPPER_ENUM`), any lower `snake_case` value or
   raw document type on the case card, deal, attorney order and agency package screens (deal-handed
-  and legacy). Abbreviations and the module names (CZK, PDF, VYMÁHAT…) are listed in the test.
+  and legacy); `tests/int/U08-admin-labels.test.ts` does the same for the admin readiness page and
+  audit log. The guard and the abbreviations and module names (CZK, PDF, VYMÁHAT…) live in
+  `tests/int/human-text.ts`. A code without a label falls back to the code itself (`labelOr` in
+  `lib/i18n/labels.ts`), never to a dotted key; `tests/domain/audit-labels.test.ts` fails on any
+  audit action or entity the code writes without a cs and en label.
 - **Fonts:** ensure Latin **and Cyrillic** glyph coverage (RU/UK) in UI and **in generated PDFs**.
 - **Locale detection:** `Accept-Language` + explicit switcher; persist user preference (`User.locale`).
 - **RTL:** none of the 8 are RTL, but keep the UI direction‑agnostic for future Arabic/Hebrew.

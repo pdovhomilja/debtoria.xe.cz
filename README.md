@@ -67,6 +67,9 @@ every production action: final deal confirmation, document, package and listing-
 checkout refuse with `{ code: "CONFIG_NOT_APPROVED", missing: [...] }`; messaging is not gated.
 PRODAT in production (O16) is switched on or off only by an admin on that page with a reason
 (`setProdat`, audit `prodat.switch`); it sets `sell` on the production `modules` row.
+The page names every item in the reader's language, never by its code (U08): the module (SPRAVOVAT,
+VYMÁHAT, PRODAT), the setting D1–D7 by what it decides (`admin.readiness.config.*`), the plan by its
+`Plan.name`, the template by its document name and the provider by what it does.
 
 Operations (E06): the first e-mail to a debtor on a case carries the GDPR art. 14 notice
 (`GDPR_NOTICE` template, rendered once per case, recorded as `Dispatch.gdprNoticeId` and shown on the
@@ -465,6 +468,12 @@ Nothing is refunded silently, and nothing is deleted: the deal, its approvals an
 `FeeCharge` stay. The decision is idempotent by the form's key: a resend returns the stored result
 and writes no second correction. Audit rows: `deal.cancel_request` (the requester and their reason),
 `deal.cancelled` / `deal.cancel_rejected` (the support user, the reason, the time and the correction IDs).
+
+The admin audit log `/admin/audit` shows each row's action, entity and actor in the reader's
+language (U08): action labels in `admin.audit.actions` (a refused binding action as "Odmítnuto: …" from
+`admin.audit.attempts`), entities in `admin.audit.entities`, the actor as e-mail · role (no name is
+stored; no actor = "Systém"); the payload stays raw. `tests/domain/audit-labels.test.ts` fails when code
+writes an action or entity without a cs and en label.
 
 An authorised controller gets a case's audit trail from support (A20, `lib/services/audit-export.ts`,
 `GET /api/admin/audit-export?caseId=…&reason=…[&format=csv]`, form "Export auditu případu" on

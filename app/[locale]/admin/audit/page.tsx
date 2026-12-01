@@ -4,6 +4,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { fmtDate } from "@/lib/i18n/format";
+import { auditActionLabel, labelOr } from "@/lib/i18n/labels";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { Table } from "@/components/ui";
@@ -78,6 +79,17 @@ export default async function AdminAuditPage({
   ]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // U08: the actor by e-mail (no name is stored) with the role of the row, else the account's role.
+  const actorIds = [...new Set(entries.map((e) => e.actorId).filter((id): id is string => !!id))];
+  const actors = new Map((await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, email: true, role: true } })).map((u) => [u.id, u]));
+  const known = (key: string, raw: string) => labelOr(dict, locale, key, raw);
+  const entityLabel = (type: string) => known(`admin.audit.entities.${type}`, type);
+  const actorLabel = (e: (typeof entries)[number]) => {
+    const user = e.actorId ? actors.get(e.actorId) : undefined;
+    const role = e.actorRole ?? user?.role;
+    if (!user && !role) return t(dict, "admin.audit.system", {}, locale);
+    return [user?.email, role && known(`admin.audit.roles.${role}`, role)].filter(Boolean).join(" · ");
+  };
 
   return (
     <div className="flex flex-col gap-10">
@@ -126,7 +138,7 @@ export default async function AdminAuditPage({
             <option value="">{t(dict, "admin.audit.allActions", {}, locale)}</option>
             {distinctActions.map((a) => (
               <option key={a.action} value={a.action}>
-                {a.action}
+                {auditActionLabel(dict, locale, a.action)}
               </option>
             ))}
           </select>
@@ -143,7 +155,7 @@ export default async function AdminAuditPage({
             <option value="">{t(dict, "admin.audit.allEntityTypes", {}, locale)}</option>
             {distinctEntityTypes.map((e) => (
               <option key={e.entityType} value={e.entityType}>
-                {e.entityType}
+                {entityLabel(e.entityType)}
               </option>
             ))}
           </select>
@@ -216,10 +228,10 @@ export default async function AdminAuditPage({
                 {entries.map((e) => (
                   <tr key={e.id}>
                     <td className="font-mono">{fmtDate(e.createdAt, locale)}</td>
-                    <td className="font-mono">{e.action}</td>
-                    <td>{e.entityType}</td>
+                    <td>{auditActionLabel(dict, locale, e.action)}</td>
+                    <td>{entityLabel(e.entityType)}</td>
                     <td className="font-mono">{e.entityId ?? "—"}</td>
-                    <td>{e.actorRole ?? "—"}</td>
+                    <td>{actorLabel(e)}</td>
                     <td>
                       {e.metadata ? (
                         <details>

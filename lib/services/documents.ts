@@ -16,6 +16,7 @@ import { providers } from "@/lib/providers";
 import { storage } from "@/lib/providers/storage";
 import { RENDER_TIMEOUT_MS } from "@/lib/providers/gotenberg-renderer";
 import { renderLayout, templateFrame, formatMoney, formatDate, type TemplateLanguage } from "@/lib/templates/layout";
+import { fmtDateTime } from "@/lib/i18n/format";
 import { claimStatement, type DocumentInputs } from "@/lib/templates/claim-statement";
 import { reminder } from "@/lib/templates/reminder";
 import { presuitDraft } from "@/lib/templates/presuit-draft";
@@ -565,7 +566,7 @@ export async function generateCaseDocument(
     const { title, body } = render(inputs);
     const html = renderLayout(title, body, "CS", await documentQrSvg(token), templateFrame(template))
       .replace("{{DOCUMENT_ID}}", row.id)
-      .replace("{{GENERATED_AT}}", new Date().toISOString());
+      .replace("{{GENERATED_AT}}", fmtDateTime(new Date(), "cs"));
     const { content, contentType, ext } = await providers(c.jurisdiction).renderer.render(html);
     const objectKey = `case/${caseId}/versions/${randomUUID()}.${ext}`;
     await storage.put(objectKey, content, contentType);

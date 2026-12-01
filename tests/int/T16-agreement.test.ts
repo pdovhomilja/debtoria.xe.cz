@@ -217,12 +217,12 @@ describe("T16 agency: COLLECT handover", () => {
     const html = await workspace(f.X.user.id, caseId);
     expect(html).toContain(`/api/doc/${inPackage}`);
     expect(html).not.toContain(outside);
-    // The package lists documents only (Config handoverPackage LISTED_DOCS_ONLY): no debtor details.
-    for (const leak of [f.D.name, "d@fixtures.test"]) expect(html).not.toContain(leak);
+    // After the handover (U3) the agency sees the debtor (U05; before U3 see tests/int/U05-agency.test.ts).
+    for (const shown of [f.D.name, "d@fixtures.test"]) expect(html).toContain(shown);
     sessionCookie = (await db.session.create({ data: { userId: f.X.user.id, expiresAt: new Date(Date.now() + 3_600_000), mfaVerifiedAt: new Date() } })).id;
     const list = renderToStaticMarkup(await CasesPage({ params: Promise.resolve({ locale: "cs" }) } as never));
     expect(list).toContain(`/cs/agency/cases/${caseId}`);
-    expect(list).not.toContain(f.D.name);
+    expect(list).toContain(f.D.name);
     await expect(workspace(f.Y.user.id, caseId)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
   });
 

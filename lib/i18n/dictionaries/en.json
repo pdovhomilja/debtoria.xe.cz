@@ -1254,6 +1254,56 @@
             "NOT_FOUND": "Document not found.",
             "FORBIDDEN": "Only the firm's owner can send the pre-suit letter."
           }
+        },
+        "generate": {
+          "title": "Prepare a document",
+          "note": "Debtoria prepares the document from the confirmed case data. Working drafts are not legal output: the attorney issues the pre-suit demand and the lawsuit.",
+          "type": {
+            "REMINDER": "Reminder",
+            "PRESUIT_DRAFT": "Pre-suit demand draft",
+            "LAWSUIT_DRAFT": "Lawsuit draft"
+          },
+          "order": "{name}: order for {price}",
+          "orderNote": "This document is not in your plan. Clicking orders it at the price shown, excl. VAT ({vatPct} %).",
+          "field": {
+            "case_reference": "case number",
+            "creditor_name": "creditor name",
+            "debtor_name": "debtor name",
+            "debtor_address": "debtor address",
+            "claimItems": "confirmed invoices",
+            "interest": "rate for late interest (CNB repo rate)"
+          },
+          "blocked": {
+            "WRONG_STAGE": {
+              "REMINDER": "The reminder is prepared for an active case, before the further collection steps.",
+              "PRESUIT_DRAFT": "The pre-suit demand draft follows a sent reminder.",
+              "LAWSUIT_DRAFT": "The lawsuit draft follows a pre-suit demand issued by the attorney and sent to the debtor."
+            },
+            "NOT_ISSUED": "The attorney has not issued the pre-suit demand yet. Order it on the Attorney tab and send it to the debtor once issued.",
+            "MISSING_FIELDS": "Missing: {fields}.",
+            "DISPUTED": "The debtor disputes the claim: the next step is paused until you end the dispute.",
+            "TEMPLATE_NOT_FOUND": "There is no template for the case's country and language yet.",
+            "TEMPLATE_NOT_APPROVED": "The template has not been approved by an attorney yet.",
+            "NO_PLAN": "Your company has no plan.",
+            "DOCUMENT_NOT_AVAILABLE": "This document is not in your plan and cannot be ordered separately."
+          },
+          "result": {
+            "GENERATED": "The document is ready. You will find it in the document list.",
+            "ORDER_REQUIRED": "This document is not in your plan: order it first.",
+            "MISSING_FIELDS": "The document cannot be prepared, case data is missing.",
+            "WRONG_STAGE": "This document cannot be prepared in the case's current stage.",
+            "DISPUTED": "The debtor disputes the claim: the next step is paused.",
+            "TEMPLATE_NOT_FOUND": "There is no template for the case's country and language yet.",
+            "TEMPLATE_NOT_APPROVED": "The template has not been approved by an attorney yet.",
+            "NO_PLAN": "Your company has no plan.",
+            "DOCUMENT_NOT_AVAILABLE": "This document is not in your plan and cannot be ordered separately.",
+            "CONFIG_NOT_APPROVED": "Orders in production are not approved yet.",
+            "IDENTITY_REQUIRED": "Ordering requires a verified identity.",
+            "REPRESENTATION_REQUIRED": "Ordering requires verified authority to act for the company.",
+            "MFA_REQUIRED": "Ordering requires two-factor sign-in.",
+            "NOT_FOUND": "The case or document was not found.",
+            "FORBIDDEN": "You may not prepare documents on this case."
+          }
         }
       },
       "payments": {

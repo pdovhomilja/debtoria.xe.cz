@@ -1255,6 +1255,56 @@
             "NOT_FOUND": "Dokument nebyl nalezen.",
             "FORBIDDEN": "Předžalobní výzvu může odeslat jen vlastník firmy."
           }
+        },
+        "generate": {
+          "title": "Připravit dokument",
+          "note": "Debtoria připraví dokument z potvrzených údajů případu. Pracovní návrhy nejsou právním výstupem: předžalobní výzvu a žalobu vydává advokát.",
+          "type": {
+            "REMINDER": "Upomínka",
+            "PRESUIT_DRAFT": "Návrh předžalobní výzvy",
+            "LAWSUIT_DRAFT": "Návrh žaloby"
+          },
+          "order": "{name}: objednat za {price}",
+          "orderNote": "Dokument není ve vašem tarifu. Kliknutím ho objednáte za uvedenou cenu bez DPH ({vatPct} %).",
+          "field": {
+            "case_reference": "číslo případu",
+            "creditor_name": "název věřitele",
+            "debtor_name": "jméno dlužníka",
+            "debtor_address": "adresa dlužníka",
+            "claimItems": "potvrzené faktury",
+            "interest": "sazba pro výpočet úroku z prodlení (repo sazba ČNB)"
+          },
+          "blocked": {
+            "WRONG_STAGE": {
+              "REMINDER": "Upomínka se připravuje u aktivního případu, před dalšími kroky vymáhání.",
+              "PRESUIT_DRAFT": "Návrh předžalobní výzvy navazuje na odeslanou upomínku.",
+              "LAWSUIT_DRAFT": "Návrh žaloby navazuje na předžalobní výzvu vydanou advokátem a odeslanou dlužníkovi."
+            },
+            "NOT_ISSUED": "Předžalobní výzvu ještě nevydal advokát. Objednejte ji na záložce Advokát a po vydání ji odešlete dlužníkovi.",
+            "MISSING_FIELDS": "Chybí údaje: {fields}.",
+            "DISPUTED": "Dlužník pohledávku rozporuje: další krok je pozastavený, dokud spor neukončíte.",
+            "TEMPLATE_NOT_FOUND": "Pro zemi a jazyk případu zatím není šablona.",
+            "TEMPLATE_NOT_APPROVED": "Šablonu ještě neschválil advokát.",
+            "NO_PLAN": "Firma nemá tarif.",
+            "DOCUMENT_NOT_AVAILABLE": "Dokument není ve vašem tarifu a nejde objednat zvlášť."
+          },
+          "result": {
+            "GENERATED": "Dokument je připravený. Najdete ho v seznamu dokumentů.",
+            "ORDER_REQUIRED": "Dokument není ve vašem tarifu: nejdřív ho objednejte.",
+            "MISSING_FIELDS": "Dokument nejde připravit, chybí údaje případu.",
+            "WRONG_STAGE": "V tomto stavu případu tento dokument připravit nejde.",
+            "DISPUTED": "Dlužník pohledávku rozporuje: další krok je pozastavený.",
+            "TEMPLATE_NOT_FOUND": "Pro zemi a jazyk případu zatím není šablona.",
+            "TEMPLATE_NOT_APPROVED": "Šablonu ještě neschválil advokát.",
+            "NO_PLAN": "Firma nemá tarif.",
+            "DOCUMENT_NOT_AVAILABLE": "Dokument není ve vašem tarifu a nejde objednat zvlášť.",
+            "CONFIG_NOT_APPROVED": "Objednávky v ostrém provozu ještě nejsou schválené.",
+            "IDENTITY_REQUIRED": "Objednávka vyžaduje ověřenou totožnost.",
+            "REPRESENTATION_REQUIRED": "Objednávka vyžaduje ověřené oprávnění jednat za firmu.",
+            "MFA_REQUIRED": "Objednávka vyžaduje dvoufázové přihlášení.",
+            "NOT_FOUND": "Případ nebo dokument nebyl nalezen.",
+            "FORBIDDEN": "Na přípravu dokumentů v tomto případu nemáte oprávnění."
+          }
         }
       },
       "payments": {

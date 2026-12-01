@@ -28,6 +28,7 @@ const { createClaimCase, addClaimItem, confirmClaimItem, activateCase } = await 
 const { generateCaseDocument } = await import("@/lib/services/documents");
 const { sendReminder } = await import("@/lib/services/dispatch");
 const { resolveDocumentLink } = await import("@/lib/services/document-links");
+const { resumeAfterDispute } = await import("@/lib/services/reminders");
 const debtor = await import("@/lib/services/debtor");
 const { issueDebtorToken } = await import("@/lib/domain/debtor-token");
 const { sha256hex } = await import("@/lib/ids");
@@ -246,7 +247,9 @@ describe("T33 restricted debtor page", () => {
   });
 
   it("a superseded letter's QR shows only 'nahrazeno' and opens nothing", async () => {
-    await generateCaseDocument(f.A.user.id, caseId, "REMINDER", "sandbox", ASOF);
+    // D disputed above, and a dispute blocks a new reminder: the owner resumes first.
+    expect(await resumeAfterDispute(f.A.user.id, caseId, "Dlužník doložil omyl, pokračujeme.", "sandbox")).toEqual({ ok: true });
+    expect(await generateCaseDocument(f.A.user.id, caseId, "REMINDER", "sandbox", ASOF)).toMatchObject({ ok: true });
     expect(await resolveDocumentLink(null, token)).toEqual({ kind: "superseded" });
     expect(await debtor.readDebtorLetter(token)).toBeNull();
   });

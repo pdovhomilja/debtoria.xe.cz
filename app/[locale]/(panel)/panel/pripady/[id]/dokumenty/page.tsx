@@ -1,33 +1,54 @@
 import { randomUUID } from "node:crypto";
 import { t } from "@/lib/i18n/t";
 import { fmtDate } from "@/lib/i18n/format";
-import { UPLOAD_KINDS } from "@/lib/services/documents";
+import { documentButtons, UPLOAD_KINDS } from "@/lib/services/documents";
+import { env } from "@/lib/env";
 import { caseDispatches } from "@/lib/services/dispatch";
 import { caseReminderJobs } from "@/lib/services/reminders";
 import { requireCreditorOrg } from "@/lib/authz";
 import { Card, Table } from "@/components/ui";
 import { CardShell, openCard } from "../card-shell";
+import { GenerateDocuments } from "../generate-documents";
 import { activateRemindersAction, resumeAfterDisputeAction, sendPresuitAction, sendReminderAction, uploadDocumentAction, uploadRedactedAction } from "./actions";
 
 const UPLOAD_RESULTS = ["UPLOADED", "BAD_FILE"];
 const REDACT_RESULTS = ["REDACTED", "BAD_FILE", "NOT_FOUND"];
 const SEND_RESULTS = ["SENT", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "WRONG_STAGE", "SENDING", "SEND_FAILED", "NOT_FOUND"];
 const PRESUIT_RESULTS = ["SENT", "NOT_ISSUED", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "WRONG_STAGE", "SENDING", "SEND_FAILED", "NOT_FOUND"];
+const GENERATE_RESULTS = [
+  "GENERATED",
+  "ORDER_REQUIRED",
+  "MISSING_FIELDS",
+  "WRONG_STAGE",
+  "DISPUTED",
+  "TEMPLATE_NOT_FOUND",
+  "TEMPLATE_NOT_APPROVED",
+  "NO_PLAN",
+  "DOCUMENT_NOT_AVAILABLE",
+  "CONFIG_NOT_APPROVED",
+  "IDENTITY_REQUIRED",
+  "REPRESENTATION_REQUIRED",
+  "MFA_REQUIRED",
+  "NOT_FOUND",
+];
 const AUTO_RESULTS = ["ACTIVATED", "RESUMED", "NOT_SENDABLE", "NO_RECIPIENT", "DISPUTED", "PACKAGE_REQUIRED", "INVALID", "NOT_DISPUTED"];
 const BUTTON =
   "inline-flex w-fit items-center gap-3 rounded-[32px] bg-accent px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover";
 
 export default async function CaseDocumentsPage({ params, searchParams }: PageProps<"/[locale]/panel/pripady/[id]/dokumenty">) {
   const { locale, dict, card } = await openCard(params);
-  const { upload, redact, send, presuit, auto } = await searchParams;
+  const { upload, redact, send, presuit, auto, generate } = await searchParams;
   const uploadKey = typeof upload === "string" ? (UPLOAD_RESULTS.includes(upload) ? upload : "FORBIDDEN") : null;
   const redactKey = typeof redact === "string" ? (REDACT_RESULTS.includes(redact) ? redact : "FORBIDDEN") : null;
   const autoKey = typeof auto === "string" ? (AUTO_RESULTS.includes(auto) ? auto : "FORBIDDEN") : null;
   const sendKey = typeof send === "string" ? (SEND_RESULTS.includes(send) ? send : "FORBIDDEN") : null;
+  const generateKey = typeof generate === "string" ? (GENERATE_RESULTS.includes(generate) ? generate : "FORBIDDEN") : null;
   const presuitKey = typeof presuit === "string" ? (PRESUIT_RESULTS.includes(presuit) ? presuit : "FORBIDDEN") : null;
   const { user } = await requireCreditorOrg();
   const dispatches = await caseDispatches(user.id, card.overview.id);
   const jobs = await caseReminderJobs(user.id, card.overview.id);
+  // Nothing to offer when the reader may not generate on this case (U01).
+  const generation = await documentButtons(user.id, card.overview.id, env.APP_ENV);
   // The newest reminder version is the current one; older ones are superseded and cannot be sent.
   const reminder = card.documents.filter((d) => d.source === "version" && d.name === "reminder").at(-1);
   // Only the newest attorney-issued pre-suit letter is sent (B15); the working draft never is.
@@ -87,6 +108,18 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
             </Table>
           </div>
         )}
+        {generation.ok ? (
+          <section className="flex flex-col gap-3 border-t border-rule pt-6">
+            {generateKey ? (
+              <Card className={generateKey === "GENERATED" ? "border-signal-green" : "border-signal"}>
+                <p className="text-sm" role="status">
+                  {t(dict, `panel.card.documents.generate.result.${generateKey}`, {}, locale)}
+                </p>
+              </Card>
+            ) : null}
+            <GenerateDocuments locale={locale} dict={dict} caseId={card.overview.id} buttons={generation.buttons} />
+          </section>
+        ) : null}
         <section className="flex flex-col gap-3 border-t border-rule pt-6">
           <h2 className="font-display text-xl font-medium">{t(dict, "panel.card.documents.send.title", {}, locale)}</h2>
           {sendKey ? (

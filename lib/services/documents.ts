@@ -11,6 +11,7 @@ import { documentQrSvg, issueDocumentLink } from "@/lib/services/document-links"
 import { caseInterest, pragueToday } from "@/lib/services/interest";
 import { missingFields, requiredFieldsSchema, type TemplateField } from "@/lib/domain/template-fields";
 import { manageTransitions } from "@/lib/domain/manage-stage";
+import { ISSUED_DOC_TYPES } from "@/lib/domain/presuit";
 import { providers } from "@/lib/providers";
 import { storage } from "@/lib/providers/storage";
 import { RENDER_TIMEOUT_MS } from "@/lib/providers/gotenberg-renderer";
@@ -288,12 +289,13 @@ export async function downloadDocumentVersion(
 // ---------- documents from the template registry (B06) ----------
 
 // stage: the working drafts move the case one step (spec §6) when generated from `from`; regenerating
-// at a later working stage leaves the stage alone; any other stage refuses.
-type StageStep = { from: ManageStage; to: ManageStage; later: ManageStage[] };
+// at a later working stage leaves the stage alone; any other stage refuses. Without `to` the document
+// moves nothing (the reminder: sending it moves ACTIVE → REMINDED, B11).
+type StageStep = { from: ManageStage; to?: ManageStage; later: ManageStage[] };
 export type GeneratedDocumentType = "CLAIM_STATEMENT" | "REMINDER" | "PRESUIT_DRAFT" | "LAWSUIT_DRAFT" | "EVIDENCE_LIST";
 const GENERATED: Record<GeneratedDocumentType, { docType: string; render: (inputs: DocumentInputs) => { title: string; body: string }; stage?: StageStep }> = {
   CLAIM_STATEMENT: { docType: "claim-statement", render: claimStatement },
-  REMINDER: { docType: "reminder", render: reminder },
+  REMINDER: { docType: "reminder", render: reminder, stage: { from: "ACTIVE", later: ["REMINDED"] } },
   PRESUIT_DRAFT: {
     docType: "presuit-draft",
     render: presuitDraft,
@@ -356,6 +358,100 @@ type Refusal =
   | { ok: false; code: "WRONG_STAGE"; stage: ManageStage } // a working draft before its step (spec §6)
   | { ok: false; code: "DISPUTED" }; // a dispute blocks every escalation step until resumed (spec §6)
 
+// The checks before a render (spec §6, §11, B13): template, dispute, stage step, required fields, plan
+// terms. Shared by the generator (under the Case lock) and the case card's buttons (U01), so a button
+// is enabled exactly when generating would pass.
+async function generationCheck(
+  tx: Prisma.TransactionClient,
+  caseId: string,
+  type: GeneratedDocumentType,
+  environment: AppEnvironment,
+  asOf: string,
+  prices: PriceList,
+) {
+  const { stage } = GENERATED[type];
+  const c = await tx.case.findUniqueOrThrow({
+    where: { id: caseId },
+    select: {
+      reference: true,
+      currency: true,
+      jurisdiction: true,
+      language: true,
+      debtorKind: true,
+      allocationMode: true,
+      allocationReason: true,
+      interestMode: true,
+      manageStage: true,
+      disputeState: true,
+      ownerOrgId: true,
+      ownerOrg: { select: { legalName: true, vatId: true } },
+      debtor: { select: { name: true, vatId: true, address: true } },
+      claimItems: { select: { confirmedAt: true } },
+    },
+  });
+  const template = await tx.documentTemplate.findFirst({
+    where: { type, countryCode: c.jurisdiction, language: c.language, active: true },
+    orderBy: { version: "desc" },
+  });
+  if (!template) return { ok: false as const, code: "TEMPLATE_NOT_FOUND" as const };
+  if (environment === "production" && template.status !== "ATTORNEY_APPROVED" && (template.kind === "NOTICE" || template.kind === "CONTRACT")) {
+    return { ok: false as const, code: "TEMPLATE_NOT_APPROVED" as const };
+  }
+
+  if (stage && c.disputeState === "DISPUTED") return { ok: false as const, code: "DISPUTED" as const };
+  const next = stage?.to && c.manageStage === stage.from && manageTransitions[stage.from].includes(stage.to) ? stage.to : null;
+  if (stage && c.manageStage !== stage.from && !stage.later.includes(c.manageStage)) return { ok: false as const, code: "WRONG_STAGE" as const, stage: c.manageStage };
+
+  const interest = await caseInterest(tx, caseId, asOf);
+  const missing = missingFields(requiredFieldsSchema.parse(template.requiredFields), {
+    reference: c.reference,
+    creditor: { name: c.ownerOrg.legalName },
+    debtor: { name: c.debtor.name, address: c.debtor.address },
+    items: c.claimItems.map((i) => ({ confirmed: i.confirmedAt !== null })),
+    interestOk: interest.ok,
+  });
+  // Every registry template prints the balance, so a calculation without a result never renders.
+  if (missing.length > 0 || !interest.ok) return { ok: false as const, code: "MISSING_FIELDS" as const, fields: missing.length > 0 ? missing : ["interest" as const] };
+
+  const terms = await documentTerms(tx, c.ownerOrgId, type, environment, prices);
+  if (!terms.ok) return terms;
+  return { ok: true as const, c, template, next, interest, terms };
+}
+
+// The documents the case card offers to generate (U01), in the order of the SPRAVOVAT steps.
+export const CARD_DOCUMENTS = ["REMINDER", "PRESUIT_DRAFT", "LAWSUIT_DRAFT"] as const satisfies readonly GeneratedDocumentType[];
+
+export type DocumentButton =
+  | { type: GeneratedDocumentType; state: "ready" }
+  | { type: GeneratedDocumentType; state: "order"; price: DocumentPrice } // not in the plan: one-off order (B13)
+  | { type: GeneratedDocumentType; state: "blocked"; refusal: Exclude<Refusal, { code: "ORDER_REQUIRED" }> | { ok: false; code: "NOT_ISSUED" } };
+
+// What each card button would do now, by the generator's own checks (a read; nothing written). The
+// lawsuit draft waiting on a pre-suit letter the attorney has not issued yet says so (NOT_ISSUED).
+export async function documentButtons(
+  userId: string | null,
+  caseId: string,
+  environment: AppEnvironment,
+  asOf = pragueToday(),
+): Promise<{ ok: true; buttons: DocumentButton[] } | GuardFailure> {
+  const allowed = await guard(userId, "document.upload", { kind: "case", caseId });
+  if (!allowed.ok) return allowed;
+  const prices = await documentPriceList(environment);
+  const buttons: DocumentButton[] = [];
+  for (const type of CARD_DOCUMENTS) {
+    const r = await generationCheck(db, caseId, type, environment, asOf, prices);
+    if (r.ok) {
+      buttons.push(r.terms.included ? { type, state: "ready" } : { type, state: "order", price: r.terms.price });
+    } else if (r.code === "WRONG_STAGE" && type === "LAWSUIT_DRAFT" && r.stage === "PRESUIT_DRAFTED") {
+      const issued = await db.documentVersion.count({ where: { caseId, docType: ISSUED_DOC_TYPES.REVIEW_PRESUIT, supersededAt: null } });
+      buttons.push({ type, state: "blocked", refusal: issued === 0 ? { ok: false, code: "NOT_ISSUED" } : r });
+    } else {
+      buttons.push({ type, state: "blocked", refusal: r });
+    }
+  }
+  return { ok: true, buttons };
+}
+
 // Generates a document from the newest active template for the case's country and language (spec §11):
 // the template's required fields are checked against the confirmed case data (a refusal writes nothing),
 // the calculation is the card's (caseInterest as of asOf), the page carries the template's labels and the
@@ -374,58 +470,16 @@ export async function generateCaseDocument(
   const allowed = await guard(userId, "document.upload", { kind: "case", caseId });
   if (!allowed.ok) return allowed;
   const { actor, acting } = allowed;
-  const { docType, render, stage } = GENERATED[type];
+  const { docType, render } = GENERATED[type];
   const prices = await documentPriceList(environment);
 
   // The render (Gotenberg: up to RENDER_TIMEOUT_MS) runs inside this transaction, so its timeout is
   // sized past the render's rather than Prisma's 5 s default.
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM "Case" WHERE id = ${caseId} FOR UPDATE`;
-    const c = await tx.case.findUniqueOrThrow({
-      where: { id: caseId },
-      select: {
-        reference: true,
-        currency: true,
-        jurisdiction: true,
-        language: true,
-        debtorKind: true,
-        allocationMode: true,
-        allocationReason: true,
-        interestMode: true,
-        manageStage: true,
-        disputeState: true,
-        ownerOrgId: true,
-        ownerOrg: { select: { legalName: true, vatId: true } },
-        debtor: { select: { name: true, vatId: true, address: true } },
-        claimItems: { select: { confirmedAt: true } },
-      },
-    });
-    const template = await tx.documentTemplate.findFirst({
-      where: { type, countryCode: c.jurisdiction, language: c.language, active: true },
-      orderBy: { version: "desc" },
-    });
-    if (!template) return { ok: false as const, code: "TEMPLATE_NOT_FOUND" as const };
-    if (environment === "production" && template.status !== "ATTORNEY_APPROVED" && (template.kind === "NOTICE" || template.kind === "CONTRACT")) {
-      return { ok: false as const, code: "TEMPLATE_NOT_APPROVED" as const };
-    }
-
-    if (stage && c.disputeState === "DISPUTED") return { ok: false as const, code: "DISPUTED" as const };
-    const next = stage && c.manageStage === stage.from && manageTransitions[stage.from].includes(stage.to) ? stage.to : null;
-    if (stage && !next && !stage.later.includes(c.manageStage)) return { ok: false as const, code: "WRONG_STAGE" as const, stage: c.manageStage };
-
-    const interest = await caseInterest(tx, caseId, asOf);
-    const missing = missingFields(requiredFieldsSchema.parse(template.requiredFields), {
-      reference: c.reference,
-      creditor: { name: c.ownerOrg.legalName },
-      debtor: { name: c.debtor.name, address: c.debtor.address },
-      items: c.claimItems.map((i) => ({ confirmed: i.confirmedAt !== null })),
-      interestOk: interest.ok,
-    });
-    // Every registry template prints the balance, so a calculation without a result never renders.
-    if (missing.length > 0 || !interest.ok) return { ok: false as const, code: "MISSING_FIELDS" as const, fields: missing.length > 0 ? missing : ["interest" as const] };
-
-    const terms = await documentTerms(tx, c.ownerOrgId, type, environment, prices);
-    if (!terms.ok) return terms;
+    const checked = await generationCheck(tx, caseId, type, environment, asOf, prices);
+    if (!checked.ok) return checked;
+    const { c, template, next, interest, terms } = checked;
     let orderId: string | undefined;
     if (!terms.included) {
       if (!order) return { ok: false as const, code: "ORDER_REQUIRED" as const, price: terms.price };

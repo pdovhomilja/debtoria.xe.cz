@@ -96,6 +96,7 @@ describe("T14 one approval / chat consent is not agreement", () => {
       documents: [],
       payers: [{ side: "OWNER", mine: false, amount: "1000.00", currency: "CZK" }],
       approved: { mine: false, theirs: true },
+      proposedByMe: false, // A wrote the version (U12: no withdraw for B)
       completesDeal: true,
       stale: false,
     });

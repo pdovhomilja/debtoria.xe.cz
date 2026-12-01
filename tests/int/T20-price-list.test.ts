@@ -169,7 +169,14 @@ describe("T20 production readiness (E04)", () => {
     await db.config.create({ data: { key: "d6", environment: "production", status: "APPROVED", value: { graceDays: 7, packages: [sms] } } });
     expect(await orderPackage(f.A.user.id, f.A.org.id, "SMS_10", "e04-sms", "production")).toMatchObject(refusal("provider:email"));
     await db.config.create({ data: { key: "modules", environment: "production", status: "APPROVED", value: { manage: true, collect: true, sell: true } } });
-    expect(await orderListingAd(f.A.user.id, w.offerId, "e04-ad", "production")).toMatchObject(refusal("feeSchedule:SELL"));
+    // F1's offer closed when its deal was agreed (U06): the ad is ordered on a fresh SELL offer.
+    const { publishOffer } = await import("@/lib/services/offers");
+    const kase = await db.case.create({
+      data: { reference: "CZ-E04-AD", ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "1000.00", currency: "CZK" },
+    });
+    const offer = await publishOffer(f.A.user.id, kase.id, "SELL", "sandbox");
+    if (!offer.ok) throw new Error(offer.code);
+    expect(await orderListingAd(f.A.user.id, offer.offerId, "e04-ad", "production")).toMatchObject(refusal("feeSchedule:SELL"));
     expect(await db.order.count()).toBe(orders);
   });
 

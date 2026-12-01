@@ -129,6 +129,15 @@ describe("T13 owner picks by terms (agency)", () => {
     expect(await db.feeCharge.count()).toBe(0);
   });
 
+  it("shows agency X the COLLECT offer with its current proposal and the proposal form", async () => {
+    const { f } = w;
+    await signIn(f.X.user.id);
+    const html = renderToStaticMarkup(await AgencyListingPage({ params: Promise.resolve({ locale: "cs", id: offerId }), searchParams: Promise.resolve({}) }));
+    expect(html).toContain("25\u00a0%");
+    expect(html).toMatch(/name="commissionPct"/);
+    expect(html).toMatch(/name="durationDays"/);
+  });
+
   it("A approves Y's version and Y confirms → the deal is with Y; X's deal is untouched and has no fee", async () => {
     const { f } = w;
     const xBefore = await db.deal.findUniqueOrThrow({ where: { id: xDeal.dealId } });
@@ -149,15 +158,6 @@ describe("T13 owner picks by terms (agency)", () => {
 });
 
 describe("T13 agency pages", () => {
-  it("shows agency X the COLLECT offer with its current proposal and the proposal form", async () => {
-    const { f } = w;
-    await signIn(f.X.user.id);
-    const html = renderToStaticMarkup(await AgencyListingPage({ params: Promise.resolve({ locale: "cs", id: offerId }), searchParams: Promise.resolve({}) }));
-    expect(html).toContain("25\u00a0%");
-    expect(html).toMatch(/name="commissionPct"/);
-    expect(html).toMatch(/name="durationDays"/);
-  });
-
   it("hides the old bid form on a listing of a new (non-legacy) case, keeps it for a legacy one", async () => {
     const { f } = w;
     const agency = await db.agency.findUniqueOrThrow({ where: { organizationId: f.X.org.id } });

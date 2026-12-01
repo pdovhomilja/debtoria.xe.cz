@@ -588,7 +588,7 @@
       "payments": "Platby",
       "disputes": "Spory",
       "analytics": "Analytika",
-      "audit": "Audit log",
+      "audit": "Auditní záznam",
       "config": "Konfigurace",
       "gdpr": "GDPR",
       "representation": "Zastoupení firem",
@@ -764,7 +764,7 @@
       "recovered": "Vymoženo"
     },
     "audit": {
-      "title": "Audit log",
+      "title": "Auditní záznam",
       "action": "Akce",
       "allActions": "Všechny akce",
       "entityType": "Typ entity",
@@ -775,7 +775,7 @@
       "filter": "Filtrovat",
       "empty": "Žádné záznamy neodpovídají tomuto filtru.",
       "when": "Kdy",
-      "entityId": "ID entity",
+      "reference": "Odkaz",
       "actor": "Aktér",
       "payload": "Data",
       "viewPayload": "Zobrazit data",

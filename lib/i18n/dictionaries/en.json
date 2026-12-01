@@ -774,7 +774,7 @@
       "filter": "Filter",
       "empty": "No audit entries match this filter.",
       "when": "When",
-      "entityId": "Entity ID",
+      "reference": "Reference",
       "actor": "Actor",
       "payload": "Payload",
       "viewPayload": "View payload",

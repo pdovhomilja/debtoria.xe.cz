@@ -21,6 +21,7 @@ vi.mock("next/headers", () => ({
 const { runWalkthrough } = await import("@/scripts/acceptance-walkthrough");
 const { default: HistoryPage } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/historie/page");
 const { default: ArchivePage } = await import("@/app/[locale]/(panel)/panel/pripady/[id]/archiv/page");
+const { default: AuditPage } = await import("@/app/[locale]/admin/audit/page");
 
 let w: DealWorld;
 let r: Awaited<ReturnType<typeof runWalkthrough>>;
@@ -58,5 +59,29 @@ describe("U12 history and archive name the handover step and show the time", () 
     const labels = list.map(([label]) => label);
     expect(labels).not.toContain("Krok předání");
     expect(labels).toEqual(expect.arrayContaining(["Předání: balíček odeslán", "Předání: kupní cena potvrzena"]));
+  });
+});
+
+// cuid() ids: "c" + 24 lower-case letters/digits.
+const CUID = /\bc[a-z0-9]{24}\b/g;
+// The payload column is the stored evidence (IDs, hashes) shown as it is, behind "Zobrazit data" (U08).
+const withoutPayload = (page: string) => page.replace(/<pre[\s\S]*?<\/pre>/g, " ");
+
+describe("U12 audit log: Czech heading, human references", () => {
+  it("cs: heading 'Auditní záznam'; no cuid on any page; case rows name the case number, document rows the document", async () => {
+    const admin = await db.user.create({ data: { email: "admin@u12.test", role: "ADMIN", mfaEnabled: true } });
+    const pages: string[] = [];
+    for (let page = 1; ; page++) {
+      const p = await html(admin.id, () => AuditPage({ params: Promise.resolve({ locale: "cs" }), searchParams: Promise.resolve({ page: String(page) }) } as never));
+      pages.push(p);
+      if (!p.includes(`page=${page + 1}`)) break;
+    }
+    expect(text(pages[0])).toContain("Auditní záznam.");
+    expect(text(pages[0])).not.toContain("Audit log");
+    const all = pages.map((p) => text(withoutPayload(p))).join(" ");
+    expect(all.match(CUID) ?? []).toEqual([]);
+    const { reference } = await db.case.findUniqueOrThrow({ where: { id: r.agency.caseId }, select: { reference: true } });
+    expect(all).toContain(reference);
+    expect(all).toContain(`Pracovní návrh předžalobní výzvy · v1 · ${reference}`);
   });
 });

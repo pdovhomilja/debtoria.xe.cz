@@ -179,3 +179,85 @@ describe("T36 audit export for an authorised controller", () => {
     expect(html).toMatch(/<button(?=[^>]*name="format")[^>]*value="json"/);
   });
 });
+
+// ---------- the BMW walkthrough (E05) ----------
+// The spec's T36: on two separate clones of F1, finish the agency and the sale (with the fee and the buyer
+// continuing), then export the audit for an authorised controller. The walkthrough is the script Pavel runs
+// (scripts/acceptance-walkthrough.ts); here it runs on the same world with MinIO stood in.
+const { runWalkthrough, WALKTHROUGH_SENTINELS } = await import("@/scripts/acceptance-walkthrough");
+
+describe("T36 audit of the whole walkthrough (E05)", () => {
+  const stdout: string[] = [];
+  let r: Awaited<ReturnType<typeof runWalkthrough>>;
+
+  beforeAll(async () => {
+    r = await runWalkthrough(db, w.f, (line) => void stdout.push(line));
+  }, 120_000);
+
+  it("F1 runs through SPRAVOVAT to the attorney order on both clones: four invoices, 400 000 Kč, interest, reminder and issued pre-suit letter sent, lawsuit draft ordered", async () => {
+    for (const caseId of [r.agency.caseId, r.sale.caseId]) {
+      const items = await db.claimItem.findMany({ where: { caseId } });
+      expect(items).toHaveLength(4);
+      expect(items.reduce((s, i) => s + Number(i.principal), 0)).toBe(400_000);
+      const kase = await db.case.findUniqueOrThrow({ where: { id: caseId } });
+      expect(kase).toMatchObject({ interestMode: "STATUTORY", manageStage: "LAWSUIT_DRAFTED" });
+      const docTypes = (await db.documentVersion.findMany({ where: { caseId } })).map((d) => d.docType);
+      expect(docTypes).toEqual(expect.arrayContaining(["invoice", "reminder", "presuit-draft", "presuit-issued", "lawsuit-draft"]));
+      const sent = await db.dispatch.findMany({ where: { documentVersion: { caseId } }, include: { documentVersion: { select: { docType: true } } } });
+      expect(sent.map((d) => [d.documentVersion.docType, d.status]).sort()).toEqual([["presuit-issued", "ACCEPTED"], ["reminder", "ACCEPTED"]]);
+      const orders = await db.legalOrder.findMany({ where: { caseId }, orderBy: { createdAt: "asc" } });
+      expect(orders.map((o) => [o.scope, o.status])).toEqual([["REVIEW_PRESUIT", "ISSUED"], ["REVIEW_LAWSUIT", "REQUESTED"]]);
+    }
+    expect(r.interestTotal).toMatch(/^4\d{5}\.\d{2}$/); // 400 000 Kč principal plus statutory interest
+  });
+
+  it("clone 1 is handed to agency X (mandate right, one fee); clone 2 is sold to B, who continues in SPRAVOVAT with a payment", async () => {
+    const { f } = w;
+    const agencyDeal = await db.deal.findUniqueOrThrow({ where: { id: r.agency.dealId }, include: { offer: true } });
+    expect(agencyDeal).toMatchObject({ status: "HANDED_OVER", counterpartyOrgId: f.X.org.id, offer: { type: "COLLECT", caseId: r.agency.caseId } });
+    expect(await db.caseRight.count({ where: { caseId: r.agency.caseId, orgId: f.X.org.id, kind: "AGENCY_MANDATE", revokedAt: null } })).toBe(1);
+    expect(await db.feeCharge.count({ where: { dealId: r.agency.dealId } })).toBe(1);
+
+    const saleDeal = await db.deal.findUniqueOrThrow({ where: { id: r.sale.dealId }, include: { offer: true } });
+    expect(saleDeal).toMatchObject({ status: "HANDED_OVER", counterpartyOrgId: f.B.org.id, offer: { type: "SELL", caseId: r.sale.caseId } });
+    expect(await db.case.findUniqueOrThrow({ where: { id: r.sale.caseId }, select: { ownerOrgId: true, origin: true } })).toEqual({ ownerOrgId: f.B.org.id, origin: "PURCHASED" });
+    expect(await db.feeCharge.count({ where: { dealId: r.sale.dealId } })).toBe(1);
+    expect(await db.purchasePriceRecord.findUniqueOrThrow({ where: { dealId: r.sale.dealId } })).toMatchObject({ evidenceDocVersionId: expect.any(String) });
+    const payments = await db.payment.findMany({ where: { caseId: r.sale.caseId } });
+    expect(payments.map((p) => p.amount.toFixed(2))).toEqual(["50000.00"]);
+    expect(await db.auditLog.count({ where: { action: "payment.record", entityId: payments[0].id, actorId: f.B.user.id, actingForOrgId: f.B.org.id } })).toBe(1);
+  });
+
+  it("the audit export of each clone has an unbroken chain of IDs from the four invoices to the handover", async () => {
+    for (const { caseId, dealId } of [r.agency, r.sale]) {
+      const x = await exportCaseAudit(w.f.S.user.id, caseId, "akceptace E05", "sandbox");
+      if (!x.ok) throw new Error(x.code);
+      const chain = x.rows.filter((c) => c.section === "chain");
+      const byId = new Map(chain.map((c) => [c.entityId, c]));
+      for (const c of chain.filter((c) => c.stage !== "CASE")) expect(byId.get(c.parentId!), `${c.stage} ${c.entityId}`).toBeDefined();
+      const up = (c: Row): string[] => (c.parentId ? [c.stage, ...up(byId.get(c.parentId)!)] : [c.stage]);
+
+      const invoices = chain.filter((c) => c.stage === "CLAIM_ITEM");
+      expect(invoices).toHaveLength(4);
+      for (const i of invoices) expect(up(i)).toEqual(["CLAIM_ITEM", "CASE"]);
+      const handover = chain.find((c) => c.stage === "HANDOVER" && c.parentId === dealId)!;
+      expect(up(handover)).toEqual(["HANDOVER", "DEAL", "OFFER", "CASE"]);
+      expect(up(chain.find((c) => c.stage === "FEE_CHARGE" && c.parentId === dealId)!)).toEqual(["FEE_CHARGE", "DEAL", "OFFER", "CASE"]);
+      const approvals = chain.filter((c) => c.stage === "APPROVAL" && byId.get(c.parentId!)!.parentId === dealId);
+      expect(approvals).toHaveLength(2);
+      for (const a of approvals) for (const k of ["actorId", "orgId", "identityVerificationId", "representationId", "dealVersionId"] as const) expect(a[k]).toBeTruthy();
+      expect(chain.filter((c) => c.stage === "RIGHT" && c.parentId === dealId)).not.toHaveLength(0);
+
+      const json = JSON.stringify(x.rows);
+      for (const s of [...SENTINELS, ...WALKTHROUGH_SENTINELS]) expect(json).not.toContain(s);
+    }
+  });
+
+  it("the captured stdout names steps, IDs and amounts only: no sentinel PII", () => {
+    const text = stdout.join("\n");
+    expect(text).toContain(r.agency.caseId);
+    expect(text).toContain(r.sale.caseId);
+    expect(text).toMatch(/hotovo|done/i);
+    for (const s of [...SENTINELS, ...WALKTHROUGH_SENTINELS]) expect(text).not.toContain(s);
+  });
+});

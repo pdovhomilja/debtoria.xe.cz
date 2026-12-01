@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
-import { fmtDate, fmtMoney } from "@/lib/i18n/format";
+import { fmtDate, fmtMoney, fmtPct } from "@/lib/i18n/format";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
 import { readPackages } from "@/lib/services/packages";
@@ -48,7 +48,7 @@ export default async function PackagesPage({ params, searchParams }: PageProps<"
               </div>
               <p className="text-sm">{tr("validDays", { days: String(p.validDays) })}</p>
               <p className="font-mono text-lg">{fmtMoney(p.price, p.currency, locale)}</p>
-              <p className="text-xs text-ink/70">{tr("vat", { pct: String(Number(p.vatPct)) })}</p>
+              <p className="text-xs text-ink/70">{tr("vat", { pct: fmtPct(p.vatPct, locale) })}</p>
               <input type="hidden" name="locale" value={locale} />
               <input type="hidden" name="packageCode" value={p.code} />
               <input type="hidden" name="idempotencyKey" value={randomUUID()} />

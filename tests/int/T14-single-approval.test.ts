@@ -112,7 +112,7 @@ describe("T14 one approval / chat consent is not agreement", () => {
 
   it("renders the same screen for B on /panel/dohoda/[id], saying that B's click completes the deal", async () => {
     const html = await page(w.f.B.user.id, dealId);
-    for (const s of ["CZ-A12-F1", "400\u00a0000,00\u00a0Kč", "250\u00a0000,00\u00a0Kč", "1\u00a0000,00\u00a0Kč", orgPseudonym(w.f.A.org.id), "Firma A s.r.o.", "INVOICE v1", "Podpis smlouvy o postoupení", 'data-completes="yes"', `value="${v1}"`, 'name="idempotencyKey"']) {
+    for (const s of ["CZ-A12-F1", "400\u00a0000,00\u00a0Kč", "250\u00a0000,00\u00a0Kč", "1\u00a0000,00\u00a0Kč", orgPseudonym(w.f.A.org.id), "Firma A s.r.o.", "Dokument · v1", "Podpis smlouvy o postoupení", 'data-completes="yes"', `value="${v1}"`, 'name="idempotencyKey"']) {
       expect(html).toContain(s);
     }
     await expect(page(w.f.Z.user.id, dealId)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });

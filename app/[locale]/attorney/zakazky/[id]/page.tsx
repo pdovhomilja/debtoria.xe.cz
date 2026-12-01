@@ -3,6 +3,8 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { fmtDate } from "@/lib/i18n/format";
+import { documentLabel } from "@/lib/i18n/labels";
+import { invoiceNumbers } from "@/lib/services/document-labels";
 import { requireRole } from "@/lib/authz";
 import { attorneyOrder } from "@/lib/services/legal-orders";
 import { Badge, Card } from "@/components/ui";
@@ -22,6 +24,7 @@ export default async function AttorneyOrderPage({ params, searchParams }: PagePr
   const order = await attorneyOrder(user.id, id);
   if (!order) notFound();
   const dict = await getDictionary(locale);
+  const numbers = await invoiceNumbers(order.documents.map((d) => d.id));
   const tr = (k: string, vars: Record<string, string | number> = {}) => t(dict, `attorney.${k}`, vars, locale);
   const sp = await searchParams;
   const result = typeof sp.result === "string" ? (RESULTS.includes(sp.result) ? sp.result : "INVALID") : null;
@@ -81,7 +84,7 @@ export default async function AttorneyOrderPage({ params, searchParams }: PagePr
             {order.documents.map((d) => (
               <li key={d.id}>
                 <a href={`/api/doc/${d.id}`} className="font-mono underline hover:text-accent">
-                  {d.docType} · v{d.version}
+                  {documentLabel(dict, locale, d, numbers.get(d.id))}
                 </a>
                 {d.id === order.issuedDocVersionId ? <span className="ml-2">{t(dict, "panel.card.attorney.status.ISSUED", {}, locale)}</span> : null}
               </li>

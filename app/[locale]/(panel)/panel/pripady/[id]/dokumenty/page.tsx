@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { t } from "@/lib/i18n/t";
 import { fmtDate } from "@/lib/i18n/format";
+import { documentLabel } from "@/lib/i18n/labels";
+import { invoiceNumbers } from "@/lib/services/document-labels";
 import { documentButtons, UPLOAD_KINDS } from "@/lib/services/documents";
 import { env } from "@/lib/env";
 import { caseDispatches } from "@/lib/services/dispatch";
@@ -54,7 +56,8 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
   // Only the newest attorney-issued pre-suit letter is sent (B15); the working draft never is.
   const issuedPresuit = card.documents.filter((d) => d.source === "version" && d.name === "presuit-issued").at(-1);
   const originals = card.documents.filter((d) => d.source === "version" && d.share === "ORIGINAL");
-  const kind = (name: string) => t(dict, `wizard.step3.kind.${name.replace(/-redacted$/, "")}`, {}, locale);
+  const numbers = await invoiceNumbers(card.documents.map((d) => d.id));
+  const label = (id: string, docType: string, version: number) => documentLabel(dict, locale, { docType, version }, numbers.get(id));
   return (
     <CardShell locale={locale} dict={dict} card={card} tab="documents">
       <div className="flex flex-col gap-6">
@@ -92,7 +95,7 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
                         t(dict, `panel.card.documents.type.${d.name}`, {}, locale)
                       ) : d.source === "version" ? (
                         <a href={`/api/doc/${d.id}`} className="hover:text-accent">
-                          {kind(d.name)} · v{d.version}
+                          {label(d.id, d.name, d.version)}
                           {d.share && d.share !== "ORIGINAL" ? ` · ${t(dict, `panel.card.documents.share.${d.share}`, {}, locale)}` : null}
                           {d.issued ? ` · ${t(dict, "panel.card.attorney.status.ISSUED", {}, locale)}` : null}
                         </a>
@@ -180,7 +183,7 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
                     <tr key={d.id}>
                       <td className="font-mono">{fmtDate(d.at, locale)}</td>
                       <td>
-                        {kind(d.documentVersion.docType)} · v{d.documentVersion.version}
+                        {label(d.documentVersion.id, d.documentVersion.docType, d.documentVersion.version)}
                         {d.earliestFiling ? (
                           <p className="text-sm">{t(dict, "panel.card.documents.send.earliestFiling", { date: fmtDate(new Date(`${d.earliestFiling}T12:00:00Z`), locale) }, locale)}</p>
                         ) : null}
@@ -289,7 +292,7 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
                 <select name="sourceVersionId" required className="w-fit border border-ink bg-paper px-3 py-2 text-sm">
                   {originals.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.source === "version" ? `${kind(d.name)} · v${d.version}` : null}
+                      {d.source === "version" ? label(d.id, d.name, d.version) : null}
                     </option>
                   ))}
                 </select>

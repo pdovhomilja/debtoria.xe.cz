@@ -147,7 +147,7 @@ describe("T28 Manage → Sell", () => {
     await signIn(f.A.user.id);
     const page = () => OwnOfferPage({ params: Promise.resolve({ locale: "cs", offerId }), searchParams: Promise.resolve({}) } as never).then(renderToStaticMarkup);
     const before = await page();
-    expect(before.replace(/\s/g, " ")).toContain("Cena: 290.00 CZK bez DPH (DPH 21.00 %)");
+    expect(before.replace(/\s/g, " ")).toContain("Cena: 290.00 CZK bez DPH (DPH 21 %)");
     expect(before).toContain("Objednat zvýraznění");
     expect(await db.feeCharge.count()).toBe(0);
 

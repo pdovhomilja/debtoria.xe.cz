@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Locale } from "@/lib/i18n/locales";
 import { t, type Dict } from "@/lib/i18n/t";
 import { fmtDate } from "@/lib/i18n/format";
+import { documentLabel } from "@/lib/i18n/labels";
 import { ASSESSMENT_TERMS, DEBTOR_FIELDS } from "@/lib/domain/visibility";
 import type { GrantView, InForceView } from "@/lib/services/access-grants";
 import { Badge, Card } from "@/components/ui";
@@ -49,7 +50,7 @@ export function Assessment({ side, grants, inForce, documents, maxDays, dict, lo
               {inForce.documents.map((d) => (
                 <li key={d.id}>
                   <a href={`/api/doc/${d.id}`} className="underline hover:text-accent">
-                    {d.docType === "assessment-sheet" ? tr("sheet") : `${d.docType} v${d.version}`}
+                    {d.docType === "assessment-sheet" ? tr("sheet") : documentLabel(dict, locale, d)}
                   </a>
                 </li>
               ))}
@@ -114,7 +115,7 @@ export function Assessment({ side, grants, inForce, documents, maxDays, dict, lo
               {documents.map((d) => (
                 <label key={d.id} className="flex items-center gap-1">
                   <input type="checkbox" name="docVersionIds" value={d.id} />
-                  {d.docType} v{d.version}
+                  {documentLabel(dict, locale, d)}
                 </label>
               ))}
             </fieldset>

@@ -2,7 +2,9 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
-import { fmtDate, fmtMoney } from "@/lib/i18n/format";
+import { fmtDate, fmtMoney, fmtPct } from "@/lib/i18n/format";
+import { documentLabel } from "@/lib/i18n/labels";
+import { invoiceNumbers } from "@/lib/services/document-labels";
 import { requireAgency } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { agencyMandate, agencyWorkspaceCaseWhere, collectionState } from "@/lib/services/agency-workspace";
@@ -53,6 +55,9 @@ export default async function AgencyCaseWorkspacePage({
   const legacy = kase.origin === "LEGACY";
   const status = collectionState(kase) ?? kase.status;
   const { terms, packageDocs } = await agencyMandate(agency.organizationId, kase.id);
+  const numbers = await invoiceNumbers(packageDocs.map((d) => d.id));
+  // Legacy awards store the scope in lower case (amicable|amicable_plus_legal), deals in upper case.
+  const scope = legacy ? kase.award?.scope : terms?.collection?.scope;
   // A new case waits in AWARDED until the agency's first step starts collection (lib/services/collection.ts).
   const isActive = (ACTIVE_STATUSES as readonly string[]).includes(status) || (!legacy && status === "AWARDED");
 
@@ -96,11 +101,11 @@ export default async function AgencyCaseWorkspacePage({
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "agency.workspace.feePct", {}, locale)}
           </dt>
-          <dd className="font-mono">{legacy ? `${kase.award?.agreedFeePct.toString()}%` : `${terms?.collection?.commissionPct ?? "—"} %`}</dd>
+          <dd className="font-mono">{legacy ? (kase.award ? fmtPct(kase.award.agreedFeePct, locale) : "—") : terms?.collection?.commissionPct ? fmtPct(terms.collection.commissionPct, locale) : "—"}</dd>
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "agency.workspace.scope", {}, locale)}
           </dt>
-          <dd>{legacy ? kase.award?.scope : (terms?.collection?.scope ?? "—")}</dd>
+          <dd>{scope ? t(dict, `panel.deal.scopes.${scope.toUpperCase()}`, {}, locale) : "—"}</dd>
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "case.amount", {}, locale)}
           </dt>
@@ -219,7 +224,7 @@ export default async function AgencyCaseWorkspacePage({
               {packageDocs.map((d) => (
                 <li key={d.id} className="border-b border-rule py-3">
                   <a className="hover:text-accent" href={`/api/doc/${d.id}`}>
-                    {d.docType} v{d.version}
+                    {documentLabel(dict, locale, d, numbers.get(d.id))}
                   </a>
                 </li>
               ))}

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
+import { fmtPct } from "@/lib/i18n/format";
 import { requireAgency } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -121,7 +122,7 @@ export default async function AgencyListingDetailPage({
             {t(dict, "agency.bidForm.myCurrentBid", {}, locale)}
           </p>
           <p className="mt-2 font-mono text-sm">
-            {view.myBid.successFeePct.toString()}% · {view.myBid.scope}
+            {fmtPct(view.myBid.successFeePct, locale)} · {t(dict, `panel.deal.scopes.${view.myBid.scope.toUpperCase()}`, {}, locale)}
             {view.myBid.estimatedDays ? ` · ${view.myBid.estimatedDays}d` : ""}
           </p>
         </Card>

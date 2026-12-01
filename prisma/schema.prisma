@@ -1453,6 +1453,7 @@ model Channel {
   counterpartyOrgId String
   counterpartyOrg   Organization @relation(fields: [counterpartyOrgId], references: [id])
   createdAt         DateTime     @default(now())
+  closedAt          DateTime? // U06: another firm's deal on the offer reached AGREED; history stays readable
   messages          Message[]
 
   @@unique([offerId, counterpartyOrgId])

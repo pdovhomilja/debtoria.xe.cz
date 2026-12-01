@@ -13,6 +13,7 @@ import { SHAREABLE_REDACTED, buyerSeesChannel, inForceWhere } from "@/lib/domain
 // chargeable, whatever the firm's plan or credit (T12).
 
 const NOT_FOUND = { ok: false, code: "NOT_FOUND" } as const;
+const CHANNEL_CLOSED = { ok: false, code: "CHANNEL_CLOSED" } as const;
 const MAX_BODY = 4000;
 const ALREADY_DECIDED = new Error("ALREADY_DECIDED");
 
@@ -25,6 +26,7 @@ type Opened = {
   side: Side;
   otherOrgId: string;
   counterpartyOrgId: string;
+  closed: boolean; // U06: another firm's deal on the offer was agreed; readable, no new messages
   acting: Acting;
 };
 
@@ -35,7 +37,7 @@ async function openChannel(userId: string | null, orgId: string, channelId: stri
   if (!allowed.ok) return allowed;
   const ch = await db.channel.findUniqueOrThrow({
     where: { id: channelId },
-    select: { id: true, offerId: true, counterpartyOrgId: true, offer: { select: { caseId: true, case: { select: { ownerOrgId: true } } } } },
+    select: { id: true, offerId: true, counterpartyOrgId: true, closedAt: true, offer: { select: { caseId: true, case: { select: { ownerOrgId: true } } } } },
   });
   const side: Side = orgId === ch.counterpartyOrgId ? "COUNTERPARTY" : "OWNER";
   return {
@@ -46,6 +48,7 @@ async function openChannel(userId: string | null, orgId: string, channelId: stri
     side,
     otherOrgId: side === "OWNER" ? ch.counterpartyOrgId : ch.offer.case.ownerOrgId,
     counterpartyOrgId: ch.counterpartyOrgId,
+    closed: ch.closedAt !== null,
     acting: allowed.acting,
   };
 }
@@ -119,9 +122,10 @@ export async function sendStructured(
   channelId: string,
   input: unknown,
   environment: AppEnvironment,
-): Promise<GuardFailure | { ok: false; code: "INVALID_STRUCTURED" } | { ok: true; messageId: string }> {
+): Promise<GuardFailure | typeof CHANNEL_CLOSED | { ok: false; code: "INVALID_STRUCTURED" } | { ok: true; messageId: string }> {
   const ch = await openChannel(userId, orgId, channelId);
   if (!ch.ok) return ch;
+  if (ch.closed) return CHANNEL_CLOSED;
   const parsed = parseStructured(input);
   if (!parsed.ok) return parsed;
   const messageId = await withAudit(async (tx) => {
@@ -145,9 +149,10 @@ export async function sendFree(
   channelId: string,
   input: { body?: string; attachmentDocVersionId?: string },
   environment: AppEnvironment,
-): Promise<GuardFailure | { ok: false; code: "STRUCTURED_ONLY" | "INVALID_MESSAGE" | "ATTACHMENT_NOT_SHAREABLE" } | { ok: true; messageId: string }> {
+): Promise<GuardFailure | typeof CHANNEL_CLOSED | { ok: false; code: "STRUCTURED_ONLY" | "INVALID_MESSAGE" | "ATTACHMENT_NOT_SHAREABLE" } | { ok: true; messageId: string }> {
   const ch = await openChannel(userId, orgId, channelId);
   if (!ch.ok) return ch;
+  if (ch.closed) return CHANNEL_CLOSED;
   if (!(await assessmentOpen(ch.offerId, ch.counterpartyOrgId))) return { ok: false, code: "STRUCTURED_ONLY" };
   const body = input.body?.trim() || null;
   if ((!body && !input.attachmentDocVersionId) || (body && body.length > MAX_BODY)) return { ok: false, code: "INVALID_MESSAGE" };

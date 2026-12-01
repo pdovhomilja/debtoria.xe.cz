@@ -6,11 +6,12 @@ import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
-import { quoteListingAd, readOffer } from "@/lib/services/offers";
+import { offerBalance, quoteListingAd, readOffer } from "@/lib/services/offers";
 import { compareProposals } from "@/lib/services/deals";
 import { fmtMoney, fmtPct } from "@/lib/i18n/format";
 import { Badge, Card } from "@/components/ui";
 import { Summary } from "../../../_offers/offer-pages";
+import { OwedRows } from "../../../_offers/owed-rows";
 import { highlightAction } from "../actions";
 
 // One of the firm's own SELL offers (D01): its U0 summary and the paid "Zvýraznit" with the price shown first.
@@ -25,6 +26,7 @@ export default async function OwnOfferPage({ params, searchParams }: PageProps<"
   if (!read.ok || read.offer.type !== "SELL" || !read.offer.own) notFound();
   const quote = await quoteListingAd(user.id, offerId, env.APP_ENV);
   const bids = await compareProposals(user.id, org.id, offerId);
+  const balance = await offerBalance(user.id, org.id, offerId);
   const result = (await searchParams).result;
 
   return (
@@ -38,6 +40,11 @@ export default async function OwnOfferPage({ params, searchParams }: PageProps<"
           {read.offer.highlighted ? <Badge tone="success">{t(dict, "panel.offers.highlighted", {}, locale)}</Badge> : null}
         </div>
         <Summary offer={read.offer} dict={dict} locale={locale} />
+        {balance ? (
+          <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+            <OwedRows owed={balance.owed} currency={balance.currency} dict={dict} locale={locale} />
+          </dl>
+        ) : null}
       </Card>
       <Card>
         <h2 className="mb-2 text-lg">{tr("bids.title")}</h2>

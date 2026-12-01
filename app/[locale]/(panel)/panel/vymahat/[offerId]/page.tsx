@@ -6,8 +6,10 @@ import { t } from "@/lib/i18n/t";
 import { fmtDateTime } from "@/lib/i18n/format";
 import { requireCreditorOrg } from "@/lib/authz";
 import { compareProposals } from "@/lib/services/deals";
+import { offerBalance } from "@/lib/services/offers";
 import { Badge, Card } from "@/components/ui";
 import { collectRows } from "../../_offers/collect-terms";
+import { OwedRows } from "../../_offers/owed-rows";
 import { pickProposalAction } from "./actions";
 
 const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
@@ -21,6 +23,7 @@ export default async function ProposalsPage({ params, searchParams }: PageProps<
   const dict = await getDictionary(locale);
   const r = await compareProposals(user.id, org.id, offerId);
   if (!r.ok || r.type !== "COLLECT") notFound();
+  const balance = await offerBalance(user.id, org.id, offerId);
   const { refused } = await searchParams;
   const tr = (key: string, vars: Record<string, string | number> = {}) => t(dict, `panel.proposals.${key}`, vars, locale);
 
@@ -31,6 +34,13 @@ export default async function ProposalsPage({ params, searchParams }: PageProps<
       </Link>
       <h1 className="font-display text-[clamp(40px,5vw,72px)] font-medium leading-[0.85] tracking-[-0.03em]">{tr("title")}.</h1>
       <p className="max-w-2xl text-sm text-ink/70">{tr("intro")}</p>
+      {balance ? (
+        <Card>
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+            <OwedRows owed={balance.owed} currency={balance.currency} dict={dict} locale={locale} />
+          </dl>
+        </Card>
+      ) : null}
       {typeof refused === "string" ? (
         <Card className="border-signal-yellow">
           <p className="text-sm">{t(dict, "panel.deal.refused", { code: refused }, locale)}</p>

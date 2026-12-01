@@ -9,6 +9,7 @@ import type { HandoverResult } from "@/lib/services/handover";
 import { Badge, Card } from "@/components/ui";
 import { Summary } from "@/app/[locale]/(panel)/panel/_offers/offer-pages";
 import { CollectTermsFields, collectRows } from "@/app/[locale]/(panel)/panel/_offers/collect-terms";
+import { OwedRows } from "@/app/[locale]/(panel)/panel/_offers/owed-rows";
 import { approveOnOfferAction, proposeOnOfferAction } from "./actions";
 
 const BUTTON = "rounded-[32px] border border-ink px-4 py-1.5 text-[13px] hover:bg-ink hover:text-paper";
@@ -75,6 +76,7 @@ export function AgencyOffer({
                     : t(dict, "panel.deal.none", {}, locale)}
                 </dd>
               </div>
+              <OwedRows owed={confirmation.owed} currency={confirmation.case.currency} dict={dict} locale={locale} />
             </dl>
             <p data-completes={confirmation.completesDeal ? "yes" : "no"}>
               {t(dict, `panel.deal.${confirmation.stale ? "changed" : confirmation.approved.mine ? "approvedMine" : confirmation.completesDeal ? "completes" : "firstApproval"}`, {}, locale)}
@@ -103,6 +105,15 @@ export function AgencyOffer({
               <span className="text-[11px] uppercase tracking-[0.14em] text-ink/70">{tr("handover")}</span>
               <Badge tone={handover.status === "BLOCKED" ? "warning" : "default"}>{t(dict, `panel.deal.handover.status.${handover.status}`, {}, locale)}</Badge>
             </div>
+            {confirmation?.counterparty.legalName ? (
+              // After U3 the agency sees the creditor's legal name on its deal (U06).
+              <dl className="grid grid-cols-[max-content_1fr] gap-x-6">
+                <div data-field="counterparty" className="contents">
+                  <dt className="text-ink/70">{t(dict, "panel.deal.counterparty", {}, locale)}</dt>
+                  <dd>{`${confirmation.counterparty.pseudonym} · ${confirmation.counterparty.legalName}`}</dd>
+                </div>
+              </dl>
+            ) : null}
             {handover.lastError ? <p className="text-signal">{t(dict, "panel.deal.handover.error", { error: handover.lastError }, locale)}</p> : null}
             {handover.status === "DONE" ? (
               <Link href={`/${locale}/agency/cases`} className="self-start hover:text-accent">

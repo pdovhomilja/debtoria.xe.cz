@@ -298,7 +298,7 @@
     },
     "bidForm": {
       "title": "Podať ponuku",
-      "successFeePct": "Success fee (%)",
+      "successFeePct": "Provízia (%)",
       "fixedFees": "Fixné poplatky (voliteľné)",
       "scope": "Rozsah",
       "scopeAmicable": "Iba zmierlivé vymáhanie",
@@ -363,7 +363,7 @@
       "open": "Otvoriť"
     },
     "workspace": {
-      "feePct": "Dohodnutá success fee",
+      "feePct": "Dohodnutá provízia",
       "scope": "Rozsah",
       "debtorPanel": "Dlžník",
       "name": "Meno",
@@ -527,7 +527,7 @@
       "events": "Časová os",
       "bids": "Ponuky",
       "score": "Skóre",
-      "fee": "Success fee",
+      "fee": "Provízia",
       "scope": "Rozsah",
       "estimatedDays": "Odhad dní",
       "award": "Prideliť",
@@ -684,10 +684,7 @@
     "documents": {
       "title": "Dokumenty, které jste obdrželi",
       "empty": "Zatím žádné.",
-      "sentAt": "odesláno {date}",
-      "types": {
-        "reminder": "Upomínka"
-      }
+      "sentAt": "odesláno {date}"
     },
     "result": {
       "NOTICE_RECORDED": "Děkujeme. Věřitel dostal zprávu, že jste platbu odeslali.",
@@ -804,6 +801,12 @@
     "superseded": {
       "title": "Dokument nahradený",
       "body": "Táto verzia dokumentu bola nahradená alebo zneplatnená."
+    }
+  },
+  "documents": {
+    "kind": {
+      "reminder": "Upomienka",
+      "presuit-issued": "Predžalobná výzva (vydaná advokátom)"
     }
   }
 }

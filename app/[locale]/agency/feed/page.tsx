@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
+import { fmtPct } from "@/lib/i18n/format";
 import { requireAgency } from "@/lib/authz";
 import { eligibleListings } from "@/lib/services/marketplace";
 import { env } from "@/lib/env";
@@ -100,7 +101,7 @@ export default async function AgencyFeedPage({ params }: PageProps<"/[locale]/ag
                   {l.myBid ? (
                     <p className="text-[12px] text-ink/70">
                       {t(dict, "agency.feed.myBid", {}, locale)}:{" "}
-                      <span className="font-mono">{l.myBid.successFeePct.toString()}%</span>
+                      <span className="font-mono">{fmtPct(l.myBid.successFeePct, locale)}</span>
                     </p>
                   ) : null}
                 </div>

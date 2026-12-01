@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
-import { fmtDate, fmtMoney } from "@/lib/i18n/format";
+import { fmtDate, fmtMoney, fmtPct } from "@/lib/i18n/format";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
 import { billingProvider } from "@/lib/providers";
@@ -106,7 +106,7 @@ export default async function TariffPage({ params, searchParams }: PageProps<"/[
                 <p className="font-mono text-lg">
                   {price === null ? tr("onRequest") : `${fmtMoney(price.toFixed(2), plan.currency, locale)} ${tr(`per.${period}`)}`}
                 </p>
-                {price !== null && price.gt(0) ? <p className="text-xs text-ink/70">{tr("vat", { pct: plan.vatPct.toFixed(0) })}</p> : null}
+                {price !== null && price.gt(0) ? <p className="text-xs text-ink/70">{tr("vat", { pct: fmtPct(plan.vatPct, locale) })}</p> : null}
                 {selfCheckout ? (
                   <div className="flex flex-wrap gap-3">
                     {canTrial && plan.trialDays > 0 ? (

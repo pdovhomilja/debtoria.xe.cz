@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { t } from "@/lib/i18n/t";
 import { fmtDate } from "@/lib/i18n/format";
+import { documentLabel } from "@/lib/i18n/labels";
+import { invoiceNumbers } from "@/lib/services/document-labels";
 import { requireCreditorOrg } from "@/lib/authz";
 import { guard } from "@/lib/services/guard";
 import { caseLegalOrders, verifiedAttorneys } from "@/lib/services/legal-orders";
@@ -25,9 +27,11 @@ export default async function CaseAttorneyPage({ params, searchParams }: PagePro
   const result = typeof sp.result === "string" ? (RESULTS.includes(sp.result) ? sp.result : "FORBIDDEN") : null;
   const tr = (k: string, vars: Record<string, string | number> = {}) => t(dict, `panel.card.attorney.${k}`, vars, locale);
   const versions = card.documents.flatMap((d) => (d.source === "version" ? [d] : []));
+  const numbers = await invoiceNumbers(versions.map((v) => v.id));
+  const label = (v: { id: string; name: string; version: number }) => documentLabel(dict, locale, { docType: v.name, version: v.version }, numbers.get(v.id));
   const docName = (id: string) => {
     const v = versions.find((d) => d.id === id);
-    return v ? `${v.name} · v${v.version}` : id;
+    return v ? label(v) : id;
   };
   const hidden = (
     <>
@@ -41,9 +45,7 @@ export default async function CaseAttorneyPage({ params, searchParams }: PagePro
       .map((d) => (
         <label key={d.id} className="flex items-center gap-3 text-sm">
           <input type="checkbox" name="docVersionIds" value={d.id} className="size-4 accent-accent" />
-          <span className="font-mono">
-            {d.name} · v{d.version}
-          </span>
+          <span className="font-mono">{label(d)}</span>
           <span className="text-ink/60">{fmtDate(d.createdAt, locale)}</span>
         </label>
       ));

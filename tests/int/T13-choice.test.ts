@@ -105,7 +105,7 @@ describe("T13 owner picks by terms (agency)", () => {
     const html = renderToStaticMarkup(await ProposalsPage({ params: Promise.resolve({ locale: "cs", offerId }), searchParams: Promise.resolve({}) }));
     expect(html).toContain(orgPseudonym(f.X.org.id));
     expect(html).toContain(orgPseudonym(f.Y.org.id));
-    expect(html).toContain("18.00 %");
+    expect(html).toContain("18\u00a0%");
     expect(html.indexOf(orgPseudonym(f.X.org.id))).toBeLessThan(html.indexOf(orgPseudonym(f.Y.org.id)));
     for (const name of [f.X.org.legalName, f.Y.org.legalName]) expect(html).not.toContain(name);
   });
@@ -153,7 +153,7 @@ describe("T13 agency pages", () => {
     const { f } = w;
     await signIn(f.X.user.id);
     const html = renderToStaticMarkup(await AgencyListingPage({ params: Promise.resolve({ locale: "cs", id: offerId }), searchParams: Promise.resolve({}) }));
-    expect(html).toContain("25.00 %");
+    expect(html).toContain("25\u00a0%");
     expect(html).toMatch(/name="commissionPct"/);
     expect(html).toMatch(/name="durationDays"/);
   });

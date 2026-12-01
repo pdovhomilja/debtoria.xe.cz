@@ -1,6 +1,6 @@
 import type { Locale } from "@/lib/i18n/locales";
 import { t, type Dict } from "@/lib/i18n/t";
-import { fmtMoney } from "@/lib/i18n/format";
+import { fmtMoney, fmtPct } from "@/lib/i18n/format";
 import { COLLECT_SCOPES, type CollectionTerms } from "@/lib/domain/deal-terms";
 
 // COLLECT terms an agency proposes (C02): fee %, fixed costs, scope and duration. Shared by the
@@ -53,7 +53,7 @@ export function collectInput(formData: FormData) {
 export function collectRows(c: CollectionTerms, dict: Dict, locale: Locale): [string, string, string][] {
   const tr = (key: string, vars: Record<string, string | number> = {}) => t(dict, `panel.deal.${key}`, vars, locale);
   return [
-    ["commission", tr("commission"), `${c.commissionPct} %`],
+    ["commission", tr("commission"), fmtPct(c.commissionPct, locale)],
     ["fixedCosts", tr("fixedCosts"), c.fixedCosts ? fmtMoney(c.fixedCosts.amount, c.fixedCosts.currency, locale) : tr("none")],
     ["scope", tr("scope"), c.scope ? tr(`scopes.${c.scope}`) : tr("none")],
     ["durationDays", tr("durationDays"), c.durationDays ? tr("days", { n: c.durationDays }) : tr("none")],

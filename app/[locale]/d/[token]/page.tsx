@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
+import { documentLabel } from "@/lib/i18n/labels";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
 import { DEBTOR_GRANT_COOKIE, debtorDocuments, hasDebtorGrant, readDebtorLetter } from "@/lib/services/debtor";
 import { Card, Table } from "@/components/ui";
@@ -148,7 +149,7 @@ export default async function DebtorPortalPage({ params, searchParams }: PagePro
                   {docs.value.map((d) => (
                     <li key={d.id} className="border-b border-rule py-2">
                       <a href={`/${locale}/d/${token}/dokument/${d.id}`} className="underline hover:text-accent">
-                        {tr(`documents.types.${d.docType}`)} v{d.version}
+                        {documentLabel(dict, locale, d)}
                       </a>{" "}
                       <span className="text-ink/70">{tr("documents.sentAt", { date: fmtDate(d.sentAt, locale) })}</span>
                     </li>

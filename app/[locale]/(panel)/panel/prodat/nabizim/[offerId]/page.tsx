@@ -8,7 +8,7 @@ import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
 import { quoteListingAd, readOffer } from "@/lib/services/offers";
 import { compareProposals } from "@/lib/services/deals";
-import { fmtMoney } from "@/lib/i18n/format";
+import { fmtMoney, fmtPct } from "@/lib/i18n/format";
 import { Badge, Card } from "@/components/ui";
 import { Summary } from "../../../_offers/offer-pages";
 import { highlightAction } from "../actions";
@@ -69,7 +69,7 @@ export default async function OwnOfferPage({ params, searchParams }: PageProps<"
             <input type="hidden" name="locale" value={locale} />
             <input type="hidden" name="offerId" value={offerId} />
             <input type="hidden" name="idempotencyKey" value={randomUUID()} />
-            <p className="font-mono text-sm">{tr("highlight.price", { price: quote.price.price, currency: quote.price.currency, vat: quote.price.vatPct })}</p>
+            <p className="font-mono text-sm">{tr("highlight.price", { price: quote.price.price, currency: quote.price.currency, vat: fmtPct(quote.price.vatPct, locale) })}</p>
             <button type="submit" className="rounded-[32px] border border-ink bg-ink px-5 py-2 text-[13px] text-paper hover:bg-accent">
               {tr("highlight.button")}
             </button>

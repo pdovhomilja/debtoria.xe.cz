@@ -5,6 +5,8 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { fmtMoney } from "@/lib/i18n/format";
+import { documentLabel } from "@/lib/i18n/labels";
+import { invoiceNumbers } from "@/lib/services/document-labels";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
 import { proposableDocuments, readConfirmation } from "@/lib/services/deals";
@@ -42,7 +44,9 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
   const steps = handover.ok && handover.handover ? handover.handover.steps : [];
   const waitingFor = steps.find((step) => step.status === "WAITING")?.waitingFor;
   const notice = steps.find((step) => step.key === "NOTICE" && step.status === "DONE")?.ref?.objectKey;
-  const docLabel = (d: { docType: string; version: number }) => `${d.docType} v${d.version}`;
+  // Invoice numbers only for the case owner; the counterparty reads them in the package after handover.
+  const numbers = s.side === "OWNER" ? await invoiceNumbers([...s.package, ...s.documents, ...docs].map((d) => d.id)) : new Map<string, string>();
+  const docLabel = (d: { id: string; docType: string; version: number }) => documentLabel(dict, locale, d, numbers.get(d.id));
   const open = s.status === "NEGOTIATING" || s.status === "AWAITING_COUNTERPARTY";
   const lapsed = s.status === "REJECTED" || s.status === "WITHDRAWN" || s.status === "EXPIRED";
   const hidden = (

@@ -2,7 +2,9 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
-import { fmtDate, fmtMoney } from "@/lib/i18n/format";
+import { fmtDate, fmtMoney, fmtPct } from "@/lib/i18n/format";
+import { documentLabel } from "@/lib/i18n/labels";
+import { invoiceNumbers } from "@/lib/services/document-labels";
 import { requireAgency } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { agencyMandate, agencyWorkspaceCaseWhere, collectionState } from "@/lib/services/agency-workspace";
@@ -13,6 +15,9 @@ import { ConfirmSubmit } from "./confirm-submit";
 const ACTIVE_STATUSES = ["IN_COLLECTION", "PARTIALLY_RECOVERED", "LEGAL_ESCALATION"] as const;
 
 type TimelineItem = { kind: string; date: Date; detail: string };
+
+// bank_transfer | BANK_TRANSFER → BankTransfer, the suffix of the workspace's method/template keys.
+const pascal = (s: string) => s.toLowerCase().replace(/(?:^|_)([a-z])/g, (_, c: string) => c.toUpperCase());
 
 export default async function AgencyCaseWorkspacePage({
   params,
@@ -53,6 +58,9 @@ export default async function AgencyCaseWorkspacePage({
   const legacy = kase.origin === "LEGACY";
   const status = collectionState(kase) ?? kase.status;
   const { terms, packageDocs } = await agencyMandate(agency.organizationId, kase.id);
+  const numbers = await invoiceNumbers(packageDocs.map((d) => d.id));
+  // Legacy awards store the scope in lower case (amicable|amicable_plus_legal), deals in upper case.
+  const scope = legacy ? kase.award?.scope : terms?.collection?.scope;
   // A new case waits in AWARDED until the agency's first step starts collection (lib/services/collection.ts).
   const isActive = (ACTIVE_STATUSES as readonly string[]).includes(status) || (!legacy && status === "AWARDED");
 
@@ -65,7 +73,7 @@ export default async function AgencyCaseWorkspacePage({
     ...kase.communications.map((c) => ({
       kind: "debtor_communication",
       date: c.sentAt,
-      detail: `${c.channel} · ${c.template ?? "—"}`,
+      detail: `${t(dict, `agency.workspace.channel.${c.channel}`, {}, locale)} · ${c.template ? t(dict, `agency.workspace.template${pascal(c.template)}`, {}, locale) : "—"}`,
     })),
     ...kase.promises.map((p) => ({
       kind: "promise_to_pay",
@@ -75,7 +83,7 @@ export default async function AgencyCaseWorkspacePage({
     ...kase.payments.map((p) => ({
       kind: "payment",
       date: p.createdAt,
-      detail: `${fmtMoney(p.amount.toString(), p.currency, locale)} · ${p.method} · ${p.status}`,
+      detail: `${fmtMoney(p.amount.toString(), p.currency, locale)} · ${t(dict, `agency.workspace.method${pascal(p.method)}`, {}, locale)} · ${t(dict, `panel.card.payments.statusLabel.${p.status}`, {}, locale)}`,
     })),
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
@@ -96,11 +104,11 @@ export default async function AgencyCaseWorkspacePage({
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "agency.workspace.feePct", {}, locale)}
           </dt>
-          <dd className="font-mono">{legacy ? `${kase.award?.agreedFeePct.toString()}%` : `${terms?.collection?.commissionPct ?? "—"} %`}</dd>
+          <dd className="font-mono">{legacy ? (kase.award ? fmtPct(kase.award.agreedFeePct, locale) : "—") : terms?.collection?.commissionPct ? fmtPct(terms.collection.commissionPct, locale) : "—"}</dd>
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "agency.workspace.scope", {}, locale)}
           </dt>
-          <dd>{legacy ? kase.award?.scope : (terms?.collection?.scope ?? "—")}</dd>
+          <dd>{scope ? t(dict, `panel.deal.scopes.${scope.toUpperCase()}`, {}, locale) : "—"}</dd>
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "case.amount", {}, locale)}
           </dt>
@@ -177,7 +185,7 @@ export default async function AgencyCaseWorkspacePage({
                 <a className="hover:text-accent" href={`/api/files/${e.objectKey}`}>
                   {e.fileName}
                 </a>{" "}
-                <span className="font-mono text-[12px] text-ink/70">({e.kind})</span>
+                <span className="font-mono text-[12px] text-ink/70">({t(dict, `documents.kind.${e.kind}`, {}, locale)})</span>
               </li>
             ))}
           </ul>
@@ -195,7 +203,7 @@ export default async function AgencyCaseWorkspacePage({
           <ul className="text-sm">
             {kase.documents.map((d) => (
               <li key={d.id} className="border-b border-rule py-3">
-                <span className="font-mono">{d.type}</span> —{" "}
+                <span>{t(dict, `panel.card.documents.type.${d.type}`, {}, locale)}</span> —{" "}
                 <a className="hover:text-accent" href={`/api/files/${d.signedObjectKey ?? d.objectKey}`}>
                   {d.signedObjectKey ? t(dict, "case.signed", {}, locale) : t(dict, "case.unsigned", {}, locale)}
                 </a>
@@ -219,7 +227,7 @@ export default async function AgencyCaseWorkspacePage({
               {packageDocs.map((d) => (
                 <li key={d.id} className="border-b border-rule py-3">
                   <a className="hover:text-accent" href={`/api/doc/${d.id}`}>
-                    {d.docType} v{d.version}
+                    {documentLabel(dict, locale, d, numbers.get(d.id))}
                   </a>
                 </li>
               ))}

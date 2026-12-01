@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { t, type Dict } from "@/lib/i18n/t";
-import { fmtMoney } from "@/lib/i18n/format";
+import { fmtMoney, fmtPct } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/locales";
 import type { DocumentButton } from "@/lib/services/documents";
 import { generateDocumentAction } from "./dokumenty/actions";
@@ -51,7 +51,7 @@ export function GenerateDocuments({ locale, dict, caseId, buttons }: { locale: L
                   {blocked(b)}
                 </p>
               ) : null}
-              {b.state === "order" ? <p className="max-w-2xl text-sm text-ink/70">{tg("orderNote", { vatPct: b.price.vatPct })}</p> : null}
+              {b.state === "order" ? <p className="max-w-2xl text-sm text-ink/70">{tg("orderNote", { vatPct: fmtPct(b.price.vatPct, locale) })}</p> : null}
             </form>
           </li>
         ))}

@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { t, type Dict } from "@/lib/i18n/t";
-import { fmtDate } from "@/lib/i18n/format";
+import { fmtDate, fmtPct } from "@/lib/i18n/format";
+import { documentLabel } from "@/lib/i18n/labels";
 import { requireCreditorOrg } from "@/lib/authz";
 import { listMessages, shareableAttachments, type MessageView } from "@/lib/services/channels";
 import { QUESTIONS } from "@/lib/domain/message-kinds";
@@ -37,7 +38,7 @@ function Body({ m, dict, locale, channelId }: { m: MessageView; dict: Dict; loca
     return (
       <p>
         {tr("kind.PROPOSE_TERMS")}:{" "}
-        {[v.price !== undefined && tr("terms.price", { n: v.price, currency: v.currency }), v.commissionPct !== undefined && tr("terms.commission", { n: v.commissionPct })]
+        {[v.price !== undefined && tr("terms.price", { n: v.price, currency: v.currency }), v.commissionPct !== undefined && tr("terms.commission", { n: fmtPct(v.commissionPct, locale) })]
           .filter(Boolean)
           .join(" · ")}
       </p>
@@ -159,7 +160,7 @@ export default async function ChannelPage({ params, searchParams }: PageProps<"/
                   <option value="">{tr("noAttachment")}</option>
                   {files.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.docType} v{d.version}
+                      {documentLabel(dict, locale, d)}
                     </option>
                   ))}
                 </select>

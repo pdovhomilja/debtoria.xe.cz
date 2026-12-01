@@ -308,7 +308,7 @@
     },
     "bidForm": {
       "title": "Place a bid",
-      "successFeePct": "Success fee (%)",
+      "successFeePct": "Commission (%)",
       "fixedFees": "Fixed fees (optional)",
       "scope": "Scope",
       "scopeAmicable": "Amicable only",
@@ -373,7 +373,7 @@
       "open": "Open"
     },
     "workspace": {
-      "feePct": "Agreed success fee",
+      "feePct": "Agreed commission",
       "scope": "Scope",
       "debtorPanel": "Debtor",
       "name": "Name",
@@ -422,7 +422,12 @@
       "invoiceLink": "View invoice",
       "settledBanner": "This case has been settled — the commission invoice is available below.",
       "package": "Handover package",
-      "paymentRef": "Payment reference (e.g. variable symbol)"
+      "paymentRef": "Payment reference (e.g. variable symbol)",
+      "channel": {
+        "email": "E-mail",
+        "inapp": "In-app message",
+        "sms": "Text message"
+      }
     },
     "offer": {
       "title": "Collection offer",
@@ -561,7 +566,7 @@
       "events": "Timeline",
       "bids": "Bids",
       "score": "Score",
-      "fee": "Success fee",
+      "fee": "Commission",
       "scope": "Scope",
       "estimatedDays": "Estimated days",
       "award": "Award",
@@ -888,10 +893,7 @@
     "documents": {
       "title": "Documents you received",
       "empty": "None yet.",
-      "sentAt": "sent {date}",
-      "types": {
-        "reminder": "Reminder"
-      }
+      "sentAt": "sent {date}"
     },
     "result": {
       "NOTICE_RECORDED": "Thank you. The creditor has been told that you sent the payment.",
@@ -1150,7 +1152,13 @@
           "SETTLEMENT": "Settlement",
           "INSTALLMENT_PLAN": "Instalment plan",
           "PAYMENT_RECEIPT": "Payment receipt",
-          "AGENCY_MANDATE": "Agency mandate contract"
+          "AGENCY_MANDATE": "Agency mandate contract",
+          "CLAIM_STATEMENT": "Claim statement",
+          "REMINDER": "Reminder",
+          "PRESUIT_DRAFT": "Pre-suit letter draft",
+          "EVIDENCE_LIST": "List of evidence",
+          "LAWSUIT_DRAFT": "Lawsuit draft",
+          "ASSIGNMENT_NOTICE": "Notice of assignment to the debtor"
         },
         "version": "Document version",
         "upload": {
@@ -1264,7 +1272,7 @@
             "LAWSUIT_DRAFT": "Lawsuit draft"
           },
           "order": "{name}: order for {price}",
-          "orderNote": "This document is not in your plan. Clicking orders it at the price shown, excl. VAT ({vatPct} %).",
+          "orderNote": "This document is not in your plan. Clicking orders it at the price shown, excl. VAT ({vatPct}).",
           "field": {
             "case_reference": "case number",
             "creditor_name": "creditor name",
@@ -1551,7 +1559,7 @@
       },
       "terms": {
         "price": "price {n} {currency}",
-        "commission": "commission {n} %",
+        "commission": "commission {n}",
         "priceLabel": "Price",
         "commissionLabel": "Commission (%)",
         "currency": "Currency"
@@ -1791,7 +1799,7 @@
       "limit": "New cases a month: {n}",
       "noLimit": "Individual number of cases",
       "onRequest": "on request",
-      "vat": "excl. VAT {pct} %",
+      "vat": "excl. VAT {pct}",
       "trial": "Try {days} days free",
       "pay": "Pay (sandbox)",
       "portal": "Manage payments and invoices",
@@ -1817,7 +1825,7 @@
       "test": "TEST",
       "units": "{n} SMS",
       "validDays": "valid {days} days from the order",
-      "vat": "excl. VAT {pct} %",
+      "vat": "excl. VAT {pct}",
       "order": "Order (sandbox)",
       "noOffers": "No package can be ordered right now.",
       "balances": "Your packages",
@@ -1862,7 +1870,7 @@
       "highlight": {
         "title": "Highlight",
         "intro": "A highlighted offer is shown first to buyers until you close it. It is a separate order.",
-        "price": "Price: {price} {currency} excl. VAT (VAT {vat} %)",
+        "price": "Price: {price} {currency} excl. VAT (VAT {vat})",
         "button": "Order the highlight",
         "unavailable": "The highlight cannot be ordered now.",
         "done": "The offer is highlighted."
@@ -1981,6 +1989,27 @@
       "RATE_LIMITED": "Too many wrong codes. Try again in 15 minutes.",
       "NOT_STARTED": "Turn on two-step verification first.",
       "ALREADY_ENABLED": "Two-step verification is already on."
+    }
+  },
+  "documents": {
+    "invoiceNo": "Invoice no. {number}",
+    "invoiceN": "Invoice {n}",
+    "generic": "Document",
+    "kind": {
+      "invoice": "Invoice",
+      "contract": "Contract",
+      "delivery": "Proof of delivery",
+      "comms": "Correspondence",
+      "iou": "Acknowledgement of debt",
+      "other": "Other document",
+      "claim-statement": "Statement of claim",
+      "reminder": "Reminder",
+      "presuit-draft": "Pre-suit demand (working draft)",
+      "lawsuit-draft": "Lawsuit (working draft)",
+      "evidence-list": "List of evidence",
+      "presuit-issued": "Pre-suit demand (issued by the attorney)",
+      "lawsuit-issued": "Lawsuit (issued by the attorney)",
+      "assessment-sheet": "Assessment sheet"
     }
   }
 }

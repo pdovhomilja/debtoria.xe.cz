@@ -186,7 +186,7 @@ body {
 
 .lp-hero {
   --seam: 50%;
-  --lh: 0.92;
+  --lh: 1.06;
   position: relative;
   min-height: max(calc(100svh - var(--bar-h)), 620px);
   background: var(--color-accent);
@@ -260,15 +260,20 @@ body {
 }
 
 @media (max-width: 720px) {
+  /* phone: a fixed seam and the lede in flow right under the headline, no empty block */
   .lp-hero {
-    --seam: 34%;
+    --seam: 180px;
+    --lh: 1.16;
     --t-hero: 11.2vw;
-    min-height: calc(100svh - var(--bar-h));
+    min-height: 0;
   }
   .lp-hero-foot {
-    left: var(--m);
-    bottom: 28px;
+    position: relative;
+    left: auto;
+    bottom: auto;
     align-items: flex-start;
+    width: auto;
+    padding: calc(var(--seam) + 0.5 * var(--lh) * var(--t-hero) + 32px) var(--m) 40px;
     transform: none;
     text-align: left;
   }

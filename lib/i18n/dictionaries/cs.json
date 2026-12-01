@@ -185,7 +185,7 @@
       },
       "identity": {
         "title": "Víte, s kým jednáte",
-        "body": "Dohodu schválí a zakázku objedná jen člověk s ověřenou totožností (Bank iD) a oprávněním jednat za firmu."
+        "body": "Dohodu schválí a zakázku objedná jen člověk s totožností ověřenou přes banku a s oprávněním jednat za firmu."
       },
       "attorney": {
         "title": "Právní dokument vydává advokát",

@@ -185,7 +185,7 @@
       },
       "identity": {
         "title": "You know who you deal with",
-        "body": "Only a person with a verified identity (Bank iD) and the right to act for the company can approve a deal or place an order."
+        "body": "Only a person whose identity is verified through their bank and who may act for the company can approve a deal or place an order."
       },
       "attorney": {
         "title": "An attorney issues legal documents",

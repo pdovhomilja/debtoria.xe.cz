@@ -24,6 +24,7 @@ const { default: ArchivePage } = await import("@/app/[locale]/(panel)/panel/prip
 const { default: AuditPage } = await import("@/app/[locale]/admin/audit/page");
 const { default: DealPage } = await import("@/app/[locale]/(panel)/panel/dohoda/[id]/page");
 const { proposeTerms } = await import("@/lib/services/deals");
+const { default: FeedPage } = await import("@/app/[locale]/agency/feed/page");
 
 let w: DealWorld;
 let r: Awaited<ReturnType<typeof runWalkthrough>>;
@@ -115,5 +116,20 @@ describe("U12 withdraw only for the proposer", () => {
     expect(await proposeTerms(f.A.user.id, f.A.org.id, d.channelId, { commissionPct: "25" }, "sandbox")).toMatchObject({ ok: true });
     const after = text(await html(f.A.user.id, dealPage(d.id)));
     expect(after).toContain(WITHDRAW);
+  });
+});
+
+describe("U12 agency with a pending proposal", () => {
+  it("X's feed card for an offer X proposed on reads 'Váš návrh čeká', not a second 'Navrhnout podmínky'; Y still gets 'Navrhnout podmínky'", async () => {
+    const { f } = w;
+    const d = await collectDeal("CZ-U12-2");
+    const card = (page: string) => page.match(new RegExp(`<li[^>]*data-offer-id="${d.offerId}"[\\s\\S]*?</li>`))?.[0] ?? "";
+    const feed = () => FeedPage({ params: Promise.resolve({ locale: "cs" }) } as never);
+    const mine = text(card(await html(f.X.user.id, feed)));
+    expect(mine).toContain("Váš návrh čeká");
+    expect(mine).not.toContain("Navrhnout podmínky");
+    const other = text(card(await html(f.Y.user.id, feed)));
+    expect(other).toContain("Navrhnout podmínky");
+    expect(other).not.toContain("Váš návrh čeká");
   });
 });

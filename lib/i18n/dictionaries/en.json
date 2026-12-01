@@ -532,6 +532,7 @@
     "offer": {
       "title": "Collection offer",
       "propose": "Propose terms",
+      "pending": "Your proposal is pending",
       "proposeNote": "A proposal is free and binds nothing. The offer's owner compares the agencies' proposals and picks one; the deal exists only once both sides confirm the same version.",
       "current": "Your current proposal",
       "status": "Status",

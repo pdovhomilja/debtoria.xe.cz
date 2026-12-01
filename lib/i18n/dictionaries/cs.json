@@ -532,6 +532,7 @@
     "offer": {
       "title": "Nabídka vymáhání",
       "propose": "Navrhnout podmínky",
+      "pending": "Váš návrh čeká",
       "proposeNote": "Návrh je zdarma a nic nezavazuje. Vlastník nabídky porovná návrhy agentur a vybere jeden; dohoda vznikne až potvrzením stejné verze oběma stranami.",
       "current": "Váš aktuální návrh",
       "status": "Stav",

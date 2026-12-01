@@ -27,3 +27,10 @@ export function auditActionLabel(dict: Dict, locale: string, action: string): st
   const attempt = action.endsWith(".refused") ? (audit.attempts as Dict)[action.slice(0, -".refused".length)] : undefined;
   return typeof attempt === "string" ? t(dict, "admin.audit.refused", { attempt }, locale) : action;
 }
+
+// A row of the case history (U12): a handover step by its name ("Předání: balíček odeslán"), the rest by
+// the audit label.
+export function historyLabel(dict: Dict, locale: string, e: { action: string; step?: string }): string {
+  const step = e.step && (((dict.admin as Dict).audit as Dict).handoverSteps as Dict)[e.step];
+  return typeof step === "string" ? step : auditActionLabel(dict, locale, e.action);
+}

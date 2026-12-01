@@ -963,6 +963,14 @@
         "wanted.save": "save a wanted profile",
         "dispute.resume": "resume after a dispute"
       },
+      "handoverSteps": {
+        "PACKAGE": "Handover: package sent",
+        "CONTRACT": "Handover: contract signed",
+        "FEE_INVOICE": "Handover: fee invoice issued",
+        "PURCHASE_PRICE": "Handover: purchase price confirmed",
+        "COMPLETION": "Handover: completion evidenced",
+        "NOTICE": "Handover: debtor notice prepared"
+      },
       "entities": {
         "AccessGrant": "Assessment access",
         "Agency": "Agency",

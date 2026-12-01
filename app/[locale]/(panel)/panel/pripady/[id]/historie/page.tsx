@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n/t";
-import { auditActionLabel } from "@/lib/i18n/labels";
-import { fmtDate } from "@/lib/i18n/format";
+import { historyLabel } from "@/lib/i18n/labels";
+import { fmtDateTime } from "@/lib/i18n/format";
 import { Table } from "@/components/ui";
 import { CardShell, openCard } from "../card-shell";
 
@@ -22,8 +22,8 @@ export default async function CaseHistoryPage({ params }: PageProps<"/[locale]/p
             <tbody>
               {card.history.map((e) => (
                 <tr key={e.id}>
-                  <td>{auditActionLabel(dict, locale, e.action)}</td>
-                  <td className="font-mono">{fmtDate(e.createdAt, locale)}</td>
+                  <td>{historyLabel(dict, locale, e)}</td>
+                  <td className="font-mono">{fmtDateTime(e.createdAt, locale)}</td>
                 </tr>
               ))}
             </tbody>

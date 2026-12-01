@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
-import { fmtDate, fmtMoney } from "@/lib/i18n/format";
-import { auditActionLabel, documentLabel } from "@/lib/i18n/labels";
+import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/i18n/format";
+import { documentLabel, historyLabel } from "@/lib/i18n/labels";
 import { requireCreditorOrg } from "@/lib/authz";
 import { readArchive } from "@/lib/services/cases";
 import { Badge, Card, Table } from "@/components/ui";
@@ -61,8 +61,8 @@ export default async function CaseArchivePage({ params }: PageProps<"/[locale]/p
               <tbody>
                 {a.history.map((e) => (
                   <tr key={e.id}>
-                    <td>{auditActionLabel(dict, locale, e.action)}</td>
-                    <td className="font-mono">{date(e.createdAt)}</td>
+                    <td>{historyLabel(dict, locale, e)}</td>
+                    <td className="font-mono">{fmtDateTime(e.createdAt, locale)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -964,6 +964,14 @@
         "wanted.save": "uložit profil Kupuji",
         "dispute.resume": "obnovit vymáhání po sporu"
       },
+      "handoverSteps": {
+        "PACKAGE": "Předání: balíček odeslán",
+        "CONTRACT": "Předání: smlouva podepsána",
+        "FEE_INVOICE": "Předání: faktura poplatku vystavena",
+        "PURCHASE_PRICE": "Předání: kupní cena potvrzena",
+        "COMPLETION": "Předání: dokončení doloženo",
+        "NOTICE": "Předání: oznámení dlužníkovi připraveno"
+      },
       "entities": {
         "AccessGrant": "Zpřístupnění posouzení",
         "Agency": "Agentura",

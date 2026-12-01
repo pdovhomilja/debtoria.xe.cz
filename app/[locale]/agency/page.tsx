@@ -6,6 +6,8 @@ import { t } from "@/lib/i18n/t";
 import { fmtMoney } from "@/lib/i18n/format";
 import { requireAgencyMember } from "@/lib/authz";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { agencyFeed } from "@/lib/services/agency-feed";
 import { agencyMandatedCases } from "@/lib/services/agency-workspace";
 import { Badge, Table, statusTone } from "@/components/ui";
 
@@ -15,14 +17,13 @@ const COUNTED_PAYMENT_STATUSES = new Set(["RECEIVED", "RECONCILED"]);
 export default async function AgencyDashboardPage({ params }: PageProps<"/[locale]/agency">) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const { agency } = await requireAgencyMember();
+  const { user, agency } = await requireAgencyMember();
   const dict = await getDictionary(locale);
 
   // U05: the same mandates as /agency/cases (the firm's AGENCY_MANDATE rights), never Award.
-  const [cases, openBids] = await Promise.all([
-    agencyMandatedCases(agency.organizationId),
-    db.bid.count({ where: { agencyId: agency.id, status: { in: ["SUBMITTED", "SHORTLISTED"] } } }),
-  ]);
+  // U10: "Otevřené nabídky" counts what /agency/feed lists, not the firm's old bids.
+  const [cases, feed] = await Promise.all([agencyMandatedCases(agency.organizationId), agencyFeed(user.id, agency, env.APP_ENV)]);
+  const openBids = feed.offers.length + feed.listings.length;
 
   // A new case waits in AWARDED until the agency's first step starts collection, as on the work screen;
   // a legacy award waits in AWARDED for the agency's signature.

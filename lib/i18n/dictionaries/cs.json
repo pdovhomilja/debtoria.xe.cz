@@ -381,7 +381,6 @@
     },
     "feed": {
       "title": "Dostupná nabídková řízení",
-      "empty": "Ve vašich jurisdikcích nejsou aktuálně žádná nabídková řízení.",
       "amountBand": "Částka",
       "debtor": "Dlužník",
       "age": "Stáří případu",
@@ -1994,6 +1993,7 @@
       "status": {
         "NEGOTIATING": "Vyjednává se",
         "AWAITING_COUNTERPARTY": "Čeká na druhou stranu",
+        "AWAITING_YOU": "Čeká na vás",
         "AGREED": "Sjednáno",
         "HANDING_OVER": "Předává se",
         "HANDED_OVER": "Předáno",

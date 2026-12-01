@@ -14,6 +14,12 @@ export const dealTransitions: Record<DealStatus, DealStatus[]> = {
   CANCELLED: [],
 };
 
+// The deal badge from the reader's side (U10): AWAITING_COUNTERPARTY means one side approved the
+// current version, so the reader who has not approved it yet is the one who must act.
+export function dealStatusKey(status: DealStatus, approvedByReader: boolean): DealStatus | "AWAITING_YOU" {
+  return status === "AWAITING_COUNTERPARTY" && !approvedByReader ? "AWAITING_YOU" : status;
+}
+
 // Statuses in which the terms can still change and be approved.
 export const OPEN_DEAL: DealStatus[] = ["NEGOTIATING", "AWAITING_COUNTERPARTY"];
 

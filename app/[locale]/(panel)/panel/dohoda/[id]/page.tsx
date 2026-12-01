@@ -9,6 +9,7 @@ import { documentLabel } from "@/lib/i18n/labels";
 import { invoiceNumbers } from "@/lib/services/document-labels";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
+import { dealStatusKey } from "@/lib/domain/deal-machine";
 import { proposableDocuments, readConfirmation } from "@/lib/services/deals";
 import { readHandover } from "@/lib/services/handover";
 import { Badge, Card } from "@/components/ui";
@@ -68,7 +69,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
     <div className="flex max-w-3xl flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-display text-[clamp(40px,5vw,72px)] font-medium leading-[0.85] tracking-[-0.03em]">{tr("title")}.</h1>
-        <Badge tone={s.status === "AWAITING_COUNTERPARTY" ? "warning" : "default"}>{tr(`status.${s.status}`)}</Badge>
+        <Badge tone={s.status === "AWAITING_COUNTERPARTY" ? "warning" : "default"}>{tr(`status.${dealStatusKey(s.status, s.approved.mine)}`)}</Badge>
       </div>
       {typeof refused === "string" ? (
         <Card className="border-signal-yellow">
@@ -88,7 +89,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
 
       <Card>
         <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-          {row(tr("version"), `${s.version.n} · ${s.version.termsHash.slice(0, 12)}`, "version")}
+          {row(tr("version"), String(s.version.n), "version")}
           {row(tr("type"), tr(`dealType.${s.type}`), "type")}
           {row(tr("case"), `${s.case.reference} · ${tr("balance")} ${fmtMoney(s.case.balance, s.case.currency, locale)}`, "case")}
           <OwedRows owed={s.owed} currency={s.case.currency} dict={dict} locale={locale} />

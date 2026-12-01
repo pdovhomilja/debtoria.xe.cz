@@ -223,7 +223,6 @@
     },
     "feed": {
       "title": "Dostupné ponukové konania",
-      "empty": "Vo vašich jurisdikciách momentálne nie sú žiadne ponukové konania.",
       "amountBand": "Suma",
       "debtor": "Dlžník",
       "age": "Vek prípadu",

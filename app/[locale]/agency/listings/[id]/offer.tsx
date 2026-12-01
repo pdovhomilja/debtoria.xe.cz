@@ -2,6 +2,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import { t, type Dict } from "@/lib/i18n/t";
 import { fmtMoney } from "@/lib/i18n/format";
 import type { OfferView } from "@/lib/domain/offer-projection";
+import { dealStatusKey } from "@/lib/domain/deal-machine";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import type { ConfirmationScreen, ownProposal } from "@/lib/services/deals";
@@ -51,7 +52,7 @@ export function AgencyOffer({
         <Card>
           <div className="mb-3 flex items-center justify-between gap-3">
             <span className="text-[11px] uppercase tracking-[0.14em] text-ink/70">{tr("current")}</span>
-            <Badge tone={proposal.status === "AWAITING_COUNTERPARTY" ? "warning" : "default"}>{t(dict, `panel.deal.status.${proposal.status}`, {}, locale)}</Badge>
+            <Badge tone={proposal.status === "AWAITING_COUNTERPARTY" ? "warning" : "default"}>{t(dict, `panel.deal.status.${dealStatusKey(proposal.status, confirmation?.approved.mine ?? true)}`, {}, locale)}</Badge>
           </div>
           <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
             {[["version", tr("version"), String(proposal.n)] as const, ...(proposal.collection ? collectRows(proposal.collection, dict, locale) : [])].map(([key, label, value]) => (

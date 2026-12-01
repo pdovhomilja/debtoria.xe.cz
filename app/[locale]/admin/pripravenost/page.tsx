@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
+import { labelOr } from "@/lib/i18n/labels";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { MODULES, readiness } from "@/lib/services/readiness";
@@ -29,8 +30,8 @@ export default async function AdminReadinessPage({ params, searchParams }: PageP
   const itemName = (kind: string, code: string) => {
     if (kind === "module" || kind === "feeSchedule") return tr(`module.${code.toLowerCase()}`);
     if (kind === "plan") return code === "*" ? tr("noPlan") : (plans.get(code) ?? code);
-    if (kind === "template") return t(dict, `panel.card.documents.type.${code}`, {}, locale);
-    return tr(`${kind}.${code}`); // config (d1–d7), provider
+    if (kind === "template") return labelOr(dict, locale, `panel.card.documents.type.${code}`, code);
+    return labelOr(dict, locale, `admin.readiness.${kind}.${code}`, code); // config (d1–d7), provider
   };
 
   return (
@@ -39,7 +40,7 @@ export default async function AdminReadinessPage({ params, searchParams }: PageP
       <p className="max-w-2xl text-sm text-ink/70">{tr("intro")}</p>
       {typeof refused === "string" ? (
         <Card className="border-signal-yellow">
-          <p className="text-sm">{tr("refused", { code: tr(`refusedCode.${refused}`) })}</p>
+          <p className="text-sm">{tr("refused", { code: labelOr(dict, locale, `admin.readiness.refusedCode.${refused}`, refused) })}</p>
         </Card>
       ) : null}
 

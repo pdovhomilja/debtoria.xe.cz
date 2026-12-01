@@ -4,7 +4,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { fmtDate } from "@/lib/i18n/format";
-import { auditActionLabel } from "@/lib/i18n/labels";
+import { auditActionLabel, labelOr } from "@/lib/i18n/labels";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { Table } from "@/components/ui";
@@ -82,11 +82,7 @@ export default async function AdminAuditPage({
   // U08: the actor by e-mail (no name is stored) with the role of the row, else the account's role.
   const actorIds = [...new Set(entries.map((e) => e.actorId).filter((id): id is string => !!id))];
   const actors = new Map((await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, email: true, role: true } })).map((u) => [u.id, u]));
-  // A known code by its label; an unknown one stays visible as it is.
-  const known = (key: string, raw: string) => {
-    const label = t(dict, key, {}, locale);
-    return label === key ? raw : label;
-  };
+  const known = (key: string, raw: string) => labelOr(dict, locale, key, raw);
   const entityLabel = (type: string) => known(`admin.audit.entities.${type}`, type);
   const actorLabel = (e: (typeof entries)[number]) => {
     const user = e.actorId ? actors.get(e.actorId) : undefined;

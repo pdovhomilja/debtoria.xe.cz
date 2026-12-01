@@ -11,6 +11,12 @@ export function documentLabel(dict: Dict, locale: string, d: { docType: string; 
   return `${name === key ? t(dict, "documents.generic", {}, locale) : name} · v${d.version}`;
 }
 
+// A known key by its label; an unknown code stays visible as it is, never as a dotted key (U08).
+export function labelOr(dict: Dict, locale: string, key: string, raw: string): string {
+  const label = t(dict, key, {}, locale);
+  return label === key ? raw : label;
+}
+
 // The audit log as a person reads it (U08). Action codes contain dots, so their labels are read from the
 // `admin.audit.actions` map directly, not through t()'s dotted path. A refused binding action
 // ("deal.approve.refused") names what was attempted. An unknown code stays visible as it is.

@@ -625,6 +625,7 @@ export type ProposalRow = {
   dealId: string;
   agency: string; // pseudonym before U2 (spec §7)
   status: DealStatus;
+  approvedByOwner: boolean; // the owner approved the current version: the badge says who must act (U10)
   versionId: string;
   n: number;
   collection: DealTerms["collection"];
@@ -646,7 +647,7 @@ export async function compareProposals(
   if (!allowed.ok) return allowed;
   const deals = await db.deal.findMany({
     where: { offerId, status: { notIn: CLOSED_DEAL }, currentVersionId: { not: null } },
-    select: { id: true, status: true, counterpartyOrgId: true, currentVersionId: true, versions: { select: { id: true, n: true, terms: true, createdAt: true }, orderBy: { n: "asc" } } },
+    select: { id: true, status: true, counterpartyOrgId: true, currentVersionId: true, versions: { select: { id: true, n: true, terms: true, createdAt: true, approvals: { select: { side: true } } }, orderBy: { n: "asc" } } },
   });
   const proposals = deals.map((d) => {
     const current = d.versions.find((v) => v.id === d.currentVersionId)!;
@@ -655,6 +656,7 @@ export async function compareProposals(
       dealId: d.id,
       agency: orgPseudonym(d.counterpartyOrgId),
       status: d.status,
+      approvedByOwner: current.approvals.some((a) => a.side === "OWNER"),
       versionId: current.id,
       n: current.n,
       collection: terms.collection,

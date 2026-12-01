@@ -7,6 +7,7 @@ import { fmtDateTime } from "@/lib/i18n/format";
 import { requireCreditorOrg } from "@/lib/authz";
 import { compareProposals } from "@/lib/services/deals";
 import { offerBalance } from "@/lib/services/offers";
+import { dealStatusKey } from "@/lib/domain/deal-machine";
 import { Badge, Card } from "@/components/ui";
 import { collectRows } from "../../_offers/collect-terms";
 import { OwedRows } from "../../_offers/owed-rows";
@@ -55,7 +56,7 @@ export default async function ProposalsPage({ params, searchParams }: PageProps<
               <Card>
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <span className="font-mono text-sm">{p.agency}</span>
-                  <Badge tone={p.status === "AWAITING_COUNTERPARTY" ? "warning" : "default"}>{t(dict, `panel.deal.status.${p.status}`, {}, locale)}</Badge>
+                  <Badge tone={p.status === "AWAITING_COUNTERPARTY" ? "warning" : "default"}>{t(dict, `panel.deal.status.${dealStatusKey(p.status, p.approvedByOwner)}`, {}, locale)}</Badge>
                 </div>
                 <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
                   {[

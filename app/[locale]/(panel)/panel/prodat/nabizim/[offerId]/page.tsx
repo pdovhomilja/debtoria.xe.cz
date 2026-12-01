@@ -9,6 +9,7 @@ import { env } from "@/lib/env";
 import { offerBalance, quoteListingAd, readOffer } from "@/lib/services/offers";
 import { compareProposals } from "@/lib/services/deals";
 import { fmtMoney, fmtPct } from "@/lib/i18n/format";
+import { dealStatusKey } from "@/lib/domain/deal-machine";
 import { Badge, Card } from "@/components/ui";
 import { Summary } from "../../../_offers/offer-pages";
 import { OwedRows } from "../../../_offers/owed-rows";
@@ -57,7 +58,7 @@ export default async function OwnOfferPage({ params, searchParams }: PageProps<"
               <li key={p.dealId} data-deal-id={p.dealId} className="flex flex-wrap items-center gap-4 text-sm">
                 <span className="font-mono">{p.agency}</span>
                 <span className="font-mono">{p.price ? fmtMoney(p.price.amount, p.price.currency, locale) : "—"}</span>
-                <Badge tone={p.status === "AWAITING_COUNTERPARTY" ? "warning" : "default"}>{t(dict, `panel.deal.status.${p.status}`, {}, locale)}</Badge>
+                <Badge tone={p.status === "AWAITING_COUNTERPARTY" ? "warning" : "default"}>{t(dict, `panel.deal.status.${dealStatusKey(p.status, p.approvedByOwner)}`, {}, locale)}</Badge>
                 <Link href={`/${locale}/panel/dohoda/${p.dealId}`} className="text-[13px] underline hover:text-accent">
                   {tr("bids.pick")}
                 </Link>

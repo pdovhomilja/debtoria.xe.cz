@@ -242,7 +242,8 @@ Only the owner and agencies with `Agency.status = approved` (the existing manual
 `manualAgencyCheck` has no automatic alternative, so it relaxes nothing) see a COLLECT offer: other
 firms, including pending agencies, get an empty list and `NOT_FOUND` on read and "Mám zájem". Approved
 agencies see the U0 summaries on `/agency/feed`; an agency suspended before the handover is blocked
-with `ENTRY_RULE`.
+with `ENTRY_RULE`. The feed and the `/agency` tile "Otevřené nabídky" read the same rows (U10,
+`agencyFeed` in `lib/services/agency-feed.ts`); the old listings block shows only while a legacy listing is open.
 
 Channel messages (A12, `lib/services/channels.ts`, page `/panel/kanal/[id]`): until U1 (an
 `AccessGrant` both sides signed, not revoked, not expired) only
@@ -298,6 +299,9 @@ representation verified) → `AWAITING_COUNTERPARTY`; chat messages never agree 
 The confirmation screen shows every term from the reader's side, the other firm as `ID-xxxxxx` (its legal
 name only on the final-approval screen, i.e. the other side approved this version, for a person who may
 approve, and only when `Config.d3.revealPartiesAt = U2_CONFIRMATION`), and whether this click completes the deal.
+The status badge reads from the reader's side (U10, `dealStatusKey` in `lib/domain/deal-machine.ts`):
+`AWAITING_COUNTERPARTY` shows "Čeká na vás" to the side that has not approved the current version yet and
+"Čeká na druhou stranu" to the side that has. The version shows as its number only ("Verze 1").
 `DealVersion` and `Approval` rows are append-only (DB trigger). Audit rows: `deal.version`,
 `deal.approve`.
 
@@ -627,8 +631,9 @@ link; the previous version of the same type is superseded (its QR answers "nahra
 (spec §11): WORKING_DRAFT adds the header "Pracovní návrh – vydává advokát. Tento text není právním výstupem
 advokáta. Neodesílat, nepodávat." and a watermark; documents issued by the attorney are stored as uploaded,
 without it. Every document carries the Debtoria wordmark and the colours of `tokens.css` (`BRAND` in
-`lib/templates/layout.ts`, kept equal by `tests/domain/document-brand.test.ts`); PLACEHOLDER adds "ZKUŠEBNÍ VZOR"; the footer names the template ID, version and
-status. With `environment = production` a PLACEHOLDER NOTICE or CONTRACT is refused
+`lib/templates/layout.ts`, kept equal by `tests/domain/document-brand.test.ts`); PLACEHOLDER adds "ZKUŠEBNÍ VZOR"; the footer shows the generation time as a Czech date
+and the template version and status; only a WORKING_DRAFT also names the template ID and the document ID
+(a notice such as the reminder carries no ids, U10). With `environment = production` a PLACEHOLDER NOTICE or CONTRACT is refused
 (`TEMPLATE_NOT_APPROVED`). No template for the case's country/language → `TEMPLATE_NOT_FOUND`. Audit
 `document.generated` (template ID, version, status). Sending the reminder is B09.
 

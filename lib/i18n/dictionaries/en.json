@@ -381,7 +381,6 @@
     },
     "feed": {
       "title": "Available listings",
-      "empty": "No listings available for your jurisdictions right now.",
       "amountBand": "Amount",
       "debtor": "Debtor",
       "age": "Case age",
@@ -1993,6 +1992,7 @@
       "status": {
         "NEGOTIATING": "Negotiating",
         "AWAITING_COUNTERPARTY": "Awaiting the other side",
+        "AWAITING_YOU": "Waiting for you",
         "AGREED": "Agreed",
         "HANDING_OVER": "Handing over",
         "HANDED_OVER": "Handed over",

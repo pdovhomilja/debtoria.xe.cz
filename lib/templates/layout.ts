@@ -48,7 +48,9 @@ const docIdLabel: Record<TemplateLanguage, string> = {
 };
 
 // The labels of a document generated from a registry template (spec §11, B06). CS only, like the templates.
-export type LayoutFrame = { banners: string[]; watermark: string | null; meta: string };
+// ids: the footer names the template and document ids. Only a working draft carries them (spec §11); a
+// notice the debtor reads (the reminder) shows the template version and the QR only (U10).
+export type LayoutFrame = { banners: string[]; watermark: string | null; meta: string; ids: boolean };
 
 const STATUS_LABEL = { PLACEHOLDER: "zkušební vzor", ATTORNEY_APPROVED: "schváleno advokátem" } as const;
 
@@ -65,7 +67,8 @@ export function templateFrame(t: {
       ...(t.status === "PLACEHOLDER" ? ["ZKUŠEBNÍ VZOR"] : []),
     ],
     watermark: draft ? "PRACOVNÍ NÁVRH" : null,
-    meta: `Šablona ${t.id}, verze ${t.version}, ${STATUS_LABEL[t.status]}`,
+    meta: draft ? `Šablona ${t.id}, verze ${t.version}, ${STATUS_LABEL[t.status]}` : `Šablona verze ${t.version}, ${STATUS_LABEL[t.status]}`,
+    ids: draft,
   };
 }
 
@@ -153,8 +156,7 @@ export function renderLayout(title: string, bodyHtml: string, lang: TemplateLang
 ${frame?.watermark ? `<div class="watermark">${frame.watermark}</div>\n` : ""}${banners.map((b) => `<div class="draft-banner">${b}</div>\n`).join("")}${bodyHtml}
 <footer class="doc-footer">
   <span>${generatedAtLabel[lang]}: <span class="generated-at">{{GENERATED_AT}}</span></span>
-  <span>${docIdLabel[lang]}: <span class="doc-id">{{DOCUMENT_ID}}</span></span>
-${frame ? `  <span class="doc-template">${frame.meta}</span>\n` : ""}${qrSvg ? `  <span class="doc-qr">${qrSvg}</span>\n` : ""}</footer>
+${!frame || frame.ids ? `  <span>${docIdLabel[lang]}: <span class="doc-id">{{DOCUMENT_ID}}</span></span>\n` : ""}${frame ? `  <span class="doc-template">${frame.meta}</span>\n` : ""}${qrSvg ? `  <span class="doc-qr">${qrSvg}</span>\n` : ""}</footer>
 </body>
 </html>`;
 }

@@ -5,9 +5,8 @@ import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { fmtPct } from "@/lib/i18n/format";
 import { requireAgency } from "@/lib/authz";
-import { eligibleListings } from "@/lib/services/marketplace";
 import { env } from "@/lib/env";
-import { listOffers } from "@/lib/services/offers";
+import { agencyFeed } from "@/lib/services/agency-feed";
 import { Summary } from "@/app/[locale]/(panel)/panel/_offers/offer-pages";
 import { Card } from "@/components/ui";
 
@@ -17,10 +16,8 @@ export default async function AgencyFeedPage({ params }: PageProps<"/[locale]/ag
   const { user, agency } = await requireAgency();
   const dict = await getDictionary(locale);
 
-  const listings = await eligibleListings(agency.id);
-  // COLLECT offers (C01): the U0 summary only, for agencies support approved.
-  const collect = await listOffers(user.id, agency.organizationId, "COLLECT", env.APP_ENV);
-  const offers = collect.ok ? collect.offers : [];
+  // COLLECT offers (C01): the U0 summary only, for agencies support approved; legacy listings below.
+  const { offers, listings } = await agencyFeed(user.id, agency, env.APP_ENV);
 
   return (
     <div className="flex flex-col gap-10">
@@ -51,14 +48,13 @@ export default async function AgencyFeedPage({ params }: PageProps<"/[locale]/ag
         )}
       </section>
 
-      <section>
-        <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
-          <span>{t(dict, "agency.feed.title", {}, locale)}</span>
-          <span aria-hidden>({listings.length})</span>
-        </div>
-        {listings.length === 0 ? (
-          <p className="py-4 text-[12px] text-ink/70">{t(dict, "agency.feed.empty", {}, locale)}</p>
-        ) : (
+      {/* U10: old listings only while one is still open; the empty block confused agencies. */}
+      {listings.length > 0 ? (
+        <section>
+          <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+            <span>{t(dict, "agency.feed.title", {}, locale)}</span>
+            <span aria-hidden>({listings.length})</span>
+          </div>
           <ol>
             {listings.map((l, i) => (
               <li
@@ -115,8 +111,8 @@ export default async function AgencyFeedPage({ params }: PageProps<"/[locale]/ag
               </li>
             ))}
           </ol>
-        )}
-      </section>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -99,7 +99,7 @@ describe("T35 generation refuses missing case data (B06)", () => {
 });
 
 describe("T35 registry templates: label, QR, snapshot (B06)", () => {
-  it("the PLACEHOLDER reminder renders ZKUŠEBNÍ VZOR, the template id and version, and a QR that opens the card", async () => {
+  it("the PLACEHOLDER reminder renders ZKUŠEBNÍ VZOR, the template version, and a QR that opens the card", async () => {
     const caseId = await f1Case();
     const r = await generateCaseDocument(f.A.user.id, caseId, "REMINDER", "sandbox", ASOF);
     if (!r.ok) throw new Error(r.code);
@@ -108,8 +108,10 @@ describe("T35 registry templates: label, QR, snapshot (B06)", () => {
     expect(template).toMatchObject({ status: "PLACEHOLDER", kind: "NOTICE" });
     expect(html).toContain("ZKUŠEBNÍ VZOR");
     expect(html).not.toContain("PRACOVNÍ NÁVRH"); // a NOTICE is not a working draft
-    expect(html).toContain(`Šablona ${template.id}, verze 1, zkušební vzor`);
-    expect(html).toContain(r.id);
+    // U10: a notice names the template version only; no template or document id in the footer.
+    expect(html).toContain("Šablona verze 1, zkušební vzor");
+    expect(html).not.toContain(template.id);
+    expect(html).not.toContain(r.id);
     for (const inv of F1.invoices) expect(html).toContain(`${inv.sourceId}-${caseId}`);
     expect(v).toMatchObject({ caseId, docType: "reminder", version: 1, origin: "GENERATED", visibility: "OWNER_ONLY", templateId: template.id, authorUserId: f.A.user.id });
     expect(v.sha256).toMatch(/^[0-9a-f]{64}$/);

@@ -131,7 +131,9 @@ in the visitor's language (`panel/not-found.tsx`, catch-all `panel/[...rest]`); 
 with the audit log's Czech/English labels (U09, `caseHistory` in `lib/services/case-history.ts`):
 rows about the case, naming it in their metadata, or about its offers, channels, deals, handovers,
 purchase price records and document versions; channel messages stay in the channels and metadata is
-never shown. A bought case's history starts at the handover of its purchase. The
+never shown. A bought case's history starts at the handover of its purchase. Rows show date and time
+(Europe/Prague); a handover step reads by its step key, "Předání: balíček odeslán" (U12, `historyLabel`,
+`admin.audit.handoverSteps`), on the History tab and the seller's archive. The
 owning org is `Case.ownerOrgId` (the column is still `creditorOrgId`). A case also carries `origin`
 (MANUAL, PURCHASED, LEGACY), `manageStage` (SPRAVOVAT, machine in `lib/domain/manage-stage.ts`:
 `DRAFT → ACTIVE → REMINDED → PRESUIT_DRAFTED → PRESUIT_SENT → LAWSUIT_DRAFTED → WITH_ATTORNEY`, one
@@ -244,6 +246,8 @@ firms, including pending agencies, get an empty list and `NOT_FOUND` on read and
 agencies see the U0 summaries on `/agency/feed`; an agency suspended before the handover is blocked
 with `ENTRY_RULE`. The feed and the `/agency` tile "Otevřené nabídky" read the same rows (U10,
 `agencyFeed` in `lib/services/agency-feed.ts`); the old listings block shows only while a legacy listing is open.
+An offer where the agency's own proposal is still open (NEGOTIATING / AWAITING_COUNTERPARTY) reads
+"Váš návrh čeká" instead of "Navrhnout podmínky" (U12, `proposed` on each feed offer).
 
 Channel messages (A12, `lib/services/channels.ts`, page `/panel/kanal/[id]`): until U1 (an
 `AccessGrant` both sides signed, not revoked, not expired) only
@@ -333,7 +337,8 @@ sides see each other's legal name on the deal (the panel deal page; the agency's
 
 Before agreement a deal can end three ways (A17, `rejectDeal`, `withdrawDeal`, lazy expiry): either
 side's owner rejects it (`REJECTED`), the side that wrote the current version withdraws it
-(`WITHDRAWN`; anyone else → `NOT_PROPOSER`), or its `Deal.expiresAt` passes (`EXPIRED`, written the next
+(`WITHDRAWN`; anyone else → `NOT_PROPOSER`; the deal page shows "Stáhnout svůj návrh" only to that side,
+`ConfirmationScreen.proposedByMe`, U12), or its `Deal.expiresAt` passes (`EXPIRED`, written the next
 time anything reads or writes the deal: the confirmation screen, an approval, a proposal; no scheduler).
 Each one closes the deal and revokes the pair's U1 grants (`revokedReason` `deal.rejected|withdrawn|expired`),
 so an old document link answers 403; audited as `deal.rejected` / `deal.withdrawn` / `deal.expired` (no actor
@@ -481,7 +486,11 @@ and writes no second correction. Audit rows: `deal.cancel_request` (the requeste
 The admin audit log `/admin/audit` shows each row's action, entity and actor in the reader's
 language (U08): action labels in `admin.audit.actions` (a refused binding action as "Odmítnuto: …" from
 `admin.audit.attempts`), entities in `admin.audit.entities`, the actor as e-mail · role (no name is
-stored; no actor = "Systém"); the payload stays raw. `tests/domain/audit-labels.test.ts` fails when code
+stored; no actor = "Systém"); the payload stays raw. The "Odkaz" column names what the row is about
+instead of its cuid (U12, `auditReferences` in `lib/services/audit-references.ts`): the document label,
+the user's e-mail or the firm's name, plus the case number for anything tied to a case (any model with a
+`caseId`, offers' channels/deals/handovers/price records, or `metadata.caseId`); otherwise "—". The
+admin top menu wraps onto more lines at narrow widths (U12). `tests/domain/audit-labels.test.ts` fails when code
 writes an action or entity without a cs and en label.
 
 An authorised controller gets a case's audit trail from support (A20, `lib/services/audit-export.ts`,

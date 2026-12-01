@@ -151,9 +151,11 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
             <button type="submit" name="to" value="REJECTED" className={BUTTON}>
               {tr("reject")}
             </button>
-            <button type="submit" name="to" value="WITHDRAWN" className={BUTTON}>
-              {tr("withdraw")}
-            </button>
+            {s.proposedByMe ? (
+              <button type="submit" name="to" value="WITHDRAWN" className={BUTTON}>
+                {tr("withdraw")}
+              </button>
+            ) : null}
           </form>
         </Card>
       ) : null}

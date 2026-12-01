@@ -52,9 +52,10 @@ export default async function AdminLayout({
         <span className="hidden items-center border-l border-rule px-4 font-mono text-[11px] uppercase tracking-[0.14em] text-ink/70 md:flex">
           {t(dict, "admin.title", {}, locale)}
         </span>
-        <div className="flex flex-1 items-center gap-x-5 overflow-x-auto whitespace-nowrap border-l border-rule px-4 text-[13px]">
+        {/* U12: the menu wraps onto more lines instead of scrolling under the language switcher. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-1 border-l border-rule px-4 py-3 text-[13px]">
           {NAV.map(([path, key]) => (
-            <Link key={key} href={`/${locale}/admin${path}`} className="py-4 hover:text-accent">
+            <Link key={key} href={`/${locale}/admin${path}`} className="whitespace-nowrap py-1 hover:text-accent">
               {t(dict, `admin.nav.${key}`, {}, locale)}
             </Link>
           ))}

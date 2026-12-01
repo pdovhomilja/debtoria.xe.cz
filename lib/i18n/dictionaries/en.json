@@ -532,6 +532,7 @@
     "offer": {
       "title": "Collection offer",
       "propose": "Propose terms",
+      "pending": "Your proposal is pending",
       "proposeNote": "A proposal is free and binds nothing. The offer's owner compares the agencies' proposals and picks one; the deal exists only once both sides confirm the same version.",
       "current": "Your current proposal",
       "status": "Status",
@@ -774,7 +775,7 @@
       "filter": "Filter",
       "empty": "No audit entries match this filter.",
       "when": "When",
-      "entityId": "Entity ID",
+      "reference": "Reference",
       "actor": "Actor",
       "payload": "Payload",
       "viewPayload": "View payload",
@@ -962,6 +963,14 @@
         "legal.order": "order an attorney",
         "wanted.save": "save a wanted profile",
         "dispute.resume": "resume after a dispute"
+      },
+      "handoverSteps": {
+        "PACKAGE": "Handover: package sent",
+        "CONTRACT": "Handover: contract signed",
+        "FEE_INVOICE": "Handover: fee invoice issued",
+        "PURCHASE_PRICE": "Handover: purchase price confirmed",
+        "COMPLETION": "Handover: completion evidenced",
+        "NOTICE": "Handover: debtor notice prepared"
       },
       "entities": {
         "AccessGrant": "Assessment access",

@@ -539,7 +539,6 @@
       "filter": "Filtrovať",
       "empty": "Žiadne záznamy nezodpovedajú tomuto filtru.",
       "when": "Kedy",
-      "entityId": "ID entity",
       "actor": "Aktér",
       "payload": "Dáta",
       "viewPayload": "Zobraziť dáta",

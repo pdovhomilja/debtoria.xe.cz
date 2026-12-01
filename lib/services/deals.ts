@@ -475,6 +475,7 @@ export type ConfirmationScreen = {
   documents: { id: string; docType: string; version: number }[];
   payers: { side: DealSide; mine: boolean; amount: string; currency: string }[];
   approved: { mine: boolean; theirs: boolean };
+  proposedByMe: boolean; // the reader's side wrote the current version: only it may withdraw (A17, U12)
   completesDeal: boolean; // this side's approval would be the final confirmation
   stale: boolean; // the terms changed since this version: the fields show them now, a new version is needed before approval
 };
@@ -545,6 +546,7 @@ export async function readConfirmation(
       documents: terms.documentVersionIds.map(doc),
       payers: terms.payers.map((p) => ({ side: p.side, mine: p.side === side, amount: p.amount, currency: p.currency })),
       approved: { mine, theirs },
+      proposedByMe: (await proposerSide(db, version.id, deal.counterpartyOrgId)) === side,
       completesDeal,
       stale,
     },
@@ -571,6 +573,12 @@ export function withdrawDeal(userId: string | null, orgId: string, dealId: strin
   return endDeal(userId, orgId, dealId, "WITHDRAWN", environment);
 }
 
+// The side that wrote a version: its author is a member of the counterparty firm or not (A17).
+async function proposerSide(tx: Tx, versionId: string, counterpartyOrgId: string): Promise<DealSide> {
+  const { createdById } = await tx.dealVersion.findUniqueOrThrow({ where: { id: versionId }, select: { createdById: true } });
+  return (await tx.membership.count({ where: { userId: createdById, organizationId: counterpartyOrgId } })) > 0 ? "COUNTERPARTY" : "OWNER";
+}
+
 async function endDeal(
   userId: string | null,
   orgId: string,
@@ -590,9 +598,7 @@ async function endDeal(
     const d = await tx.deal.findUniqueOrThrow({ where: { id: deal.id }, select: { id: true, status: true, currentVersionId: true } });
     if (!OPEN_DEAL.includes(d.status)) return DEAL_CLOSED;
     if (to === "WITHDRAWN") {
-      const { createdById } = await tx.dealVersion.findUniqueOrThrow({ where: { id: d.currentVersionId! }, select: { createdById: true } });
-      const authorIsCounterparty = (await tx.membership.count({ where: { userId: createdById, organizationId: deal.counterpartyOrgId } })) > 0;
-      if ((authorIsCounterparty ? "COUNTERPARTY" : "OWNER") !== side) return { ok: false as const, code: "NOT_PROPOSER" as const };
+      if ((await proposerSide(tx, d.currentVersionId!, deal.counterpartyOrgId)) !== side) return { ok: false as const, code: "NOT_PROPOSER" as const };
     }
     await closeDeal(tx, d, to, environment, { userId, acting: allowed.acting });
     return { ok: true as const, status: to };

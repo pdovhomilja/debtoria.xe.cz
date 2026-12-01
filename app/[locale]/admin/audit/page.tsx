@@ -4,9 +4,10 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { fmtDate } from "@/lib/i18n/format";
-import { auditActionLabel, labelOr } from "@/lib/i18n/labels";
+import { auditActionLabel, documentLabel, labelOr } from "@/lib/i18n/labels";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
+import { auditReferences } from "@/lib/services/audit-references";
 import { Table } from "@/components/ui";
 import type { Prisma } from "@prisma/client";
 
@@ -83,6 +84,12 @@ export default async function AdminAuditPage({
   const actorIds = [...new Set(entries.map((e) => e.actorId).filter((id): id is string => !!id))];
   const actors = new Map((await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, email: true, role: true } })).map((u) => [u.id, u]));
   const known = (key: string, raw: string) => labelOr(dict, locale, key, raw);
+  // U12: the case number, document, e-mail or firm instead of the entity's cuid.
+  const references = await auditReferences(entries);
+  const referenceLabel = (e: (typeof entries)[number]) => {
+    const ref = references.get(e.id);
+    return [ref?.doc && documentLabel(dict, locale, ref.doc), ref?.name, ref?.caseRef].filter(Boolean).join(" · ") || "—";
+  };
   const entityLabel = (type: string) => known(`admin.audit.entities.${type}`, type);
   const actorLabel = (e: (typeof entries)[number]) => {
     const user = e.actorId ? actors.get(e.actorId) : undefined;
@@ -219,7 +226,7 @@ export default async function AdminAuditPage({
                   <th>{t(dict, "admin.audit.when", {}, locale)}</th>
                   <th>{t(dict, "admin.audit.action", {}, locale)}</th>
                   <th>{t(dict, "admin.audit.entityType", {}, locale)}</th>
-                  <th>{t(dict, "admin.audit.entityId", {}, locale)}</th>
+                  <th>{t(dict, "admin.audit.reference", {}, locale)}</th>
                   <th>{t(dict, "admin.audit.actor", {}, locale)}</th>
                   <th>{t(dict, "admin.audit.payload", {}, locale)}</th>
                 </tr>
@@ -230,7 +237,7 @@ export default async function AdminAuditPage({
                     <td className="font-mono">{fmtDate(e.createdAt, locale)}</td>
                     <td>{auditActionLabel(dict, locale, e.action)}</td>
                     <td>{entityLabel(e.entityType)}</td>
-                    <td className="font-mono">{e.entityId ?? "—"}</td>
+                    <td>{referenceLabel(e)}</td>
                     <td>{actorLabel(e)}</td>
                     <td>
                       {e.metadata ? (

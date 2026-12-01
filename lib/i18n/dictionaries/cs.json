@@ -532,6 +532,7 @@
     "offer": {
       "title": "Nabídka vymáhání",
       "propose": "Navrhnout podmínky",
+      "pending": "Váš návrh čeká",
       "proposeNote": "Návrh je zdarma a nic nezavazuje. Vlastník nabídky porovná návrhy agentur a vybere jeden; dohoda vznikne až potvrzením stejné verze oběma stranami.",
       "current": "Váš aktuální návrh",
       "status": "Stav",
@@ -588,7 +589,7 @@
       "payments": "Platby",
       "disputes": "Spory",
       "analytics": "Analytika",
-      "audit": "Audit log",
+      "audit": "Auditní záznam",
       "config": "Konfigurace",
       "gdpr": "GDPR",
       "representation": "Zastoupení firem",
@@ -764,7 +765,7 @@
       "recovered": "Vymoženo"
     },
     "audit": {
-      "title": "Audit log",
+      "title": "Auditní záznam",
       "action": "Akce",
       "allActions": "Všechny akce",
       "entityType": "Typ entity",
@@ -775,7 +776,7 @@
       "filter": "Filtrovat",
       "empty": "Žádné záznamy neodpovídají tomuto filtru.",
       "when": "Kdy",
-      "entityId": "ID entity",
+      "reference": "Odkaz",
       "actor": "Aktér",
       "payload": "Data",
       "viewPayload": "Zobrazit data",
@@ -963,6 +964,14 @@
         "legal.order": "objednat advokáta",
         "wanted.save": "uložit profil Kupuji",
         "dispute.resume": "obnovit vymáhání po sporu"
+      },
+      "handoverSteps": {
+        "PACKAGE": "Předání: balíček odeslán",
+        "CONTRACT": "Předání: smlouva podepsána",
+        "FEE_INVOICE": "Předání: faktura poplatku vystavena",
+        "PURCHASE_PRICE": "Předání: kupní cena potvrzena",
+        "COMPLETION": "Předání: dokončení doloženo",
+        "NOTICE": "Předání: oznámení dlužníkovi připraveno"
       },
       "entities": {
         "AccessGrant": "Zpřístupnění posouzení",

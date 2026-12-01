@@ -47,8 +47,10 @@
   canonical values (Decimal + currency + UTC) and format at the edge.
   In the app: `fmtMoney`, `fmtDate`, `fmtPct` (`20 %`, `20,5 %` in CS) in `lib/i18n/format.ts`;
   document names via `documentLabel` in `lib/i18n/labels.ts` (invoices as "Faktura č. …", never a
-  raw `docType`). `tests/int/U02-labels.test.ts` fails on any key, `UPPER_ENUM` or raw document type
-  on the case card, deal, attorney order and agency package screens.
+  raw `docType`). `tests/int/U02-labels.test.ts` fails on any dotted key (two parts or more), any
+  upper-case word of three letters or more (`SCALE`, `UPPER_ENUM`), any lower `snake_case` value or
+  raw document type on the case card, deal, attorney order and agency package screens (deal-handed
+  and legacy). Abbreviations and the module names (CZK, PDF, VYMÁHAT…) are listed in the test.
 - **Fonts:** ensure Latin **and Cyrillic** glyph coverage (RU/UK) in UI and **in generated PDFs**.
 - **Locale detection:** `Accept-Language` + explicit switcher; persist user preference (`User.locale`).
 - **RTL:** none of the 8 are RTL, but keep the UI direction‑agnostic for future Arabic/Hebrew.

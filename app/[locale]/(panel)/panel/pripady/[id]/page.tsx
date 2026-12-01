@@ -6,10 +6,12 @@ import { debtorActivity } from "@/lib/services/debtor";
 import { env } from "@/lib/env";
 import { guard } from "@/lib/services/guard";
 import { sellLabels } from "@/lib/services/offers";
+import { documentButtons } from "@/lib/services/documents";
 import { searchAgencyAction } from "../../vymahat/actions";
 import { sellAction } from "../../prodat/nabizim/actions";
 import { Card } from "@/components/ui";
 import { CardShell, openCard } from "./card-shell";
+import { GenerateDocuments } from "./generate-documents";
 
 export default async function CaseOverviewPage({ params, searchParams }: PageProps<"/[locale]/panel/pripady/[id]">) {
   const { locale, dict, card } = await openCard(params);
@@ -20,6 +22,8 @@ export default async function CaseOverviewPage({ params, searchParams }: PagePro
   const canSearchAgency = (await guard(user.id, "offer.publishCollect", { kind: "case", caseId: o.id })).ok;
   // "Prodat" (D01): shown to owners while PRODAT is on; an unverified owner gets the verification hint.
   const sell = await sellLabels(user.id, o.id, env.APP_ENV);
+  // "Připravit dokument" (U01): the next SPRAVOVAT documents, as on the Dokumenty tab.
+  const generation = await documentButtons(user.id, o.id, env.APP_ENV);
   const { refused, sellRefused } = await searchParams;
   const tl = (k: string, vars: Record<string, string | number> = {}) => t(dict, `panel.card.sell.${k}`, vars, locale);
   const ts = (k: string, vars: Record<string, string | number> = {}) => t(dict, `panel.card.searchAgency.${k}`, vars, locale);
@@ -50,6 +54,11 @@ export default async function CaseOverviewPage({ params, searchParams }: PagePro
           ))}
         </dl>
       </Card>
+      {generation.ok ? (
+        <Card className="mt-8 flex flex-col gap-3">
+          <GenerateDocuments locale={locale} dict={dict} caseId={o.id} buttons={generation.buttons} />
+        </Card>
+      ) : null}
       {canSearchAgency ? (
         <Card className="mt-8">
           <h2 className="mb-2 text-lg">{ts("title")}</h2>

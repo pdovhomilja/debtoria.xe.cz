@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { requireCreditorOrg } from "@/lib/authz";
 import { env } from "@/lib/env";
 import { guard } from "@/lib/services/guard";
-import { uploadDocumentVersion } from "@/lib/services/documents";
+import { CARD_DOCUMENTS, generateCaseDocument, uploadDocumentVersion } from "@/lib/services/documents";
+import { orderDocument } from "@/lib/services/orders";
 import { uploadRedactedVersion } from "@/lib/services/redaction";
 import { sendPresuit, sendReminder } from "@/lib/services/dispatch";
 import { activateReminders, resumeAfterDispute } from "@/lib/services/reminders";
@@ -53,6 +54,27 @@ export async function uploadRedactedAction(formData: FormData): Promise<void> {
     env.APP_ENV,
   );
   back(result.ok ? "REDACTED" : result.code);
+}
+
+// "Připravit dokument" (U01): the card's button generates the reminder or a working draft by the
+// generator's own checks. A document outside the plan goes through the one-off order (B13) at the price
+// the button showed; the idempotency key comes from the rendered form, so a double click charges once.
+export async function generateDocumentAction(formData: FormData): Promise<void> {
+  const { user } = await requireCreditorOrg();
+  const locale = String(formData.get("locale") ?? "cs");
+  const caseId = String(formData.get("caseId") ?? "");
+  const back = (code: string) => redirect(`/${locale}/panel/pripady/${caseId}/dokumenty?generate=${code}`);
+
+  const allowed = await guard(user.id, "document.upload", { kind: "case", caseId });
+  if (!allowed.ok) back(allowed.code);
+
+  const type = CARD_DOCUMENTS.find((d) => d === formData.get("type"));
+  if (!type) back("NOT_FOUND");
+  const result =
+    formData.get("order") === "1"
+      ? await orderDocument(user.id, caseId, type!, String(formData.get("idempotencyKey") ?? "") || randomUUID(), env.APP_ENV)
+      : await generateCaseDocument(user.id, caseId, type!, env.APP_ENV);
+  back(result.ok ? "GENERATED" : result.code);
 }
 
 // "Odeslat upomínku" (B09): the owner's click sends the current reminder to the debtor's e-mail.

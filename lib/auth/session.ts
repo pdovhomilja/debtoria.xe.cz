@@ -38,6 +38,8 @@ export async function getSession(): Promise<SessionCtx | null> {
   if (!session || session.expiresAt < new Date()) return null;
   // E03: a person with MFA is signed in only once this session passed the second step.
   if (session.user.mfaEnabled && !session.mfaVerifiedAt) return null;
+  // U11: a deactivated person is signed out on the next request.
+  if (session.user.deactivatedAt) return null;
 
   const membership = await db.membership.findFirst({
     where: { userId: session.userId },

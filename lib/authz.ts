@@ -1,9 +1,9 @@
 import "server-only";
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import type { Agency, Organization, User, UserRole } from "@prisma/client";
 import { getSession, type SessionCtx } from "./auth/session";
 
-function roleHome(role: UserRole, locale: string): string {
+export function roleHome(role: UserRole, locale: string): string {
   switch (role) {
     case "AGENCY_MEMBER":
       return `/${locale}/agency`;
@@ -25,9 +25,19 @@ export async function requireUser(): Promise<SessionCtx> {
 }
 
 export async function requireRole(...roles: UserRole[]): Promise<SessionCtx> {
-  const session = await requireRoleWithoutMfa(roles);
-  // E03: every support and admin page and action needs a confirmed second factor; until then
-  // the only place open to them is the enrolment page.
+  return staffMfa(await requireRoleWithoutMfa(roles));
+}
+
+// U11: admin-only pages and actions answer 403 to anyone else who is signed in.
+export async function requireAdmin(): Promise<SessionCtx> {
+  const session = await requireUser();
+  if (session.user.role !== "ADMIN") forbidden();
+  return staffMfa(session);
+}
+
+// E03: every support and admin page and action needs a confirmed second factor; until then
+// the only place open to them is the enrolment page.
+function staffMfa(session: SessionCtx): SessionCtx {
   if (isStaff(session.user) && !session.user.mfaEnabled) {
     redirect(`/${session.user.locale.toLowerCase()}/admin/zabezpeceni`);
   }

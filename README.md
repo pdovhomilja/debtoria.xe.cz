@@ -680,6 +680,27 @@ It also builds F1 for the creditor through the intake service: the synthetic cop
 (`prisma/f1.ts`: invented debtor, four invoices of 100 000 Kč due 2026-06-29, 07-27, 08-31, 09-28,
 oral order), `ACTIVE` with one slot, 400 000 Kč. A rerun finds F1's invoice numbers and leaves it as is.
 
+### Inviting more people (U11)
+
+More demo accounts come from an invite, not the seed. Sign in as `admin@vymahaci.cz`, turn on
+two-factor sign-in on `/cs/admin/zabezpeceni` (admin and support must have it before any other admin
+page opens), then open **Uživatelé** (`/cs/admin/uzivatele`):
+
+1. Enter the e-mail and pick the role (Věřitel, Člen agentury, Advokát, Podpora, Administrátor) → **Poslat pozvánku**.
+2. The e-mail goes through the e-mail adapter (`PROVIDER_EMAIL`). In the sandbox (the outbox, default) the
+   page shows the invite link to copy; the same e-mail is on `/cs/admin/outbox`. With SMTP only the invitee gets it.
+3. The invitee opens `/cs/pozvanka/<token>`, sets name and password (creditor, agency and attorney also name
+   their firm; an attorney adds the ČAK number) and is signed in with the invited role. An agency still
+   waits for vetting (`/admin/vetting`), an attorney for the ČAK check (`/admin/advokati`).
+
+The link works once and for 7 days (only its sha256 is stored). On the same page the admin filters by role,
+changes a role and deactivates or reactivates an account: a deactivated person cannot log in and their open
+sessions end on the next request. Nobody can demote or deactivate themselves or the last active
+administrator. Every step writes an audit row (`user.invited`, `user.invite_accepted`, `user.role_changed`
+with the old and new role, `user.deactivated`, `user.reactivated`); token and password never go into it.
+`/admin/uzivatele` and its actions answer 403 to anyone signed in without the ADMIN role
+(`experimental.authInterrupts` in `next.config.ts`).
+
 ## Demo walkthrough (manual click-path)
 
 1. **Sign up** at `/cs/signup` as a creditor (or check "register as an agency").

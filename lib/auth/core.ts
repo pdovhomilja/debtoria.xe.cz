@@ -114,6 +114,9 @@ export async function loginCore(input: LoginInput): Promise<LoginResult> {
   }
 
   loginAttempts.delete(input.email);
+  // U11: an admin deactivated this account (checked after the password, so it reveals nothing to a guesser).
+  if (user.deactivatedAt) return { ok: false, error: "auth.deactivated" };
+  await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 
   await audit({
     actorId: user.id,

@@ -220,7 +220,8 @@
     "rateLimited": "Příliš mnoho neúspěšných pokusů. Zkuste to později.",
     "invalidInput": "Zkontrolujte prosím formulář a zkuste to znovu.",
     "protectedNote": "Chráněná zóna. Přístup je protokolován.",
-    "cakNumber": "Číslo ČAK (jen advokáti)"
+    "cakNumber": "Číslo ČAK (jen advokáti)",
+    "deactivated": "Tento účet je deaktivovaný. Obraťte se na administrátora."
   },
   "wizard": {
     "title": "Nový případ",
@@ -544,7 +545,40 @@
   "admin": {
     "title": "Administrace",
     "queue": "Fronta ke kontrole",
-    "users": "Uživatelé",
+    "users": {
+      "title": "Uživatelé",
+      "intro": "Všechny účty s rolí, firmou, dvoufázovým ověřením a posledním přihlášením. Pozvěte nového uživatele, změňte roli nebo účet deaktivujte. Sebe ani posledního aktivního administrátora snížit ani deaktivovat nelze.",
+      "inviteTitle": "Pozvat uživatele",
+      "email": "E-mail",
+      "role": "Role",
+      "invite": "Poslat pozvánku",
+      "sent": "Pozvánka odeslána. Odkaz platí 7 dní a jen jednou.",
+      "sandboxLink": "E-mail jde zatím jen do testovací schránky. Odkaz pro pozvaného zkopírujte:",
+      "filter": "Role",
+      "all": "Všichni",
+      "name": "Jméno",
+      "org": "Firma",
+      "mfa": "Dvoufázové ověření",
+      "mfaOn": "zapnuto",
+      "mfaOff": "vypnuto",
+      "lastLogin": "Poslední přihlášení",
+      "state": "Stav",
+      "active": "Aktivní",
+      "inactive": "Deaktivovaný",
+      "changeRole": "Změnit roli",
+      "deactivate": "Deaktivovat",
+      "reactivate": "Znovu aktivovat",
+      "result": {
+        "OK": "Uloženo.",
+        "SELF": "Sami sebe snížit ani deaktivovat nemůžete.",
+        "LAST_ADMIN": "Jde o posledního aktivního administrátora, nelze ho snížit ani deaktivovat.",
+        "FORBIDDEN": "Tuto akci smí provést jen administrátor s dvoufázovým ověřením.",
+        "NOT_FOUND": "Uživatel nenalezen.",
+        "INVALID_ROLE": "Neznámá role.",
+        "INVALID_EMAIL": "Zadejte platný e-mail.",
+        "EMAIL_TAKEN": "Účet s tímto e-mailem už existuje."
+      }
+    },
     "settings": "Nastavení",
     "nav": {
       "dashboard": "Fronty",
@@ -567,7 +601,8 @@
       "attorneys": "Advokáti",
       "completion": "Dokončení prodeje",
       "security": "Zabezpečení",
-      "readiness": "Připravenost"
+      "readiness": "Připravenost",
+      "users": "Uživatelé"
     },
     "dashboard": {
       "title": "Fronty",
@@ -894,7 +929,12 @@
         "user.logout": "Odhlášení",
         "user.signup": "Registrace",
         "wanted.close": "Profil Kupuji odebrán",
-        "wanted.save": "Profil Kupuji uložen"
+        "wanted.save": "Profil Kupuji uložen",
+        "user.invited": "Uživatel pozván",
+        "user.invite_accepted": "Pozvánka přijata",
+        "user.role_changed": "Role změněna",
+        "user.deactivated": "Uživatel deaktivován",
+        "user.reactivated": "Uživatel znovu aktivován"
       },
       "attempts": {
         "case.read": "číst případ",
@@ -963,7 +1003,8 @@
         "Representation": "Oprávnění jednat za firmu",
         "SupportAccess": "Přístup podpory",
         "User": "Uživatel",
-        "WantedProfile": "Profil Kupuji"
+        "WantedProfile": "Profil Kupuji",
+        "Invite": "Pozvánka"
       },
       "roles": {
         "CREDITOR": "Věřitel",
@@ -2410,6 +2451,28 @@
       "presuit-issued": "Předžalobní výzva (vydaná advokátem)",
       "lawsuit-issued": "Žaloba (vydaná advokátem)",
       "assessment-sheet": "Výpis pro posouzení"
+    }
+  },
+  "invite": {
+    "email": {
+      "subject": "Pozvánka do Debtoria",
+      "text": "Dobrý den,\n\nbyli jste pozváni do Debtoria s rolí {role}. Účet si založíte na tomto odkazu (platí {days} dní a jen jednou):\n\n{link}\n\nPokud pozvánku nečekáte, e-mail ignorujte."
+    },
+    "title": "Pozvánka",
+    "intro": "Zakládáte účet {email} s rolí {role}. Zvolte si jméno a heslo (alespoň 10 znaků).",
+    "name": "Jméno a příjmení",
+    "firm": "Název firmy nebo celé jméno",
+    "submit": "Založit účet",
+    "country": {
+      "CZ": "Česko",
+      "SK": "Slovensko"
+    },
+    "result": {
+      "NOT_FOUND": "Tento odkaz neznáme. Požádejte administrátora o novou pozvánku.",
+      "USED": "Tato pozvánka už byla použita. Přihlaste se, nebo požádejte o novou.",
+      "EXPIRED": "Platnost pozvánky vypršela. Požádejte administrátora o novou.",
+      "INVALID_INPUT": "Vyplňte jméno, heslo alespoň 10 znaků a údaje o firmě.",
+      "EMAIL_TAKEN": "Účet s tímto e-mailem už existuje. Přihlaste se."
     }
   }
 }

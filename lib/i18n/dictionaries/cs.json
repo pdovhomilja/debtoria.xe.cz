@@ -1950,6 +1950,34 @@
         "current": "Vaše nabídka (verze {n}) je odeslaná.",
         "openDeal": "Otevřít dohodu"
       }
+    },
+    "archive": {
+      "badge": "Prodáno",
+      "intro": "Případ jste prodali. Toto je archiv jen pro čtení: vaše historie do dokončení prodeje {date}. Nové události a zprávy kupujícího zde nejsou.",
+      "sale": {
+        "title": "Záznam o prodeji",
+        "completedAt": "Prodej dokončen",
+        "price": "Kupní cena",
+        "buyer": "Kupující",
+        "sellerConfirmedAt": "Úhradu potvrdil prodávající",
+        "buyerConfirmedAt": "Úhradu potvrdil kupující"
+      },
+      "history": "Historie",
+      "documents": "Dokumenty",
+      "payments": "Platby",
+      "messages": "Zprávy",
+      "empty": "Nic."
+    },
+    "notFound": {
+      "title": "Stránka nenalezena",
+      "body": "Tato stránka neexistuje nebo k ní nemáte přístup.",
+      "back": "Zpět na panel"
+    },
+    "error": {
+      "title": "Něco se pokazilo",
+      "body": "Stránku se nepodařilo načíst. Zkuste to znovu, nebo se vraťte na panel.",
+      "retry": "Zkusit znovu",
+      "back": "Zpět na panel"
     }
   },
   "qr": {

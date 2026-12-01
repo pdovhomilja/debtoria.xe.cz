@@ -436,7 +436,7 @@ export async function readArchive(userId: string | null, caseId: string) {
     ? await db.caseRight.findFirst({
         where: { caseId, kind: "ARCHIVE_READONLY", revokedAt: null, case: { deletedAt: null }, org: { memberships: { some: { userId, role: "OWNER", user: { deletedAt: null } } } } },
         orderBy: { grantedAt: "desc" },
-        select: { orgId: true, grantedAt: true },
+        select: { orgId: true, grantedAt: true, sourceDealId: true },
       })
     : null;
   if (!right) return { ok: false as const, code: "NOT_FOUND" as const };
@@ -464,5 +464,11 @@ export async function readArchive(userId: string | null, caseId: string) {
     orderBy: { createdAt: "asc" },
   });
   const messages = rows.filter((m) => buyerSeesChannel(m.channel, right.orgId, boughtAt)).map(({ channel: _channel, ...m }) => m);
-  return { ok: true as const, value: { reference: kase.reference, until, events: kase.events, payments: kase.payments, versions: kase.versions, messages } };
+  // The sale that ended the firm's ownership (U07): price, both confirmations and the buyer, whose legal
+  // name both sides see from the handover on.
+  const deal = right.sourceDealId ? await db.deal.findUnique({ where: { id: right.sourceDealId }, select: { counterpartyOrgId: true } }) : null;
+  const record = deal ? await db.purchasePriceRecord.findUnique({ where: { dealId: right.sourceDealId! }, select: { amount: true, currency: true, sellerConfirmedAt: true, buyerConfirmedAt: true } }) : null;
+  const buyer = deal ? await db.organization.findUnique({ where: { id: deal.counterpartyOrgId }, select: { legalName: true } }) : null;
+  const sale = record ? { ...record, buyerName: buyer?.legalName ?? null } : null;
+  return { ok: true as const, value: { reference: kase.reference, until, sale, events: kase.events, payments: kase.payments, versions: kase.versions, messages } };
 }

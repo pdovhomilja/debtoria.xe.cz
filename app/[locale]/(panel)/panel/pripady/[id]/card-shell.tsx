@@ -1,12 +1,13 @@
 import { cache, type ReactNode } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { t, type Dict } from "@/lib/i18n/t";
 import { fmtMoney } from "@/lib/i18n/format";
 import { requireCreditorOrg } from "@/lib/authz";
 import { loadCaseCard } from "@/lib/services/case-read";
+import { readArchive } from "@/lib/services/cases";
 import type { CaseCard } from "@/lib/domain/case-card";
 import { Badge, Card } from "@/components/ui";
 
@@ -22,12 +23,14 @@ export const TABS = [
 export type TabKey = (typeof TABS)[number]["key"];
 
 // One guarded load per request, shared by the shell and the tab. A refused card is a 404, so a probe
-// cannot tell another firm's case from a missing one.
-const getCard = cache(async (caseId: string): Promise<CaseCard> => {
+// cannot tell another firm's case from a missing one. Only the firm that sold the case (it holds the
+// archive right) is sent to its read-only archive instead (U07).
+const getCard = cache(async (locale: Locale, caseId: string): Promise<CaseCard> => {
   const { user } = await requireCreditorOrg();
   const result = await loadCaseCard(user.id, caseId);
-  if (!result.ok) notFound();
-  return result.value;
+  if (result.ok) return result.value;
+  if (result.code === "FORBIDDEN" && (await readArchive(user.id, caseId)).ok) redirect(`/${locale}/panel/pripady/${caseId}/archiv`);
+  notFound();
 });
 
 export async function openCard(
@@ -35,7 +38,7 @@ export async function openCard(
 ): Promise<{ locale: Locale; dict: Dict; card: CaseCard }> {
   const { locale, id } = await params;
   if (!isLocale(locale)) notFound();
-  const [dict, card] = await Promise.all([getDictionary(locale), getCard(id)]);
+  const [dict, card] = await Promise.all([getDictionary(locale), getCard(locale, id)]);
   return { locale, dict, card };
 }
 

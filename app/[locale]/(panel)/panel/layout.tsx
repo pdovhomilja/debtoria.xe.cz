@@ -7,6 +7,7 @@ import { requireCreditorOrg } from "@/lib/authz";
 import { logoutAction } from "@/lib/auth/actions";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { SECTIONS } from "./sections";
+import { PanelTextsProvider } from "./panel-texts";
 
 export default async function PanelLayout({ children, params }: LayoutProps<"/[locale]/panel">) {
   const { locale } = await params;
@@ -14,6 +15,12 @@ export default async function PanelLayout({ children, params }: LayoutProps<"/[l
 
   const { org } = await requireCreditorOrg();
   const dict = await getDictionary(locale);
+  const tp = (k: string) => t(dict, `panel.${k}`, {}, locale);
+  const texts = {
+    home: `/${locale}/panel`,
+    notFound: { title: tp("notFound.title"), body: tp("notFound.body"), back: tp("notFound.back") },
+    error: { title: tp("error.title"), body: tp("error.body"), retry: tp("error.retry"), back: tp("error.back") },
+  };
 
   return (
     <div className="flex flex-1 flex-col bg-paper text-ink">
@@ -59,7 +66,9 @@ export default async function PanelLayout({ children, params }: LayoutProps<"/[l
           </button>
         </form>
       </nav>
-      <main className="flex flex-1 flex-col p-8">{children}</main>
+      <main className="flex flex-1 flex-col p-8">
+        <PanelTextsProvider value={texts}>{children}</PanelTextsProvider>
+      </main>
     </div>
   );
 }

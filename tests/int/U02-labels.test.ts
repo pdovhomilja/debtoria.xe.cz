@@ -45,6 +45,7 @@ let dealId: string;
 let offerId: string;
 let orderId: string;
 let attorneyId: string;
+let legacyId: string;
 
 async function render(userId: string, page: (props: never) => Promise<React.ReactElement>, locale: string, id: string): Promise<string> {
   sessionCookie = (await db.session.create({ data: { userId, expiresAt: new Date(Date.now() + 600_000), mfaVerifiedAt: new Date() } })).id;
@@ -58,18 +59,30 @@ const text = (html: string) =>
     .replace(/<[^>]+>/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ");
+// E-mail addresses and file names are data, not labels: the key pattern would read "u02.test" as one.
+const withoutData = (t: string) => t.replace(/\S+@\S+/g, " ").replace(/\S+\.(?:pdf|png|jpe?g)\b/gi, " ");
 
+// t() returns the key itself when it is missing, so any dotted word (two parts or more) is a leak;
+// parts of one letter are abbreviations (s.r.o.), not keys.
+// Upper-case words of three letters or more are enums unless they are one of the abbreviations a
+// person writes (currency codes, PDF, SMS); lower snake_case is a legacy enum value.
+// The three modules are product names written in capitals in the dictionaries (spec, "the panel").
+const ABBREVIATIONS = new Set(["CZK", "EUR", "PDF", "PNG", "JPEG", "SMS", "GDPR", "IOU", "VAT", "DPH", "IČO", "DIČ", "ČAK", "SPRAVOVAT", "VYMÁHAT", "PRODAT", "MANAGE", "COLLECT", "SELL"]);
 const LEAKS: [string, RegExp][] = [
-  ["dictionary key", /\b[a-z][a-zA-Z0-9]+(?:\.[a-zA-Z][a-zA-Z0-9-]+){2,}\b/],
+  ["dictionary key", /\b[a-z][a-zA-Z0-9]+(?:\.[a-zA-Z][a-zA-Z0-9-]+)+\b/],
   ["wizard key", /wizard\./],
-  ["enum", /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/],
+  ["enum", /(?<![\p{L}\d-])\p{Lu}{3,}(?:_[\p{Lu}\d]+)*(?![\p{L}\d-])/gu],
+  ["snake_case value", /\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/],
 ];
 // Raw document types are lower-case English words; on a Czech page they can only be leaks.
 const RAW_DOC_TYPE = /\b(?:invoice|reminder|presuit-draft|presuit-issued|lawsuit-draft|lawsuit-issued|claim-statement|evidence-list|assessment-sheet)\b/i;
 
 function expectHuman(html: string, where: string) {
-  const t = text(html);
-  for (const [what, re] of LEAKS) expect(re.exec(t)?.[0], `${what} on ${where}`).toBeUndefined();
+  const t = withoutData(text(html));
+  for (const [what, re] of LEAKS) {
+    const found = [...t.matchAll(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))].map((m) => m[0]).filter((w) => !ABBREVIATIONS.has(w));
+    expect(found, `${what} on ${where}`).toEqual([]);
+  }
 }
 
 beforeAll(async () => {
@@ -138,6 +151,24 @@ beforeAll(async () => {
   const agreed = await confirmDeal(f.X.user.id, f.X.org.id, p.versionId, "u02-agree", "sandbox");
   if (!agreed.ok) throw new Error(agreed.code);
   expect(await runHandover(f.X.user.id, f.X.org.id, dealId, "sandbox", new FakeBillingProvider())).toMatchObject({ ok: true, status: "DONE" });
+
+  // The agency's timeline: a payment and a message to the debtor (rows as the services store them).
+  const agency = await db.agency.findUniqueOrThrow({ where: { organizationId: f.X.org.id } });
+  await db.payment.create({ data: { caseId, amount: "1000.00", currency: "CZK", method: "BANK_TRANSFER", status: "PENDING" } });
+  await db.debtorCommunication.create({ data: { caseId, agencyId: agency.id, channel: "email", template: "payment_reminder", body: "…" } });
+
+  // A legacy case awarded to X: lower-case scope, uploaded evidence, a generated document, its own timeline.
+  const legacy = await db.case.create({
+    data: { reference: "CZ-U02-L", ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "800.00", currency: "CZK", origin: "LEGACY", manageStage: "LEGACY", status: "IN_COLLECTION" },
+    select: { id: true },
+  });
+  legacyId = legacy.id;
+  await db.award.create({ data: { caseId: legacyId, agencyId: agency.id, agreedFeePct: "20", scope: "amicable_plus_legal" } });
+  await db.caseRight.create({ data: { caseId: legacyId, orgId: f.X.org.id, kind: "AGENCY_MANDATE" } });
+  await db.evidence.create({ data: { caseId: legacyId, kind: "delivery", objectKey: `case/${legacyId}/evidence/d.pdf`, fileName: "dodaci-list.pdf", mimeType: "application/pdf", sha256: "0".repeat(64) } });
+  await db.generatedDocument.create({ data: { caseId: legacyId, type: "AWARD_CONTRACT", templateId: "u02", language: "CS", objectKey: `case/${legacyId}/award.pdf`, sha256: "0".repeat(64), inputs: {} } });
+  await db.payment.create({ data: { caseId: legacyId, amount: "200.00", currency: "CZK", method: "bank_transfer", status: "RECEIVED" } });
+  await db.debtorCommunication.create({ data: { caseId: legacyId, agencyId: agency.id, channel: "email", template: "final_notice", body: "…" } });
 });
 
 const screens = () => [
@@ -147,6 +178,7 @@ const screens = () => [
   { name: "deal", user: f.A.user.id, page: pages.deal, id: dealId },
   { name: "attorney order", user: attorneyId, page: pages.attorneyOrder, id: orderId },
   { name: "agency package", user: f.X.user.id, page: pages.agencyPackage, id: caseId },
+  { name: "agency package (legacy)", user: f.X.user.id, page: pages.agencyPackage, id: legacyId },
   { name: "agency offer", user: f.X.user.id, page: pages.agencyListing, id: offerId },
 ];
 
@@ -166,6 +198,14 @@ describe("U02 human labels on the case card, the deal, the attorney order and th
     expect(documents).toContain("Upomínka");
     const pkg = text(await render(f.X.user.id, pages.agencyPackage, "cs", caseId));
     for (const inv of F1.invoices) expect(pkg).toContain(`Faktura č. ${inv.sourceId}`);
+  });
+
+  it("cs: the agency package names payments, messages, evidence and documents in Czech", async () => {
+    const pkg = text(await render(f.X.user.id, pages.agencyPackage, "cs", caseId));
+    expect(pkg).toContain("Bankovní převod · Čeká");
+    expect(pkg).toContain("E-mail · Upomínka platby");
+    const legacy = text(await render(f.X.user.id, pages.agencyPackage, "cs", legacyId));
+    for (const label of ["Mimosoudní i soudní vymáhání", "(Doklad o dodání)", "Smlouva o přidělení", "Bankovní převod · Přijato", "E-mail · Poslední výzva"]) expect(legacy).toContain(label);
   });
 
   it("cs: the commission reads 20,5 % with its Czech label and scope, never success fee or 20.50", async () => {

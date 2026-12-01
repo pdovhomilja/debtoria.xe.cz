@@ -16,6 +16,9 @@ const ACTIVE_STATUSES = ["IN_COLLECTION", "PARTIALLY_RECOVERED", "LEGAL_ESCALATI
 
 type TimelineItem = { kind: string; date: Date; detail: string };
 
+// bank_transfer | BANK_TRANSFER → BankTransfer, the suffix of the workspace's method/template keys.
+const pascal = (s: string) => s.toLowerCase().replace(/(?:^|_)([a-z])/g, (_, c: string) => c.toUpperCase());
+
 export default async function AgencyCaseWorkspacePage({
   params,
 }: PageProps<"/[locale]/agency/cases/[id]">) {
@@ -70,7 +73,7 @@ export default async function AgencyCaseWorkspacePage({
     ...kase.communications.map((c) => ({
       kind: "debtor_communication",
       date: c.sentAt,
-      detail: `${c.channel} · ${c.template ?? "—"}`,
+      detail: `${t(dict, `agency.workspace.channel.${c.channel}`, {}, locale)} · ${c.template ? t(dict, `agency.workspace.template${pascal(c.template)}`, {}, locale) : "—"}`,
     })),
     ...kase.promises.map((p) => ({
       kind: "promise_to_pay",
@@ -80,7 +83,7 @@ export default async function AgencyCaseWorkspacePage({
     ...kase.payments.map((p) => ({
       kind: "payment",
       date: p.createdAt,
-      detail: `${fmtMoney(p.amount.toString(), p.currency, locale)} · ${p.method} · ${p.status}`,
+      detail: `${fmtMoney(p.amount.toString(), p.currency, locale)} · ${t(dict, `agency.workspace.method${pascal(p.method)}`, {}, locale)} · ${t(dict, `panel.card.payments.statusLabel.${p.status}`, {}, locale)}`,
     })),
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
@@ -182,7 +185,7 @@ export default async function AgencyCaseWorkspacePage({
                 <a className="hover:text-accent" href={`/api/files/${e.objectKey}`}>
                   {e.fileName}
                 </a>{" "}
-                <span className="font-mono text-[12px] text-ink/70">({e.kind})</span>
+                <span className="font-mono text-[12px] text-ink/70">({t(dict, `documents.kind.${e.kind}`, {}, locale)})</span>
               </li>
             ))}
           </ul>
@@ -200,7 +203,7 @@ export default async function AgencyCaseWorkspacePage({
           <ul className="text-sm">
             {kase.documents.map((d) => (
               <li key={d.id} className="border-b border-rule py-3">
-                <span className="font-mono">{d.type}</span> —{" "}
+                <span>{t(dict, `panel.card.documents.type.${d.type}`, {}, locale)}</span> —{" "}
                 <a className="hover:text-accent" href={`/api/files/${d.signedObjectKey ?? d.objectKey}`}>
                   {d.signedObjectKey ? t(dict, "case.signed", {}, locale) : t(dict, "case.unsigned", {}, locale)}
                 </a>

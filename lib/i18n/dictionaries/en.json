@@ -422,7 +422,12 @@
       "invoiceLink": "View invoice",
       "settledBanner": "This case has been settled — the commission invoice is available below.",
       "package": "Handover package",
-      "paymentRef": "Payment reference (e.g. variable symbol)"
+      "paymentRef": "Payment reference (e.g. variable symbol)",
+      "channel": {
+        "email": "E-mail",
+        "inapp": "In-app message",
+        "sms": "Text message"
+      }
     },
     "offer": {
       "title": "Collection offer",
@@ -1147,7 +1152,13 @@
           "SETTLEMENT": "Settlement",
           "INSTALLMENT_PLAN": "Instalment plan",
           "PAYMENT_RECEIPT": "Payment receipt",
-          "AGENCY_MANDATE": "Agency mandate contract"
+          "AGENCY_MANDATE": "Agency mandate contract",
+          "CLAIM_STATEMENT": "Claim statement",
+          "REMINDER": "Reminder",
+          "PRESUIT_DRAFT": "Pre-suit letter draft",
+          "EVIDENCE_LIST": "List of evidence",
+          "LAWSUIT_DRAFT": "Lawsuit draft",
+          "ASSIGNMENT_NOTICE": "Notice of assignment to the debtor"
         },
         "version": "Document version",
         "upload": {
@@ -1985,6 +1996,7 @@
     "invoiceN": "Invoice {n}",
     "generic": "Document",
     "kind": {
+      "invoice": "Invoice",
       "contract": "Contract",
       "delivery": "Proof of delivery",
       "comms": "Correspondence",

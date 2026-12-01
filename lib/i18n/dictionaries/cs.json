@@ -422,7 +422,12 @@
       "invoiceLink": "Zobrazit fakturu",
       "settledBanner": "Tento případ byl vyúčtován — faktura za provizi je k dispozici níže.",
       "package": "Balíček podkladů",
-      "paymentRef": "Reference platby (např. variabilní symbol)"
+      "paymentRef": "Reference platby (např. variabilní symbol)",
+      "channel": {
+        "email": "E-mail",
+        "inapp": "Zpráva v aplikaci",
+        "sms": "SMS"
+      }
     },
     "offer": {
       "title": "Nabídka vymáhání",
@@ -1148,7 +1153,13 @@
           "SETTLEMENT": "Dohoda o narovnání",
           "INSTALLMENT_PLAN": "Splátkový kalendář",
           "PAYMENT_RECEIPT": "Potvrzení o platbě",
-          "AGENCY_MANDATE": "Mandátní smlouva s agenturou"
+          "AGENCY_MANDATE": "Mandátní smlouva s agenturou",
+          "CLAIM_STATEMENT": "Výpis pohledávky",
+          "REMINDER": "Upomínka",
+          "PRESUIT_DRAFT": "Pracovní návrh předžalobní výzvy",
+          "EVIDENCE_LIST": "Soupis důkazů",
+          "LAWSUIT_DRAFT": "Pracovní návrh žaloby",
+          "ASSIGNMENT_NOTICE": "Oznámení dlužníkovi o postoupení"
         },
         "version": "Verze dokumentu",
         "upload": {
@@ -1986,6 +1997,7 @@
     "invoiceN": "Faktura {n}",
     "generic": "Dokument",
     "kind": {
+      "invoice": "Faktura",
       "contract": "Smlouva",
       "delivery": "Doklad o dodání",
       "comms": "Korespondence",

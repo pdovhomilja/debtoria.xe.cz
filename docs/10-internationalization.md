@@ -45,6 +45,10 @@
 - **Fallback chain:** requested locale → `en` → key. Never show a raw key in production.
 - **Formatting:** `Intl.NumberFormat` / `Intl.DateTimeFormat` for money, dates, numbers; store
   canonical values (Decimal + currency + UTC) and format at the edge.
+  In the app: `fmtMoney`, `fmtDate`, `fmtPct` (`20 %`, `20,5 %` in CS) in `lib/i18n/format.ts`;
+  document names via `documentLabel` in `lib/i18n/labels.ts` (invoices as "Faktura č. …", never a
+  raw `docType`). `tests/int/U02-labels.test.ts` fails on any key, `UPPER_ENUM` or raw document type
+  on the case card, deal, attorney order and agency package screens.
 - **Fonts:** ensure Latin **and Cyrillic** glyph coverage (RU/UK) in UI and **in generated PDFs**.
 - **Locale detection:** `Accept-Language` + explicit switcher; persist user preference (`User.locale`).
 - **RTL:** none of the 8 are RTL, but keep the UI direction‑agnostic for future Arabic/Hebrew.

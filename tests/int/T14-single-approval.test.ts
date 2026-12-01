@@ -86,6 +86,8 @@ describe("T14 one approval / chat consent is not agreement", () => {
       side: "COUNTERPARTY",
       type: "SELL",
       case: { reference: "CZ-A12-F1", balance: "400000.00", currency: "CZK" },
+      // U06: the case card's balance (no interest mode, no costs on F1).
+      owed: { principal: "400000.00", lateInterest: "0.00", interest: "0.00", costs: "0.00", total: "400000.00" },
       counterparty: { pseudonym: orgPseudonym(f.A.org.id), legalName: "Firma A s.r.o." },
       price: { amount: "250000.00", currency: "CZK" },
       collection: null,

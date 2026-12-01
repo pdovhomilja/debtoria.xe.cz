@@ -13,6 +13,7 @@ import { proposableDocuments, readConfirmation } from "@/lib/services/deals";
 import { readHandover } from "@/lib/services/handover";
 import { Badge, Card } from "@/components/ui";
 import { CollectTermsFields, collectRows } from "../../_offers/collect-terms";
+import { OwedRows } from "../../_offers/owed-rows";
 import {
   approveDealAction,
   confirmPurchasePriceAction,
@@ -90,6 +91,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/[lo
           {row(tr("version"), `${s.version.n} · ${s.version.termsHash.slice(0, 12)}`, "version")}
           {row(tr("type"), tr(`dealType.${s.type}`), "type")}
           {row(tr("case"), `${s.case.reference} · ${tr("balance")} ${fmtMoney(s.case.balance, s.case.currency, locale)}`, "case")}
+          <OwedRows owed={s.owed} currency={s.case.currency} dict={dict} locale={locale} />
           {row(tr("counterparty"), s.counterparty.legalName ? `${s.counterparty.pseudonym} · ${s.counterparty.legalName}` : s.counterparty.pseudonym, "counterparty")}
           {s.price ? row(tr("price"), fmtMoney(s.price.amount, s.price.currency, locale), "price") : null}
           {s.collection ? collectRows(s.collection, dict, locale).map(([key, label, value]) => row(label, value, key)) : null}

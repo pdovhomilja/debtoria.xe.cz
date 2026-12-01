@@ -306,6 +306,17 @@ form (`Approval.idempotencyKey`): a double click or a resend after a timeout get
 deal and fee charge IDs); the same key for another version → `IDEMPOTENCY_KEY_REUSED`. Rights (U3) come
 with the handover (A18), not here.
 
+At `AGREED` the same transaction closes the offer (`CLOSED`, `closedAt`) and every other firm's channel
+on it (`Channel.closedAt`, U06). The offer leaves every feed (`listOffers`); `readOffer` still returns it
+to the owner and to the firm of the agreed deal, anyone else gets `NOT_FOUND` (the agency's and buyer's
+offer page is a 404). On a closed channel a proposal → `OFFER_CLOSED` and a message → `CHANNEL_CLOSED`;
+its history stays readable. Other open deals on the offer stay as they are (their confirmation still
+answers `CASE_COMMITTED`). The confirmation screen (`owed`) and the owner's offer screens
+(`offerBalance`: `/panel/prodat/nabizim/[offerId]`, `/panel/vymahat/[offerId]`) show what the case owes
+today as the case card computes it: principal, interest, costs and the total. The version's terms keep
+the principal balance only, so daily interest does not make a new version. After U3 (`HANDED_OVER`) both
+sides see each other's legal name on the deal (the panel deal page; the agency's offer page).
+
 Before agreement a deal can end three ways (A17, `rejectDeal`, `withdrawDeal`, lazy expiry): either
 side's owner rejects it (`REJECTED`), the side that wrote the current version withdraws it
 (`WITHDRAWN`; anyone else → `NOT_PROPOSER`), or its `Deal.expiresAt` passes (`EXPIRED`, written the next

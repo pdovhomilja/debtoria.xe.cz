@@ -9,6 +9,7 @@ import { assertOfferTransition } from "@/lib/domain/offer-machine";
 import { buildOfferSummary, evidenceLabelsAllowed, matchesFilter, projectOffer, type OfferFilter, type OfferSummary, type OfferView } from "@/lib/domain/offer-projection";
 import { guard, guardAudited, type GuardFailure } from "@/lib/services/guard";
 import { caseInterest, pragueToday } from "@/lib/services/interest";
+import { readBalance } from "@/lib/services/debtor-payments";
 import { proposeTerms } from "@/lib/services/deals";
 
 type Refused = GuardFailure | { ok: false; code: "FEATURE_DISABLED" };
@@ -204,7 +205,13 @@ export async function listOffers(
   return { ok: true, offers: [...offers.filter((o) => o.highlighted), ...offers.filter((o) => !o.highlighted)] };
 }
 
-// One published offer's U0 view. A draft, closed or unknown offer is NOT_FOUND.
+// A closed offer stays readable for the two firms of the deal that closed it at AGREED (U06).
+const WON = { status: { in: ["AGREED", "HANDING_OVER", "HANDED_OVER"] } } satisfies Prisma.DealWhereInput;
+const wonBy = (orgId: string) =>
+  ({ status: "CLOSED", case: { deletedAt: null }, deals: { some: { ...WON, OR: [{ counterpartyOrgId: orgId }, { offer: { case: { ownerOrgId: orgId } } }] } } }) satisfies Prisma.OfferWhereInput;
+
+// One published offer's U0 view, or a closed one to the firms of its agreed deal. A draft, another
+// closed or an unknown offer is NOT_FOUND.
 export async function readOffer(
   userId: string | null,
   orgId: string,
@@ -213,11 +220,19 @@ export async function readOffer(
 ): Promise<Refused | { ok: false; code: "NOT_FOUND" } | { ok: true; offer: OfferView }> {
   const allowed = await guard(userId, "offer.view", { kind: "org", orgId });
   if (!allowed.ok) return allowed;
-  const row = await db.offer.findFirst({ where: { id: offerId, ...PUBLISHED() }, select: VIEW_SELECT(orgId) });
+  const row = await db.offer.findFirst({ where: { id: offerId, OR: [PUBLISHED(), wonBy(orgId)] }, select: VIEW_SELECT(orgId) });
   if (!row || (row.type === "COLLECT" && !(await seesCollect(orgId, row.case.ownerOrgId)))) return NOT_FOUND;
   if (!(await moduleEnabled(MODULE[row.type], environment))) return DISABLED;
   const highlighted = (await highlightedIds([row.id])).has(row.id);
   return { ok: true, offer: projectOffer(row, { viewerOrgId: orgId, interested: row.channels.length > 0, highlighted }, new Date()) };
+}
+
+// U06: the case card's balance of an offer's case, for the owner's offer screens; null for anyone else.
+export async function offerBalance(userId: string | null, orgId: string, offerId: string) {
+  const offer = await db.offer.findFirst({ where: { id: offerId, case: { ownerOrgId: orgId, deletedAt: null } }, select: { caseId: true, case: { select: { currency: true } } } });
+  if (!offer) return null;
+  const r = await readBalance(userId, offer.caseId);
+  return r.ok ? { owed: r.value, currency: offer.case.currency } : null;
 }
 
 // "Mám zájem": opens the one channel between this offer and the counterparty firm. Repeated or

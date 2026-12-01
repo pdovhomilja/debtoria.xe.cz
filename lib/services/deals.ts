@@ -9,6 +9,7 @@ import { CONDITIONS, negotiable, orgPseudonym, proposalSchema, termsHash, type D
 import { guard, guardAudited, type Acting, type GuardFailure } from "@/lib/services/guard";
 import { productionGate, type NotReady } from "@/lib/services/readiness";
 import { ACTIVE_COMMITMENT, mandateHeld } from "@/lib/services/commitments";
+import { caseInterest, pragueToday } from "@/lib/services/interest";
 
 // Deals (spec §5–§6, A15). A deal belongs to one channel (offer + counterparty firm). Its terms live in
 // immutable DealVersions; whatever changes (price, balance, parties, fee schedule, payers, package,
@@ -24,6 +25,7 @@ const DEAL_CLOSED = { ok: false, code: "DEAL_CLOSED" } as const;
 const INVALID_TERMS = { ok: false, code: "INVALID_TERMS" } as const;
 const CASE_COMMITTED = { ok: false, code: "CASE_COMMITTED" } as const;
 const FEE_SCHEDULE_CHANGED = { ok: false, code: "FEE_SCHEDULE_CHANGED" } as const;
+const OFFER_CLOSED = { ok: false, code: "OFFER_CLOSED" } as const;
 
 type TermsRefusal = { ok: false; code: "CONFIG_NOT_APPROVED" | "FEE_SCHEDULE_MISSING" };
 type Tx = Prisma.TransactionClient;
@@ -198,7 +200,7 @@ export async function proposeTerms(
   channelId: string,
   input: unknown,
   environment: AppEnvironment,
-): Promise<GuardFailure | typeof INVALID_TERMS | typeof DEAL_CLOSED | TermsRefusal | { ok: true; dealId: string; versionId: string; n: number }> {
+): Promise<GuardFailure | typeof INVALID_TERMS | typeof DEAL_CLOSED | typeof OFFER_CLOSED | TermsRefusal | { ok: true; dealId: string; versionId: string; n: number }> {
   const allowed = await guard(userId, "deal.propose", { kind: "channel", channelId, orgId });
   if (!allowed.ok) return allowed;
   const ch = await channelOf(channelId);
@@ -215,6 +217,8 @@ export async function proposeTerms(
   for (let attempt = 0; ; attempt++) {
     try {
       return await db.$transaction(async (tx) => {
+        // Another firm's deal on this offer was agreed (U06): this channel takes no new terms.
+        if ((await tx.channel.findUniqueOrThrow({ where: { id: channelId }, select: { closedAt: true } })).closedAt) return OFFER_CLOSED;
         if ((await tx.documentVersion.count({ where: { id: { in: ids }, caseId: ch.offer.caseId } })) !== ids.length) return INVALID_TERMS;
         const existing = await tx.deal.findFirst({ where: { offerId: ch.offerId, counterpartyOrgId: ch.counterpartyOrgId, status: { notIn: CLOSED_DEAL } }, select: { id: true } });
         const dealId = existing?.id ?? (await tx.deal.create({ data: { offerId: ch.offerId, counterpartyOrgId: ch.counterpartyOrgId }, select: { id: true } })).id;
@@ -406,6 +410,10 @@ export async function confirmDeal(
     assertDealTransition(synced.deal.status, "AGREED");
     await tx.deal.update({ where: { id: deal.id }, data: { status: "AGREED", agreedVersionId: dealVersionId, agreedAt: new Date() } });
     await tx.case.update({ where: { id: deal.offer.caseId }, data: { activeDealId: deal.id } });
+    // U06: the offer closes for everyone else, and so do the other firms' channels (their history stays).
+    const closedAt = new Date();
+    await tx.offer.update({ where: { id: deal.offerId }, data: { status: "CLOSED", closedAt } });
+    await tx.channel.updateMany({ where: { offerId: deal.offerId, counterpartyOrgId: { not: deal.counterpartyOrgId }, closedAt: null }, data: { closedAt } });
     const feeChargeIds: string[] = [];
     for (const p of terms.payers) {
       const charge = await tx.feeCharge.create({
@@ -457,6 +465,8 @@ export type ConfirmationScreen = {
   side: DealSide;
   type: DealType;
   case: { reference: string; balance: string; currency: string };
+  // U06: what the case card shows owed today (principal + interest + costs); null while a repo rate is missing.
+  owed: { principal: string; lateInterest: string; interest: string; costs: string; total: string } | null;
   counterparty: { pseudonym: string; legalName?: string }; // the other side, from the reader's view
   price: DealTerms["price"];
   collection: DealTerms["collection"];
@@ -504,10 +514,17 @@ export async function readConfirmation(
   const mine = sides.includes(side);
   const theirs = sides.some((s) => s !== side);
   const completesDeal = OPEN_DEAL.includes(live.deal.status) && !mine && theirs;
+  // After U3 (handover done) both sides see each other's legal name (U06).
   const reveal =
-    completesDeal &&
-    (await guard(userId, "deal.approve", { kind: "channel", channelId: deal.channelId, orgId })).ok &&
-    (await revealParties(environment));
+    live.deal.status === "HANDED_OVER" ||
+    (completesDeal &&
+      (await guard(userId, "deal.approve", { kind: "channel", channelId: deal.channelId, orgId })).ok &&
+      (await revealParties(environment)));
+  const interest = await caseInterest(db, deal.offer.caseId, pragueToday());
+  const kc = (h: number) => (h / 100).toFixed(2);
+  const owed = interest.ok
+    ? { principal: kc(interest.balance.principal), lateInterest: kc(interest.balance.lateInterest), interest: kc(interest.balance.interest), costs: kc(interest.balance.costs), total: kc(interest.balance.total) }
+    : null;
 
   return {
     ok: true,
@@ -519,6 +536,7 @@ export async function readConfirmation(
       side,
       type: terms.type,
       case: { reference: terms.case.reference, balance: terms.case.balance, currency: terms.case.currency },
+      owed,
       counterparty: { pseudonym: orgPseudonym(other.orgId), ...(reveal && { legalName: other.legalName }) },
       price: terms.price,
       collection: terms.collection,

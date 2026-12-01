@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
-import { dealWorld, type DealWorld } from "./deal-setup";
+import { dealOnCase, dealWorld, type DealWorld } from "./deal-setup";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", async () => ({ env: (await import("./channel-setup")).appEnv }));
@@ -55,10 +55,14 @@ describe("T17 double click, replays", () => {
   });
 
   it("refuses a key that was used for another version", async () => {
-    const { f, channel } = w;
-    const p = await proposeTerms(f.A.user.id, f.A.org.id, channel.C, { price: "1" }, "sandbox");
-    if (!p.ok) throw new Error(p.code);
+    const { f } = w;
+    // F1's offer closed at AGREED (U06): the other version is a deal on a second case.
+    const kase = await db.case.create({
+      data: { reference: "CZ-T17-2", ownerOrgId: f.A.org.id, debtorId: f.D.id, jurisdiction: "CZ", language: "CS", amount: "1000.00", currency: "CZK" },
+      select: { id: true },
+    });
+    const other = await dealOnCase(db, kase.id, f.A, f.C);
     const key = (await db.approval.findFirstOrThrow({ where: { dealVersionId: v1, side: "COUNTERPARTY" } })).idempotencyKey!;
-    expect(await confirmDeal(f.C.user.id, f.C.org.id, p.versionId, key, "sandbox")).toEqual({ ok: false, code: "IDEMPOTENCY_KEY_REUSED" });
+    expect(await confirmDeal(f.C.user.id, f.C.org.id, other, key, "sandbox")).toEqual({ ok: false, code: "IDEMPOTENCY_KEY_REUSED" });
   });
 });

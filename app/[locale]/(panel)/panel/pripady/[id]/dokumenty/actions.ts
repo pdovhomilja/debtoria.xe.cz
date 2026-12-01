@@ -57,8 +57,9 @@ export async function uploadRedactedAction(formData: FormData): Promise<void> {
 }
 
 // "Připravit dokument" (U01): the card's button generates the reminder or a working draft by the
-// generator's own checks. A document outside the plan goes through the one-off order (B13) at the price
-// the button showed; the idempotency key comes from the rendered form, so a double click charges once.
+// generator's own checks. A document outside the plan goes through the one-off order (B13) at the
+// price-list price at the time of the click; the idempotency key comes from the rendered form, so a
+// double click charges once.
 export async function generateDocumentAction(formData: FormData): Promise<void> {
   const { user } = await requireCreditorOrg();
   const locale = String(formData.get("locale") ?? "cs");

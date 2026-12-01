@@ -598,8 +598,9 @@ výzvy, Návrh žaloby. Each runs the generator's own checks as a read (`generat
 `generateCaseDocument`): enabled, "objednat za <price>" when the plan does not include it (the click goes
 through `orderDocument`, B13), or disabled with the reason under it (wrong step, the pre-suit letter not yet
 issued by the attorney = `NOT_ISSUED`, missing data such as the repo rate for statutory interest, dispute,
-template, plan). Shown only to readers who pass `document.upload` (owner, assigned worker); the action
-redirects to the Dokumenty tab with `?generate=<code>`.
+template, plan). The reminder is generated only in ACTIVE (a new version also in REMINDED) and moves no
+stage (sending it does); a dispute blocks all three. Shown only to readers who pass `document.upload`
+(owner, assigned worker); the action redirects to the Dokumenty tab with `?generate=<code>`.
 
 Working drafts (B08, `lib/templates/{presuit-draft,evidence-list,lawsuit-draft}.ts`, migration `working_drafts`):
 three more CZ/CS PLACEHOLDER `WORKING_DRAFT` templates through the same `generateCaseDocument`: `PRESUIT_DRAFT`

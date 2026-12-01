@@ -109,16 +109,16 @@ export default async function CaseDocumentsPage({ params, searchParams }: PagePr
           </div>
         )}
         {generation.ok ? (
-        <section className="flex flex-col gap-3 border-t border-rule pt-6">
-          {generateKey ? (
-            <Card className={generateKey === "GENERATED" ? "border-signal-green" : "border-signal"}>
-              <p className="text-sm" role="status">
-                {t(dict, `panel.card.documents.generate.result.${generateKey}`, {}, locale)}
-              </p>
-            </Card>
-          ) : null}
-          <GenerateDocuments locale={locale} dict={dict} caseId={card.overview.id} buttons={generation.buttons} />
-        </section>
+          <section className="flex flex-col gap-3 border-t border-rule pt-6">
+            {generateKey ? (
+              <Card className={generateKey === "GENERATED" ? "border-signal-green" : "border-signal"}>
+                <p className="text-sm" role="status">
+                  {t(dict, `panel.card.documents.generate.result.${generateKey}`, {}, locale)}
+                </p>
+              </Card>
+            ) : null}
+            <GenerateDocuments locale={locale} dict={dict} caseId={card.overview.id} buttons={generation.buttons} />
+          </section>
         ) : null}
         <section className="flex flex-col gap-3 border-t border-rule pt-6">
           <h2 className="font-display text-xl font-medium">{t(dict, "panel.card.documents.send.title", {}, locale)}</h2>

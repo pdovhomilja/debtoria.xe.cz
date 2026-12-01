@@ -616,9 +616,26 @@ model CaseRight {
   sourceLegalOrderId String?
   grantedAt          DateTime      @default(now())
   revokedAt          DateTime?
+  termination        MandateTermination?
 
   @@index([caseId])
   @@index([orgId])
+}
+
+// Settling an agency mandate (C05): both sides confirm in the agency channel, or support decides with
+// a reason. Settled → the AGENCY_MANDATE right is revoked and the case's commitment cleared.
+model MandateTermination {
+  id                  String    @id @default(cuid())
+  caseRightId         String    @unique
+  caseRight           CaseRight @relation(fields: [caseRightId], references: [id])
+  ownerConfirmedById  String?
+  ownerConfirmedAt    DateTime?
+  agencyConfirmedById String?
+  agencyConfirmedAt   DateTime?
+  decidedById         String? // support, when it decided instead of the parties
+  reason              String?
+  settledAt           DateTime?
+  createdAt           DateTime  @default(now())
 }
 
 // A worker may read and work on a case only while assigned to it (A04).

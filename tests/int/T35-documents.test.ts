@@ -216,7 +216,7 @@ describe("T35 working drafts up to the lawsuit (B08)", () => {
     const template = await db.documentTemplate.findFirstOrThrow({ where: { type: "PRESUIT_DRAFT" } });
     expect(template).toMatchObject({ status: "PLACEHOLDER", kind: "WORKING_DRAFT" });
     expect(v).toMatchObject({ docType: "presuit-draft", origin: "GENERATED", visibility: "OWNER_ONLY" });
-    expect(html).toContain("PRACOVNÍ NÁVRH – není právním výstupem advokáta. Neodesílat, nepodávat.");
+    expect(html).toContain("Pracovní návrh – vydává advokát. Tento text není právním výstupem advokáta. Neodesílat, nepodávat.");
     expect(html).toContain(`Šablona ${template.id}, verze 1, zkušební vzor`);
     expect(html).toContain("§ 142a");
     for (const inv of F1.invoices) expect(html).toContain(`${inv.sourceId}-${caseId}`);
@@ -240,7 +240,7 @@ describe("T35 working drafts up to the lawsuit (B08)", () => {
     const template = await db.documentTemplate.findFirstOrThrow({ where: { type: "LAWSUIT_DRAFT" } });
     expect(template).toMatchObject({ status: "PLACEHOLDER", kind: "WORKING_DRAFT" });
     expect(v).toMatchObject({ docType: "lawsuit-draft", origin: "GENERATED" });
-    expect(html).toContain("PRACOVNÍ NÁVRH – není právním výstupem advokáta. Neodesílat, nepodávat.");
+    expect(html).toContain("Pracovní návrh – vydává advokát. Tento text není právním výstupem advokáta. Neodesílat, nepodávat.");
     expect(html).toContain(`Šablona ${template.id}, verze 1, zkušební vzor`);
     expect(html).toContain(`Žalobce: <strong>${f.A.org.legalName}</strong>`);
     expect(html).toContain(`Žalovaný: <strong>${F1.debtor.name}</strong>`);
@@ -298,7 +298,7 @@ describe("T35 working drafts up to the lawsuit (B08)", () => {
     const template = await db.documentTemplate.findFirstOrThrow({ where: { type: "EVIDENCE_LIST" } });
     expect(template).toMatchObject({ status: "PLACEHOLDER", kind: "WORKING_DRAFT" });
     const { html } = await stored(list);
-    expect(html).toContain("PRACOVNÍ NÁVRH – není právním výstupem advokáta. Neodesílat, nepodávat.");
+    expect(html).toContain("Pracovní návrh – vydává advokát. Tento text není právním výstupem advokáta. Neodesílat, nepodávat.");
     expect(html).toContain(`Šablona ${template.id}, verze 1, zkušební vzor`);
     for (const id of [invoice.id, ...outputs]) expect(html).toContain(id);
     expect(html).toContain("Záznamy o odeslání: žádné");
@@ -564,13 +564,17 @@ describe("T35 the attorney issues, the owner sends only the issued pre-suit lett
   });
 
   it("after the attorney issues it: one Dispatch with the issued bytes, stage PRESUIT_SENT, and the card shows sent + 7 days", async () => {
-    const { caseId, l, orderId } = await presuitCase();
+    const { caseId, draftId, l, orderId } = await presuitCase();
     const issued = await issueDocument(l.user.id, orderId, issuedPdf("VYZVA-VYDANA"), "sandbox");
     if (!issued.ok) throw new Error(issued.code);
     const v = await db.documentVersion.findUniqueOrThrow({ where: { id: issued.id } });
     expect(v).toMatchObject({ caseId, docType: "presuit-issued", origin: "ISSUED_BY_ATTORNEY", authorUserId: l.user.id, authorRole: "ATTORNEY" });
     expect(await db.legalOrder.findUniqueOrThrow({ where: { id: orderId } })).toMatchObject({ status: "ISSUED", issuedDocVersionId: issued.id });
     expect(await db.auditLog.count({ where: { action: "legalOrder.issued", entityId: orderId, actorId: l.user.id } })).toBe(1);
+    // U03: the working draft carries the label, the attorney-issued letter is stored as uploaded, without it.
+    const label = "Pracovní návrh – vydává advokát";
+    expect((await stored(draftId)).html).toContain(label);
+    expect((await stored(issued.id)).html).not.toContain(label);
 
     const sentAt = new Date();
     const r = await sendPresuit(f.A.user.id, issued.id, "k-issued", "sandbox");

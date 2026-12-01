@@ -40,7 +40,7 @@ describe("templateFrame (spec §11)", () => {
   const t = { id: "tpl1", version: 3 };
   it("WORKING_DRAFT: the working-draft header and watermark; PLACEHOLDER adds ZKUŠEBNÍ VZOR; meta names template, version, status", () => {
     const f = templateFrame({ ...t, kind: "WORKING_DRAFT", status: "PLACEHOLDER" });
-    expect(f.banners).toEqual(["PRACOVNÍ NÁVRH – není právním výstupem advokáta. Neodesílat, nepodávat.", "ZKUŠEBNÍ VZOR"]);
+    expect(f.banners).toEqual(["Pracovní návrh – vydává advokát. Tento text není právním výstupem advokáta. Neodesílat, nepodávat.", "ZKUŠEBNÍ VZOR"]);
     expect(f.watermark).toBe("PRACOVNÍ NÁVRH");
     expect(f.meta).toContain("tpl1");
     expect(f.meta).toContain("verze 3");

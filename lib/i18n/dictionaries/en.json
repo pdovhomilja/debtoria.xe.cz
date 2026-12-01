@@ -49,61 +49,157 @@
     "caseCount": "{count, plural, one{# case} other{# cases}}"
   },
   "landing": {
-    "title": "A marketplace for debt collection",
-    "subtitle": "Connect creditors with licensed collection agencies and recover what you're owed, faster.",
-    "ctaCreditor": "Submit a case",
-    "ctaAgency": "Join as an agency",
+    "title": "Your claims on one card",
+    "subtitle": "An app for companies whose customers do not pay their invoices. Turn invoices into a case, calculate late-payment interest and prepare reminders and a working draft of the lawsuit. If that is not enough, hand the case to a licensed agency or sell the claim.",
     "nav": {
+      "how": "How it works",
       "pricing": "Pricing",
-      "trust": "Trust"
+      "trust": "Trust",
+      "signup": "Create account"
     },
     "hero": {
-      "lifecycle": "Case lifecycle"
+      "line1": "One case,",
+      "line2": "three ways.",
+      "lede": "Debtoria is an app for companies whose customers do not pay their invoices. Turn the invoices into a case and the app calculates late-payment interest and prepares reminders and a working draft of the lawsuit. If that is not enough, hand the case to a licensed agency or sell the claim.",
+      "cta": "Create a free account"
     },
-    "howItWorks": {
-      "title": "How it works",
-      "creditorTitle": "For creditors",
-      "agencyTitle": "For agencies",
-      "creditor": {
-        "step1": "Submit your case and sign online",
-        "step2": "Licensed agencies compete for your case",
-        "step3": "Pay only on successful recovery"
+    "sections": {
+      "heading": "One account, one panel, three sections",
+      "manage": {
+        "name": "Manage",
+        "body": "A pocket collector on subscription. Invoices become a case, the app adds statutory late-payment interest and prepares reminders, the pre-suit letter and a working draft of the lawsuit. You order an attorney in your account and pay them directly. The attorney reviews and issues the documents."
       },
-      "agency": {
-        "step1": "Get verified and onboarded",
-        "step2": "Bid on open cases",
-        "step3": "Collect and report progress"
+      "collect": {
+        "name": "Collect",
+        "body": "A closed channel to vetted, licensed collection agencies. Only the agency you pick gets the case, and only once both sides approve the same terms. Each agreed deal carries one fee from the price list."
+      },
+      "sell": {
+        "name": "Sell",
+        "body": "A claims marketplace with two views, Offering and Looking for. Every counterparty has a verified identity. Data opens in steps: a summary first, then an assessment sheet, documents only after a deal."
       }
     },
-    "fee": {
-      "title": "Simple, success-based pricing",
-      "subtitle": "No recovery, no fee — creditors only pay a platform fee out of what is actually recovered.",
-      "noCurePay": "No-cure, no-pay: if an agency does not recover anything, you owe nothing.",
-      "band1": "Smaller claims carry a higher platform percentage to keep agency economics viable.",
-      "band2": "Mid-sized claims settle at a moderate platform percentage, balanced against expected recovery.",
-      "band3": "Larger claims benefit from the lowest platform percentage, reflecting economies of scale.",
-      "disclaimer": "Exact bands and rates are configured per country and may change; see your case for the rate that applies.",
-      "band1Label": "Smaller claims",
-      "band2Label": "Mid-sized claims",
-      "band3Label": "Larger claims"
+    "flow": {
+      "heading": "How it works on one case",
+      "slider": "Case stage",
+      "hint": "Drag the slider or use the arrow keys.",
+      "stages": {
+        "manage": {
+          "name": "Invoices",
+          "clause": "First the invoices, then a case",
+          "body": "Four unpaid invoices from one customer make one case. Late-payment interest runs on each invoice from its due date."
+        },
+        "attorney": {
+          "name": "Attorney",
+          "clause": "Then documents an attorney issues",
+          "body": "The app prepares the reminder, the pre-suit letter and a working draft of the lawsuit. You order the attorney in your account and pay them directly. The app never sends or files a working draft on its own."
+        },
+        "collect": {
+          "name": "Collect",
+          "clause": "Then an agency, if needed",
+          "body": "Offer the case to an agency you choose. The deal stands once both sides approve the same version of the terms. The debtor then pays you or the agency directly."
+        },
+        "sell": {
+          "name": "Sell",
+          "clause": "Or sell it, the card moves on",
+          "body": "Offer the claim to buyers with verified identities. Once the handover is complete, the new owner takes it over with the card's full history."
+        }
+      },
+      "card": {
+        "sample": "Sample case",
+        "debtor": "Debtor",
+        "debtorName": "Customer Ltd. (sample)",
+        "invoice": "Invoice {n}",
+        "due": "due {date}",
+        "principal": "Principal total",
+        "interest": "Late-payment interest",
+        "interestValue": "accrues daily from the due date",
+        "step": "Next step",
+        "stepValue": "reminder sent",
+        "docStatement": "Claim statement",
+        "docReminder": "Reminder",
+        "docPresuit": "Pre-suit letter",
+        "docLawsuit": "Lawsuit working draft",
+        "stGenerated": "generated",
+        "stSent": "sent",
+        "stIssued": "issued by attorney",
+        "stWithAttorney": "with the attorney",
+        "order": "Attorney order",
+        "orderValue": "ordered and paid by the client",
+        "channel": "Channel",
+        "channelValue": "licensed agency, vetted",
+        "deal": "Deal",
+        "dealValue": "version 2",
+        "approvedYou": "Approved by you",
+        "approvedThem": "Approved by agency",
+        "yes": "yes",
+        "state": "Status",
+        "agreed": "agreed",
+        "payee": "Debtor pays",
+        "payeeValue": "the creditor or agency directly",
+        "offer": "Offer",
+        "offerValue": "Offering",
+        "buyer": "Buyer",
+        "buyerValue": "verified identity",
+        "accessSummary": "Summary",
+        "accessSummaryValue": "visible to verified users",
+        "accessSheet": "Assessment sheet",
+        "accessSheetValue": "for a limited time, after approval",
+        "accessDocs": "Documents",
+        "accessDocsValue": "only after a deal",
+        "owner": "Owner",
+        "ownerValue": "changes when the sale completes"
+      }
+    },
+    "pricing": {
+      "heading": "You pay for new cases",
+      "lede": "The Manage subscription. Your plan sets how many new cases you can open each month. Cases you opened earlier keep running.",
+      "ticket": "Manage subscription",
+      "plan": "Plan",
+      "cases": "New cases / month",
+      "monthly": "Monthly",
+      "yearly": "Yearly",
+      "lawsuit": "Lawsuit draft",
+      "included": "yes",
+      "notIncluded": "one-off fee",
+      "noLimit": "custom",
+      "onRequest": "on request",
+      "test": "TEST",
+      "testNote": "TEST: this price list is not approved yet and may change.",
+      "vat": "Prices exclude VAT ({pct} %).",
+      "annual": "The annual plan costs the same as {months} months.",
+      "trial": "A company that has never had a subscription can try a paid plan free for {days} days.",
+      "stubLabel": "{plan} plan",
+      "stubCta": "Create account",
+      "fees": "Collect and Sell have no subscription. Each agreed deal carries one fee from the price list in the app. We take nothing from recovered money.",
+      "unavailable": "The price list could not be loaded right now. You will find it in the app after you sign in."
     },
     "trust": {
-      "title": "Built for trust and compliance",
-      "qesTitle": "Qualified electronic signatures",
-      "qesBody": "Mandates and award contracts are signed with eIDAS-qualified electronic signatures (QES), giving them the same legal weight as a handwritten signature.",
-      "gdprTitle": "GDPR by design",
-      "gdprBody": "Personal data is processed under documented legal bases, retained only as long as necessary, and subject to full data-subject rights.",
-      "vettedTitle": "Vetted & licensed agencies",
-      "vettedBody": "Every agency is checked for collection licences and jurisdiction coverage before it can bid on a case.",
-      "redactionTitle": "Redaction before award",
-      "redactionBody": "Debtor identifying details are redacted from listings until a case is awarded, so agencies bid on the facts, not the person."
-    },
-    "footer": {
-      "privacy": "Privacy notice",
-      "sandboxDisclaimer": "This is a sandbox environment. Signatures, payments, and identity checks use simulated providers — no real money or legal documents are processed."
+      "heading": "What we watch",
+      "money": {
+        "title": "Money goes around us",
+        "body": "The debtor pays the creditor or the agency directly. Debtoria never receives or holds anyone else's money."
+      },
+      "audit": {
+        "title": "Every step is on record",
+        "body": "The audit trail is written together with each change and cannot be edited or deleted afterwards."
+      },
+      "identity": {
+        "title": "You know who you deal with",
+        "body": "Only a person whose identity is verified through their bank and who may act for the company can approve a deal or place an order."
+      },
+      "attorney": {
+        "title": "An attorney issues legal documents",
+        "body": "The app prepares labelled working drafts. Only the version an attorney issues is a legal output."
+      }
     },
     "finalCta": {
-      "title": "Submitting a case takes a few minutes."
+      "title": "Put your first invoice into a case.",
+      "signup": "Create account",
+      "login": "I have an account, sign in"
+    },
+    "footer": {
+      "privacy": "Privacy policy",
+      "sandboxDisclaimer": "This is a sandbox environment. Signatures, payments and identity checks use simulated providers. No real money or legal documents are processed."
     }
   },
   "auth": {

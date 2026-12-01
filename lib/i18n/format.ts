@@ -11,11 +11,13 @@ const localeTags: Record<Locale, string> = {
   uk: "uk-UA",
 };
 
-export function fmtMoney(amount: string | number, currency: string, locale: Locale): string {
+export function fmtMoney(amount: string | number, currency: string, locale: Locale, fractionDigits?: number): string {
   const value = typeof amount === "string" ? Number(amount) : amount;
   return new Intl.NumberFormat(localeTags[locale], {
     style: "currency",
     currency,
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
   }).format(value);
 }
 

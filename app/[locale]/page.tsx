@@ -1,203 +1,252 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import type { Plan } from "@prisma/client";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
-import { t } from "@/lib/i18n/t";
+import { t, type Dict } from "@/lib/i18n/t";
+import { fmtDate, fmtMoney } from "@/lib/i18n/format";
+import { env } from "@/lib/env";
+import { listPlans } from "@/lib/services/subscriptions";
 import { LanguageSwitcher } from "@/components/language-switcher";
-import { Wireframe } from "@/components/wireframe";
+import { CaseSlider, type CaseSliderCopy } from "./case-slider";
 import "./landing.css";
 
-// The product's real case-status progression — the warm teaser panel renders
-// these localized, in lifecycle order, as a numbered index.
-const LIFECYCLE = [
-  "OPEN_FOR_BIDS",
-  "BIDDING_CLOSED",
-  "AWARDED",
-  "IN_COLLECTION",
-  "RECOVERED",
+// The synthetic sample case F1 (v1 spec §3.10): four invoices with these due dates and amounts.
+// It is a sample claim on the case card, not a price; prices come from the Plan rows below.
+const SAMPLE_INVOICES = [
+  ["2026-001", "2026-06-29"],
+  ["2026-002", "2026-07-27"],
+  ["2026-003", "2026-08-31"],
+  ["2026-004", "2026-09-28"],
 ] as const;
+const SAMPLE_INVOICE_AMOUNT = 100_000;
+const STAGES = ["manage", "attorney", "collect", "sell"] as const;
+const TRUST = ["money", "audit", "identity", "attorney"] as const;
 
-export default async function LandingPage({
-  params,
-}: PageProps<"/[locale]">) {
+export default async function LandingPage({ params }: PageProps<"/[locale]">) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
+  // The price list is read per request from the DB (and the build has no DB).
+  await connection();
 
   const dict = await getDictionary(locale);
-  const marqueeText = t(dict, "landing.title", {}, locale);
+  const tr = (k: string, vars: Record<string, string> = {}) => t(dict, `landing.${k}`, vars, locale);
+
+  let plans: Plan[] | null;
+  try {
+    // Production lists only APPROVED plans; sandbox shows TEST rows with their label.
+    plans = (await listPlans(env.APP_ENV)).filter((p) => env.APP_ENV !== "production" || p.status === "APPROVED");
+  } catch (e) {
+    console.error("landing: price list unavailable", e);
+    plans = null;
+  }
+  const money = (amount: Plan["priceMonthly"], plan: Plan) =>
+    amount === null
+      ? tr("pricing.onRequest")
+      : fmtMoney(amount.toFixed(2), plan.currency, locale, amount.isInteger() ? 0 : 2);
+  const paid = plans?.filter((p) => p.priceMonthly !== null && p.priceMonthly.gt(0)) ?? [];
+  const free = plans?.find((p) => p.priceMonthly !== null && p.priceMonthly.eq(0));
+  const ref = paid[0];
+  const annualMonths = ref?.priceYearly ? ref.priceYearly.div(ref.priceMonthly!) : null;
+  const trialDays = Math.max(0, ...paid.map((p) => p.trialDays));
+
+  const currency = free?.currency ?? ref?.currency ?? "CZK";
+  const copy: CaseSliderCopy = {
+    slider: tr("flow.slider"),
+    hint: tr("flow.hint"),
+    sections: { manage: tr("sections.manage.name"), collect: tr("sections.collect.name"), sell: tr("sections.sell.name") },
+    stages: STAGES.map((s) => ({
+      name: tr(`flow.stages.${s}.name`),
+      clause: tr(`flow.stages.${s}.clause`),
+      body: tr(`flow.stages.${s}.body`),
+    })),
+    card: ((dict.landing as Dict).flow as Dict).card as Record<string, string>,
+    reference: `CZ-${SAMPLE_INVOICES[0][1].slice(0, 4)}-000417`,
+    invoices: SAMPLE_INVOICES.map(([n, due]) => ({
+      label: tr("flow.card.invoice", { n }),
+      due: tr("flow.card.due", { date: fmtDate(new Date(due), locale) }),
+      amount: fmtMoney(SAMPLE_INVOICE_AMOUNT, currency, locale, 0),
+    })),
+    total: fmtMoney(SAMPLE_INVOICE_AMOUNT * SAMPLE_INVOICES.length, currency, locale, 0),
+  };
+
+  const signup = `/${locale}/signup`;
+  const login = `/${locale}/login`;
 
   return (
-    <div className="hl flex flex-1 flex-col">
-      {/* Segmented top bar — hairline-divided segments, lab style */}
-      <header className="hl-bar">
-        <span className="hl-wordmark">{t(dict, "common.appName", {}, locale)}</span>
-        <span className="hl-bar-tag">{t(dict, "landing.title", {}, locale)}</span>
-        <span className="hl-bar-fill" aria-hidden />
-        <nav className="hl-bar-nav">
-          <a href="#how">
-            <span aria-hidden>+ </span>
-            {t(dict, "landing.howItWorks.title", {}, locale)}
-          </a>
-          <a href="#pricing">
-            <span aria-hidden>+ </span>
-            {t(dict, "landing.nav.pricing", {}, locale)}
-          </a>
+    <div className="lp flex flex-1 flex-col">
+      <header className="lp-bar">
+        <Link href={`/${locale}`} className="lp-wordmark">
+          {t(dict, "common.appName", {}, locale)}
+        </Link>
+        <nav className="lp-bar-nav" aria-label={tr("title")}>
+          <a href="#jak">{tr("nav.how")}</a>
+          <a href="#cenik">{tr("nav.pricing")}</a>
+          <a href="#duvera">{tr("nav.trust")}</a>
         </nav>
-        <span className="hl-bar-seg hl-bar-lang">
-          <LanguageSwitcher />
-        </span>
-        <Link href={`/${locale}/login`} className="hl-bar-seg">
-          {t(dict, "auth.login", {}, locale)}
-        </Link>
-        <Link href={`/${locale}/signup`} className="hl-bar-cta">
-          {t(dict, "landing.ctaCreditor", {}, locale)}
-        </Link>
-      </header>
-
-      {/* Hero — oversized wordmark statement left, wireframe + CTA tiles right */}
-      <section className="hl-hero">
-        <h1>{t(dict, "landing.title", {}, locale)}</h1>
-        <div className="hl-hero-side">
-          <Wireframe className="hl-hero-wire" />
-          <div className="hl-tiles">
-            <Link href={`/${locale}/signup`} className="hl-tile hl-tile--navy">
-              <span>{t(dict, "landing.ctaCreditor", {}, locale)}</span>
-              <span className="hl-tile-arrow" aria-hidden>→</span>
-            </Link>
-            <Link href={`/${locale}/signup`} className="hl-tile hl-tile--blue">
-              <span>{t(dict, "landing.ctaAgency", {}, locale)}</span>
-              <span className="hl-tile-arrow" aria-hidden>→</span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Case lifecycle — warm teaser panel as a numbered index */}
-      <section className="hl-teaser">
-        <span className="hl-label">{t(dict, "landing.hero.lifecycle", {}, locale)}</span>
-        <ol className="hl-teaser-list">
-          {LIFECYCLE.map((key, i) => (
-            <li key={key} className={i === LIFECYCLE.length - 1 ? "is-final" : undefined}>
-              <span className="hl-n" aria-hidden>0{i + 1} /</span>
-              <span>{t(dict, `common.status.${key}`, {}, locale)}</span>
-            </li>
-          ))}
-        </ol>
-        <span className="hl-teaser-count" aria-hidden>01 / 05</span>
-      </section>
-
-      {/* Statement — the manifesto sentence, near edge-to-edge */}
-      <section className="hl-statement">
-        <p>{t(dict, "landing.subtitle", {}, locale)}</p>
-      </section>
-
-      {/* How it works — numbered index rows, creditor/agency in parallel */}
-      <section id="how" className="hl-section">
-        <div className="hl-section-head">
-          <span className="hl-label">{t(dict, "landing.howItWorks.title", {}, locale)}</span>
-          <span className="hl-label" aria-hidden>(3)</span>
-        </div>
-        <ol className="hl-index">
-          {(["step1", "step2", "step3"] as const).map((step, i) => (
-            <li key={step} className="hl-index-row">
-              <span className="hl-n" aria-hidden>{i + 1}</span>
-              <dl className="hl-index-body">
-                <div>
-                  <dt>{t(dict, "landing.howItWorks.creditorTitle", {}, locale)}</dt>
-                  <dd>{t(dict, `landing.howItWorks.creditor.${step}`, {}, locale)}</dd>
-                </div>
-                <div>
-                  <dt>{t(dict, "landing.howItWorks.agencyTitle", {}, locale)}</dt>
-                  <dd>{t(dict, `landing.howItWorks.agency.${step}`, {}, locale)}</dd>
-                </div>
-              </dl>
-              <span className="hl-arrow" aria-hidden>→</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* Pricing — no-cure statement + ruled fee bands */}
-      <section id="pricing" className="hl-section">
-        <div className="hl-section-head">
-          <span className="hl-label">{t(dict, "landing.fee.title", {}, locale)}</span>
-        </div>
-        <p className="hl-statement-sm">{t(dict, "landing.fee.noCurePay", {}, locale)}</p>
-        <p className="hl-lede">{t(dict, "landing.fee.subtitle", {}, locale)}</p>
-        <ol className="hl-index hl-index--bands">
-          {(["band1", "band2", "band3"] as const).map((band, i) => (
-            <li key={band} className="hl-index-row">
-              <span className="hl-n" aria-hidden>{i + 1}</span>
-              <h3>{t(dict, `landing.fee.${band}Label`, {}, locale)}</h3>
-              <p>{t(dict, `landing.fee.${band}`, {}, locale)}</p>
-            </li>
-          ))}
-        </ol>
-        <p className="hl-footnote">{t(dict, "landing.fee.disclaimer", {}, locale)}</p>
-      </section>
-
-      {/* Trust — compliance as a hairline footnote row */}
-      <section id="trust" className="hl-section">
-        <div className="hl-section-head">
-          <span className="hl-label">{t(dict, "landing.trust.title", {}, locale)}</span>
-          <span className="hl-label" aria-hidden>(4)</span>
-        </div>
-        <ul className="hl-trust-row">
-          {(["qes", "gdpr", "vetted", "redaction"] as const).map((key) => (
-            <li key={key}>
-              <h3>{t(dict, `landing.trust.${key}Title`, {}, locale)}</h3>
-              <p>{t(dict, `landing.trust.${key}Body`, {}, locale)}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Dark feature panel — closing CTA, inset black block */}
-      <section className="hl-dark">
-        <Wireframe className="hl-dark-wire" />
-        <div className="hl-dark-body">
-          <h2>{t(dict, "landing.finalCta.title", {}, locale)}</h2>
-          <Link href={`/${locale}/signup`} className="hl-pill hl-pill--blue">
-            <span>{t(dict, "landing.ctaCreditor", {}, locale)}</span>
-            <span aria-hidden>→</span>
+        <div className="lp-bar-end">
+          <span className="lp-bar-lang">
+            <LanguageSwitcher />
+          </span>
+          <Link href={login} className="lp-bar-login">
+            {t(dict, "auth.login", {}, locale)}
+          </Link>
+          <Link href={signup} className="lp-btn lp-btn--accent">
+            {tr("nav.signup")}
           </Link>
         </div>
-      </section>
+      </header>
 
-      {/* Footer — marquee tagline + numbered index */}
-      <footer className="hl-foot">
-        <div className="hl-marquee" aria-hidden>
-          <div className="hl-marquee-track">
-            <span>{marqueeText}</span>
-            <span>{marqueeText}</span>
+      <main>
+        {/* Hero: two fields meet at a waterline that cuts the second headline line. */}
+        <section className="lp-hero">
+          <h1 className="lp-hero-title">
+            <span className="lp-hero-line">{tr("hero.line1")}</span>
+            <span className="lp-hero-line">{tr("hero.line2")}</span>
+          </h1>
+          <p className="lp-hero-title lp-hero-title--under" aria-hidden>
+            <span className="lp-hero-line">{tr("hero.line1")}</span>
+            <span className="lp-hero-line">{tr("hero.line2")}</span>
+          </p>
+          <div className="lp-hero-foot">
+            <p>{tr("hero.lede")}</p>
+            <Link href={signup} className="lp-btn lp-btn--paper">
+              {tr("hero.cta")} <span aria-hidden>→</span>
+            </Link>
           </div>
-        </div>
-        <div className="hl-foot-cols">
-          <ol className="hl-foot-index">
-            <li>
-              <span className="hl-n" aria-hidden>1</span>
-              <a href="#how">{t(dict, "landing.howItWorks.title", {}, locale)}</a>
-            </li>
-            <li>
-              <span className="hl-n" aria-hidden>2</span>
-              <a href="#pricing">{t(dict, "landing.nav.pricing", {}, locale)}</a>
-            </li>
-            <li>
-              <span className="hl-n" aria-hidden>3</span>
-              <a href="#trust">{t(dict, "landing.nav.trust", {}, locale)}</a>
-            </li>
-            <li>
-              <span className="hl-n" aria-hidden>4</span>
-              <Link href={`/${locale}/privacy`}>{t(dict, "landing.footer.privacy", {}, locale)}</Link>
-            </li>
-          </ol>
-          <div className="hl-foot-side">
-            <LanguageSwitcher />
+        </section>
+
+        {/* The three sections at poster scale. */}
+        <section className="lp-sections" aria-labelledby="lp-sections-h">
+          <h2 id="lp-sections-h" className="lp-sections-head">
+            {tr("sections.heading")}
+          </h2>
+          <dl className="lp-sections-list">
+            {(["manage", "collect", "sell"] as const).map((s) => (
+              <div key={s} className="lp-sections-row lp-rise">
+                <dt>{tr(`sections.${s}.name`)}</dt>
+                <dd>{tr(`sections.${s}.body`)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        {/* One case through all three sections: the live thing. */}
+        <section id="jak" className="lp-flow" aria-labelledby="lp-flow-h">
+          <CaseSlider copy={copy} headingId="lp-flow-h" heading={tr("flow.heading")} />
+        </section>
+
+        {/* Pricing: the price list printed on a ticket. */}
+        <section id="cenik" className="lp-pricing" aria-labelledby="lp-pricing-h">
+          <div className="lp-pricing-head lp-rise">
+            <h2 id="lp-pricing-h">{tr("pricing.heading")}</h2>
+            <p>{tr("pricing.lede")}</p>
           </div>
-        </div>
-        <p className="hl-foot-note">
-          © {t(dict, "common.appName", {}, locale)} · {t(dict, "landing.footer.sandboxDisclaimer", {}, locale)}
+          <div className="lp-ticket lp-rise">
+            <div className="lp-ticket-main">
+              <h3>{tr("pricing.ticket")}</h3>
+              {plans && plans.length > 0 ? (
+                <>
+                  <table className="lp-plans">
+                    <thead>
+                      <tr>
+                        <th scope="col">{tr("pricing.plan")}</th>
+                        <th scope="col">{tr("pricing.cases")}</th>
+                        <th scope="col">{tr("pricing.monthly")}</th>
+                        <th scope="col">{tr("pricing.yearly")}</th>
+                        <th scope="col">{tr("pricing.lawsuit")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {plans.map((plan) => (
+                        <tr key={plan.id}>
+                          <th scope="row">
+                            {plan.name}
+                            {plan.status === "TEST" ? <span className="lp-test">{tr("pricing.test")}</span> : null}
+                          </th>
+                          <td data-label={tr("pricing.cases")}>{plan.monthlyCaseLimit ?? tr("pricing.noLimit")}</td>
+                          <td data-label={tr("pricing.monthly")}>{money(plan.priceMonthly, plan)}</td>
+                          <td data-label={tr("pricing.yearly")}>{money(plan.priceYearly, plan)}</td>
+                          <td data-label={tr("pricing.lawsuit")}>
+                            {plan.includedDocTypes.includes("LAWSUIT_DRAFT") ? tr("pricing.included") : tr("pricing.notIncluded")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <ul className="lp-ticket-terms">
+                    {ref ? <li>{tr("pricing.vat", { pct: ref.vatPct.toFixed(0) })}</li> : null}
+                    {annualMonths?.isInteger() ? <li>{tr("pricing.annual", { months: annualMonths.toFixed(0) })}</li> : null}
+                    {trialDays > 0 ? <li>{tr("pricing.trial", { days: String(trialDays) })}</li> : null}
+                    {plans.some((p) => p.status === "TEST") ? <li>{tr("pricing.testNote")}</li> : null}
+                  </ul>
+                </>
+              ) : (
+                <p className="lp-ticket-empty" role="status">
+                  {tr("pricing.unavailable")}
+                </p>
+              )}
+            </div>
+            <div className="lp-ticket-stub">
+              {free ? (
+                <>
+                  <p className="lp-ticket-price">{money(free.priceMonthly, free)}</p>
+                  <p>{tr("pricing.stubLabel", { plan: free.name })}</p>
+                </>
+              ) : null}
+              <Link href={signup} className="lp-ticket-cta">
+                {tr("pricing.stubCta")} <span aria-hidden>→</span>
+              </Link>
+            </div>
+          </div>
+          <p className="lp-pricing-fees lp-rise">{tr("pricing.fees")}</p>
+        </section>
+
+        {/* Trust: what Debtoria watches, on tiles. */}
+        <section id="duvera" className="lp-trust" aria-labelledby="lp-trust-h">
+          <div className="lp-trust-grid">
+            <h2 id="lp-trust-h" className="lp-trust-head lp-rise">
+              {tr("trust.heading")}
+            </h2>
+            {TRUST.map((k) => (
+              <div key={k} className="lp-trust-tile lp-rise">
+                <h3>{tr(`trust.${k}.title`)}</h3>
+                <p>{tr(`trust.${k}.body`)}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="lp-close" aria-labelledby="lp-close-h">
+          <h2 id="lp-close-h" className="lp-rise">
+            {tr("finalCta.title")}
+          </h2>
+          <div className="lp-close-actions lp-rise">
+            <Link href={signup} className="lp-btn lp-btn--paper">
+              {tr("finalCta.signup")} <span aria-hidden>→</span>
+            </Link>
+            <Link href={login} className="lp-btn lp-btn--outline">
+              {tr("finalCta.login")}
+            </Link>
+          </div>
+        </section>
+      </main>
+
+      <footer className="lp-foot">
+        <p className="lp-foot-name" aria-hidden>
+          {t(dict, "common.appName", {}, locale)}
         </p>
+        <div className="lp-foot-row">
+          <nav aria-label={t(dict, "common.appName", {}, locale)}>
+            <a href="#jak">{tr("nav.how")}</a>
+            <a href="#cenik">{tr("nav.pricing")}</a>
+            <a href="#duvera">{tr("nav.trust")}</a>
+            <Link href={`/${locale}/privacy`}>{tr("footer.privacy")}</Link>
+          </nav>
+          <LanguageSwitcher />
+        </div>
+        {env.APP_ENV === "sandbox" ? <p className="lp-foot-note">{tr("footer.sandboxDisclaimer")}</p> : null}
       </footer>
     </div>
   );

@@ -590,8 +590,16 @@ link; the previous version of the same type is superseded (its QR answers "nahra
 nepodávat." and a watermark; PLACEHOLDER adds "ZKUŠEBNÍ VZOR"; the footer names the template ID, version and
 status. With `environment = production` a PLACEHOLDER NOTICE or CONTRACT is refused
 (`TEMPLATE_NOT_APPROVED`). No template for the case's country/language → `TEMPLATE_NOT_FOUND`. Audit
-`document.generated` (template ID, version, status). There is no button yet: generation is a service call
-(sending the reminder is B09).
+`document.generated` (template ID, version, status). Sending the reminder is B09.
+
+Generate buttons (U01, `documentButtons` in `lib/services/documents.ts`, `generate-documents.tsx`): the case
+card's Dokumenty tab and its Přehled show "Připravit dokument" with three buttons, Upomínka, Návrh předžalobní
+výzvy, Návrh žaloby. Each runs the generator's own checks as a read (`generationCheck`, shared with
+`generateCaseDocument`): enabled, "objednat za <price>" when the plan does not include it (the click goes
+through `orderDocument`, B13), or disabled with the reason under it (wrong step, the pre-suit letter not yet
+issued by the attorney = `NOT_ISSUED`, missing data such as the repo rate for statutory interest, dispute,
+template, plan). Shown only to readers who pass `document.upload` (owner, assigned worker); the action
+redirects to the Dokumenty tab with `?generate=<code>`.
 
 Working drafts (B08, `lib/templates/{presuit-draft,evidence-list,lawsuit-draft}.ts`, migration `working_drafts`):
 three more CZ/CS PLACEHOLDER `WORKING_DRAFT` templates through the same `generateCaseDocument`: `PRESUIT_DRAFT`

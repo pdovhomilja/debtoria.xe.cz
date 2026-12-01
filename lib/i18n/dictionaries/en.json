@@ -1949,6 +1949,34 @@
         "current": "Your offer (version {n}) has been sent.",
         "openDeal": "Open the deal"
       }
+    },
+    "archive": {
+      "badge": "Sold",
+      "intro": "You sold this case. This is a read-only archive: your history up to the completion of the sale on {date}. The buyer's new events and messages are not shown.",
+      "sale": {
+        "title": "Sale record",
+        "completedAt": "Sale completed",
+        "price": "Purchase price",
+        "buyer": "Buyer",
+        "sellerConfirmedAt": "Payment confirmed by seller",
+        "buyerConfirmedAt": "Payment confirmed by buyer"
+      },
+      "history": "History",
+      "documents": "Documents",
+      "payments": "Payments",
+      "messages": "Messages",
+      "empty": "Nothing."
+    },
+    "notFound": {
+      "title": "Page not found",
+      "body": "This page does not exist or you do not have access to it.",
+      "back": "Back to the panel"
+    },
+    "error": {
+      "title": "Something went wrong",
+      "body": "The page could not be loaded. Try again or go back to the panel.",
+      "retry": "Try again",
+      "back": "Back to the panel"
     }
   },
   "qr": {

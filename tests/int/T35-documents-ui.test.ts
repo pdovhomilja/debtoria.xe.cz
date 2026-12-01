@@ -166,7 +166,7 @@ describe("T35 working documents from the case card (U01)", () => {
     expect(await db.documentVersion.count({ where: { caseId, docType: "reminder", authorUserId: f.A_w.user.id } })).toBe(1);
   });
 
-  it("no repo rate for the statutory interest: every button is disabled and names the missing rate", async () => {
+  it("no repo rate for the statutory interest: the reminder button is disabled and names the missing rate", async () => {
     const caseId = await activeCase(f.A);
     await signIn(f.A.user.id);
     const rates = await db.repoRate.findMany();
@@ -178,6 +178,36 @@ describe("T35 working documents from the case card (U01)", () => {
     } finally {
       await db.repoRate.createMany({ data: rates });
     }
+  });
+
+  it("the reminder only from ACTIVE (and again in REMINDED): in any other stage it is disabled with the reason and a click is refused", async () => {
+    const caseId = await activeCase(f.A);
+    await signIn(f.A.user.id);
+    const path = `/cs/panel/pripady/${caseId}/dokumenty`;
+    await db.case.update({ where: { id: caseId }, data: { manageStage: "REMINDED" } });
+    expect(button(await documentsTab(caseId), "REMINDER")).not.toMatch(DISABLED);
+    for (const s of ["PRESUIT_DRAFTED", "PRESUIT_SENT", "LAWSUIT_DRAFTED", "WITH_ATTORNEY", "PAID", "WRITTEN_OFF", "SOLD", "LEGACY"] as const) {
+      await db.case.update({ where: { id: caseId }, data: { manageStage: s } });
+      const html = await documentsTab(caseId);
+      expect(button(html, "REMINDER"), s).toMatch(DISABLED);
+      expect(reason(html, "REMINDER"), s).toBe("Upomínka se připravuje u aktivního případu, před dalšími kroky vymáhání.");
+      expect(await submit(generateDocumentAction, { caseId, type: "REMINDER", idempotencyKey: `u01-ws-${s}` }), s).toBe(`${path}?generate=WRONG_STAGE`);
+    }
+    expect(await db.documentVersion.count({ where: { caseId } })).toBe(0);
+  });
+
+  it("a dispute: every button is disabled with the dispute reason and a click is refused", async () => {
+    const caseId = await activeCase(f.A);
+    await signIn(f.A.user.id);
+    const path = `/cs/panel/pripady/${caseId}/dokumenty`;
+    await db.case.update({ where: { id: caseId }, data: { disputeState: "DISPUTED" } });
+    const html = await documentsTab(caseId);
+    for (const type of ["REMINDER", "PRESUIT_DRAFT", "LAWSUIT_DRAFT"]) {
+      expect(button(html, type), type).toMatch(DISABLED);
+      expect(reason(html, type), type).toBe("Dlužník pohledávku rozporuje: další krok je pozastavený, dokud spor neukončíte.");
+    }
+    expect(await submit(generateDocumentAction, { caseId, type: "REMINDER", idempotencyKey: "u01-disp" })).toBe(`${path}?generate=DISPUTED`);
+    expect(await db.documentVersion.count({ where: { caseId } })).toBe(0);
   });
 
   it("the card overview (SPRAVOVAT work on the case) offers the same buttons", async () => {

@@ -289,12 +289,13 @@ export async function downloadDocumentVersion(
 // ---------- documents from the template registry (B06) ----------
 
 // stage: the working drafts move the case one step (spec §6) when generated from `from`; regenerating
-// at a later working stage leaves the stage alone; any other stage refuses.
-type StageStep = { from: ManageStage; to: ManageStage; later: ManageStage[] };
+// at a later working stage leaves the stage alone; any other stage refuses. Without `to` the document
+// moves nothing (the reminder: sending it moves ACTIVE → REMINDED, B11).
+type StageStep = { from: ManageStage; to?: ManageStage; later: ManageStage[] };
 export type GeneratedDocumentType = "CLAIM_STATEMENT" | "REMINDER" | "PRESUIT_DRAFT" | "LAWSUIT_DRAFT" | "EVIDENCE_LIST";
 const GENERATED: Record<GeneratedDocumentType, { docType: string; render: (inputs: DocumentInputs) => { title: string; body: string }; stage?: StageStep }> = {
   CLAIM_STATEMENT: { docType: "claim-statement", render: claimStatement },
-  REMINDER: { docType: "reminder", render: reminder },
+  REMINDER: { docType: "reminder", render: reminder, stage: { from: "ACTIVE", later: ["REMINDED"] } },
   PRESUIT_DRAFT: {
     docType: "presuit-draft",
     render: presuitDraft,
@@ -398,8 +399,8 @@ async function generationCheck(
   }
 
   if (stage && c.disputeState === "DISPUTED") return { ok: false as const, code: "DISPUTED" as const };
-  const next = stage && c.manageStage === stage.from && manageTransitions[stage.from].includes(stage.to) ? stage.to : null;
-  if (stage && !next && !stage.later.includes(c.manageStage)) return { ok: false as const, code: "WRONG_STAGE" as const, stage: c.manageStage };
+  const next = stage?.to && c.manageStage === stage.from && manageTransitions[stage.from].includes(stage.to) ? stage.to : null;
+  if (stage && c.manageStage !== stage.from && !stage.later.includes(c.manageStage)) return { ok: false as const, code: "WRONG_STAGE" as const, stage: c.manageStage };
 
   const interest = await caseInterest(tx, caseId, asOf);
   const missing = missingFields(requiredFieldsSchema.parse(template.requiredFields), {

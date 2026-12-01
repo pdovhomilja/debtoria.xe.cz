@@ -1276,6 +1276,7 @@
           },
           "blocked": {
             "WRONG_STAGE": {
+              "REMINDER": "Upomínka se připravuje u aktivního případu, před dalšími kroky vymáhání.",
               "PRESUIT_DRAFT": "Návrh předžalobní výzvy navazuje na odeslanou upomínku.",
               "LAWSUIT_DRAFT": "Návrh žaloby navazuje na předžalobní výzvu vydanou advokátem a odeslanou dlužníkovi."
             },

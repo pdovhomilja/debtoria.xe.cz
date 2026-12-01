@@ -1275,6 +1275,7 @@
           },
           "blocked": {
             "WRONG_STAGE": {
+              "REMINDER": "The reminder is prepared for an active case, before the further collection steps.",
               "PRESUIT_DRAFT": "The pre-suit demand draft follows a sent reminder.",
               "LAWSUIT_DRAFT": "The lawsuit draft follows a pre-suit demand issued by the attorney and sent to the debtor."
             },

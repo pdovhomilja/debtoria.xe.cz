@@ -586,8 +586,10 @@ and refuses with `MISSING_FIELDS` + the list (nothing is written), uses the card
 date (`caseInterest`, today in Prague by default), and stores a new `DocumentVersion` (`origin GENERATED`,
 `OWNER_ONLY`, `templateId`, `inputsSnapshot` = everything rendered, `sha256` of the file) with its own QR
 link; the previous version of the same type is superseded (its QR answers "nahrazeno"). Page labels
-(spec §11): WORKING_DRAFT adds the header "PRACOVNÍ NÁVRH – není právním výstupem advokáta. Neodesílat,
-nepodávat." and a watermark; PLACEHOLDER adds "ZKUŠEBNÍ VZOR"; the footer names the template ID, version and
+(spec §11): WORKING_DRAFT adds the header "Pracovní návrh – vydává advokát. Tento text není právním výstupem
+advokáta. Neodesílat, nepodávat." and a watermark; documents issued by the attorney are stored as uploaded,
+without it. Every document carries the Debtoria wordmark and the colours of `tokens.css` (`BRAND` in
+`lib/templates/layout.ts`, kept equal by `tests/domain/document-brand.test.ts`); PLACEHOLDER adds "ZKUŠEBNÍ VZOR"; the footer names the template ID, version and
 status. With `environment = production` a PLACEHOLDER NOTICE or CONTRACT is refused
 (`TEMPLATE_NOT_APPROVED`). No template for the case's country/language → `TEMPLATE_NOT_FOUND`. Audit
 `document.generated` (template ID, version, status). Sending the reminder is B09.

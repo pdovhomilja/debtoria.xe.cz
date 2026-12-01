@@ -311,7 +311,7 @@ export async function submitCase(caseId: string): Promise<{ signingRequestId: st
     countryCode: kase.jurisdiction,
     inputs: {
       controllerName: kase.ownerOrg.legalName,
-      processorName: "Vymáhací agentury",
+      processorName: "Debtoria",
       debtorName: kase.debtor.name,
       caseReference: kase.reference,
     },

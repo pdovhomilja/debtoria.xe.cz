@@ -349,7 +349,7 @@ export async function awardCase(i: {
 
   const signatureRequest = await startSigning(doc.id, [
     { role: "agency", userId: agencyMembership.userId, name: bid.agency.organization.legalName, email: agencyMembership.user.email },
-    { role: "platform", name: "Vymáhací agentury s.r.o. (platform)" },
+    { role: "platform", name: "Debtoria (platform)" },
   ]);
 
   // If the transaction below fails, the GeneratedDocument/SignatureRequest

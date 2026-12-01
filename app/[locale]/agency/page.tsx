@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n/t";
 import { fmtMoney } from "@/lib/i18n/format";
 import { requireAgencyMember } from "@/lib/authz";
 import { db } from "@/lib/db";
+import { agencyMandatedCases } from "@/lib/services/agency-workspace";
 import { Badge, Table, statusTone } from "@/components/ui";
 
 const ACTIVE_STATUSES = ["IN_COLLECTION", "PARTIALLY_RECOVERED", "LEGAL_ESCALATION"] as const;
@@ -17,17 +18,16 @@ export default async function AgencyDashboardPage({ params }: PageProps<"/[local
   const { agency } = await requireAgencyMember();
   const dict = await getDictionary(locale);
 
+  // U05: the same mandates as /agency/cases (the firm's AGENCY_MANDATE rights), never Award.
   const [cases, openBids] = await Promise.all([
-    db.case.findMany({
-      where: { award: { agencyId: agency.id } },
-      include: { award: true, debtor: true, payments: true },
-      orderBy: { updatedAt: "desc" },
-    }),
+    agencyMandatedCases(agency.organizationId),
     db.bid.count({ where: { agencyId: agency.id, status: { in: ["SUBMITTED", "SHORTLISTED"] } } }),
   ]);
 
-  const activeCases = cases.filter((c) => (ACTIVE_STATUSES as readonly string[]).includes(c.status));
-  const awaitingSignature = cases.filter((c) => c.status === "AWARDED");
+  // A new case waits in AWARDED until the agency's first step starts collection, as on the work screen;
+  // a legacy award waits in AWARDED for the agency's signature.
+  const activeCases = cases.filter((c) => (ACTIVE_STATUSES as readonly string[]).includes(c.status) || (!c.legacy && c.status === "AWARDED"));
+  const awaitingSignature = cases.filter((c) => c.legacy && c.status === "AWARDED");
 
   const signatureRequests =
     awaitingSignature.length > 0
@@ -51,10 +51,10 @@ export default async function AgencyDashboardPage({ params }: PageProps<"/[local
   const recentCases = cases.slice(0, 10);
 
   const stats = [
-    { label: "agency.dashboardPage.activeCases", value: String(activeCases.length) },
-    { label: "agency.dashboardPage.openBids", value: String(openBids) },
-    { label: "agency.dashboardPage.wonAwaitingSignature", value: String(awaitingSignature.length) },
-    { label: "agency.dashboardPage.recoveredTotal", value: fmtMoney(recoveredTotal, currency, locale) },
+    { key: "activeCases", label: "agency.dashboardPage.activeCases", value: String(activeCases.length) },
+    { key: "openBids", label: "agency.dashboardPage.openBids", value: String(openBids) },
+    { key: "awaitingSignature", label: "agency.dashboardPage.wonAwaitingSignature", value: String(awaitingSignature.length) },
+    { key: "recoveredTotal", label: "agency.dashboardPage.recoveredTotal", value: fmtMoney(recoveredTotal, currency, locale) },
   ] as const;
 
   return (
@@ -76,7 +76,7 @@ export default async function AgencyDashboardPage({ params }: PageProps<"/[local
       <section className="grid grid-cols-2 gap-y-8 sm:grid-cols-4">
         {stats.map((s, i) => (
           <div key={s.label} className={i === 0 ? "" : "border-l border-rule pl-4"}>
-            <p className="font-mono text-[clamp(28px,3vw,45px)]">{s.value}</p>
+            <p data-stat={s.key} className="font-mono text-[clamp(28px,3vw,45px)]">{s.value}</p>
             <p className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
               {t(dict, s.label, {}, locale)}
             </p>
@@ -141,7 +141,7 @@ export default async function AgencyDashboardPage({ params }: PageProps<"/[local
                 {recentCases.map((c) => (
                   <tr key={c.id}>
                     <td className="font-mono">{c.reference}</td>
-                    <td>{c.debtor.name}</td>
+                    <td>{c.debtorName}</td>
                     <td className="font-mono">{fmtMoney(c.amount.toString(), c.currency, locale)}</td>
                     <td>
                       <Badge tone={statusTone(c.status)}>{t(dict, `common.status.${c.status}`, {}, locale)}</Badge>

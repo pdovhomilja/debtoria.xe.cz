@@ -1,5 +1,6 @@
 import type { Locale } from "@/lib/i18n/locales";
 import { t, type Dict } from "@/lib/i18n/t";
+import { fmtMoney } from "@/lib/i18n/format";
 import type { OfferView } from "@/lib/domain/offer-projection";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
@@ -64,6 +65,17 @@ export function AgencyOffer({
       {open && confirmation ? (
         <Card>
           <div className="flex flex-col gap-3 text-sm">
+            {/* The Debtoria fee of this version, the one the agency's confirmation makes due (U05). */}
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
+              <div data-field="payers" className="contents">
+                <dt className="text-ink/70">{t(dict, "panel.deal.payers", {}, locale)}</dt>
+                <dd className="font-mono">
+                  {confirmation.payers.length
+                    ? confirmation.payers.map((p) => `${t(dict, `panel.deal.${p.mine ? "payerMine" : "payerTheirs"}`, {}, locale)}: ${fmtMoney(p.amount, p.currency, locale)}`).join(" · ")
+                    : t(dict, "panel.deal.none", {}, locale)}
+                </dd>
+              </div>
+            </dl>
             <p data-completes={confirmation.completesDeal ? "yes" : "no"}>
               {t(dict, `panel.deal.${confirmation.stale ? "changed" : confirmation.approved.mine ? "approvedMine" : confirmation.completesDeal ? "completes" : "firstApproval"}`, {}, locale)}
             </p>

@@ -31,9 +31,8 @@ export async function agencyWorkspaceAdmits(userId: string, caseId: string): Pro
   return (await db.case.count({ where: agencyWorkspaceCaseWhere(membership.organizationId, caseId) })) > 0;
 }
 
-// The agency's case list (/agency/cases): the cases its firm holds a mandate on. The debtor's name is
-// shown only on legacy cases; a case handed over through a deal shows only its package (Config
-// handoverPackage LISTED_DOCS_ONLY), which lists documents, no debtor details.
+// The agency's case list (/agency/cases and the dashboard): the cases its firm holds a mandate on. The
+// right exists only once the handover is done (U3), and from then on the agency sees the debtor (U05).
 export async function agencyMandatedCases(agencyOrgId: string) {
   const cases = await db.case.findMany({
     where: { deletedAt: null, rights: { some: mandateRight(agencyOrgId) } },
@@ -48,23 +47,28 @@ export async function agencyMandatedCases(agencyOrgId: string) {
     payments: c.payments,
     status: collectionState(c) ?? c.status,
     grantedAt: c.rights[0]?.grantedAt ?? null,
-    debtorName: c.origin === "LEGACY" ? c.debtor.name : null,
+    debtorName: c.debtor.name,
+    legacy: c.origin === "LEGACY",
   }));
 }
 
-// What the deal behind the agency's mandate gave it (C03): the agreed terms and exactly the handover
-// package's document versions. Empty for legacy (admin-awarded) cases, whose right has no deal.
-export async function agencyMandate(agencyOrgId: string, caseId: string): Promise<{ terms: DealTerms | null; packageDocs: { id: string; docType: string; version: number }[] }> {
+type Creditor = { legalName: string; registryId: string | null; vatId: string | null; countryCode: string };
+
+// What the deal behind the agency's mandate gave it (C03): the agreed terms, exactly the handover
+// package's document versions and, after U3, the creditor's legal identity (U05; contacts never).
+// Empty for legacy (admin-awarded) cases, whose right has no deal.
+export async function agencyMandate(agencyOrgId: string, caseId: string): Promise<{ terms: DealTerms | null; packageDocs: { id: string; docType: string; version: number }[]; creditor: Creditor | null }> {
   const right = await db.caseRight.findFirst({ where: { caseId, ...mandateRight(agencyOrgId), sourceDealId: { not: null } }, select: { sourceDealId: true } });
   const dealId = right?.sourceDealId;
-  if (!dealId) return { terms: null, packageDocs: [] };
-  const [deal, pkg] = await Promise.all([
+  if (!dealId) return { terms: null, packageDocs: [], creditor: null };
+  const [deal, pkg, kase] = await Promise.all([
     db.deal.findUnique({ where: { id: dealId }, select: { agreedVersionId: true } }),
     db.handoverPackage.findUnique({ where: { dealId }, select: { docVersionIds: true } }),
+    db.case.findUnique({ where: { id: caseId }, select: { ownerOrg: { select: { legalName: true, registryId: true, vatId: true, countryCode: true } } } }),
   ]);
   const version = deal?.agreedVersionId ? await db.dealVersion.findUnique({ where: { id: deal.agreedVersionId }, select: { terms: true } }) : null;
   const packageDocs = pkg
     ? await db.documentVersion.findMany({ where: { id: { in: pkg.docVersionIds }, caseId }, select: { id: true, docType: true, version: true }, orderBy: { createdAt: "asc" } })
     : [];
-  return { terms: (version?.terms as DealTerms | undefined) ?? null, packageDocs };
+  return { terms: (version?.terms as DealTerms | undefined) ?? null, packageDocs, creditor: kase?.ownerOrg ?? null };
 }

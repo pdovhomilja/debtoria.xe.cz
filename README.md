@@ -401,12 +401,15 @@ version hash) and runs the existing sandbox QES ceremony (`lib/services/signing.
 the agency's approvers of that version sign, the platform signs last. A retry reuses the document and
 the request; a request left unsigned by a storage failure blocks the step (`MANDATE_NOT_SIGNED`). The
 agency confirms its deal on `/agency/listings/[offerId]` ("Potvrdit a uzavřít dohodu"), which starts
-the handover, and sees its status there. After DONE the agency's screens authorise by
-`CaseRight(AGENCY_MANDATE)`, never `Award`: `/agency/cases`, `/agency/cases/[id]` and the collection
-flow (`lib/services/collection.ts`). A new case shows the agreed terms and exactly the handover package
-(each version opens through `/api/doc/[id]`; the policy lets any member of the mandate firm read the
-package versions, nothing else of the case: no debtor details on the case screen or in the list, no raw
-case files through `/api/files`, which admits an agency by the right on legacy cases only). Its
+the handover, and sees its status there; the approval card shows the Debtoria fee of that version
+(U05). After DONE (U3) the agency's screens authorise by `CaseRight(AGENCY_MANDATE)`, never `Award`:
+`/agency` (dashboard counts and lists the same mandates, `agencyMandatedCases`), `/agency/cases`,
+`/agency/cases/[id]` and the collection flow (`lib/services/collection.ts`). A new case shows the
+agreed terms, exactly the handover package (each version opens through `/api/doc/[id]`; the policy lets
+any member of the mandate firm read the package versions, nothing else of the case: no raw case files
+through `/api/files`, which admits an agency by the right on legacy cases only), and from U3 on the
+debtor's details and the creditor's legal identity (name, IČO, DIČ, country; no contacts of the
+creditor, U05). Before U3 the agency sees only the U0 summary and its deal. Its
 collection status lives in `collectionStatus`: the agency's first step moves `AWARDED → IN_COLLECTION`
 in the same transaction as that step, with a `collection.started` audit row, and payments go through `recordPayment` (B04,
 source `AGENCY_RECORDED`). Legacy cases keep `Case.status`, the debtor panel, their evidence and documents; the migration

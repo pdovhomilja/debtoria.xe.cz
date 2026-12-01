@@ -19,6 +19,13 @@ type TimelineItem = { kind: string; date: Date; detail: string };
 // bank_transfer | BANK_TRANSFER → BankTransfer, the suffix of the workspace's method/template keys.
 const pascal = (s: string) => s.toLowerCase().replace(/(?:^|_)([a-z])/g, (_, c: string) => c.toUpperCase());
 
+// Intake stores { street, city, zip } (lib/services/claims.ts); older rows may hold another shape.
+function address(a: unknown): string {
+  if (!a) return "—";
+  const { street, city, zip } = a as { street?: string; city?: string; zip?: string };
+  return street && city ? `${street}, ${zip ? `${zip} ` : ""}${city}` : JSON.stringify(a);
+}
+
 export default async function AgencyCaseWorkspacePage({
   params,
 }: PageProps<"/[locale]/agency/cases/[id]">) {
@@ -57,7 +64,7 @@ export default async function AgencyCaseWorkspacePage({
   // package; legacy (admin-awarded) cases keep the award terms, evidence and generated documents.
   const legacy = kase.origin === "LEGACY";
   const status = collectionState(kase) ?? kase.status;
-  const { terms, packageDocs } = await agencyMandate(agency.organizationId, kase.id);
+  const { terms, packageDocs, creditor } = await agencyMandate(agency.organizationId, kase.id);
   const numbers = await invoiceNumbers(packageDocs.map((d) => d.id));
   // Legacy awards store the scope in lower case (amicable|amicable_plus_legal), deals in upper case.
   const scope = legacy ? kase.award?.scope : terms?.collection?.scope;
@@ -135,8 +142,7 @@ export default async function AgencyCaseWorkspacePage({
         </div>
       ) : null}
 
-      {/* The package of a deal-handed case lists documents only (LISTED_DOCS_ONLY): debtor details stay with the owner. */}
-      {legacy ? (
+      {/* The agency holds the mandate right only after the handover (U3): from then on it sees the debtor (U05). */}
       <section>
         <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
           <span>{t(dict, "agency.workspace.debtorPanel", {}, locale)}</span>
@@ -157,13 +163,35 @@ export default async function AgencyCaseWorkspacePage({
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "agency.workspace.address", {}, locale)}
           </dt>
-          <dd>{kase.debtor.address ? JSON.stringify(kase.debtor.address) : "—"}</dd>
+          <dd>{address(kase.debtor.address)}</dd>
           <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">
             {t(dict, "agency.workspace.vatId", {}, locale)}
           </dt>
           <dd className="font-mono">{kase.debtor.vatId ?? "—"}</dd>
         </dl>
       </section>
+
+      {creditor ? (
+        <section data-creditor>
+          <div className="flex items-center justify-between border-b border-ink pb-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+            <span>{t(dict, "agency.workspace.creditorPanel", {}, locale)}</span>
+          </div>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-3 pt-4 text-sm">
+            {(
+              [
+                ["legalName", creditor.legalName],
+                ["registryId", creditor.registryId],
+                ["vatId", creditor.vatId],
+                ["countryCode", creditor.countryCode],
+              ] as const
+            ).map(([key, value]) => (
+              <div key={key} className="contents">
+                <dt className="text-[11px] uppercase tracking-[0.14em] text-ink/70">{t(dict, `agency.workspace.${key}`, {}, locale)}</dt>
+                <dd className={key === "legalName" ? "" : "font-mono"}>{value ?? "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       ) : null}
 
       {legacy ? (

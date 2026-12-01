@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
     // and corrupting the multipart body before it reaches the action. Must
     // match/exceed serverActions.bodySizeLimit above.
     proxyClientMaxBodySize: "12mb",
+    // U11: forbidden() → 403 for signed-in people on admin-only pages and actions.
+    authInterrupts: true,
   },
   // Security headers on every response (E06, docs/11 §4). The CSP sets only what cannot break
   // Next's inline scripts; no-referrer keeps the /q and /d token URLs from reaching other sites.

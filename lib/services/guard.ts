@@ -37,7 +37,7 @@ async function decide(userId: string | null, action: Action, target: GuardTarget
   }
 
   const [memberships, assignments, identity, representations, kase, doc, supportCaseIds, mandates, person] = await Promise.all([
-    db.membership.findMany({ where: { userId, user: { deletedAt: null } }, select: { organizationId: true, role: true } }),
+    db.membership.findMany({ where: { userId, user: { deletedAt: null, deactivatedAt: null } }, select: { organizationId: true, role: true } }),
     db.caseAssignment.findMany({ where: { userId }, select: { caseId: true } }),
     identityStatus(userId),
     db.representation.findMany({ where: { userId, status: "VERIFIED" }, select: { id: true, orgId: true } }),

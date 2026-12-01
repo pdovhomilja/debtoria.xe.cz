@@ -361,7 +361,6 @@
   "admin": {
     "title": "Administrácia",
     "queue": "Fronta na kontrolu",
-    "users": "Používatelia",
     "settings": "Nastavenia",
     "nav": {
       "dashboard": "Fronty",

@@ -232,6 +232,9 @@ model User {
   locale        Language          @default(EN)
   mfaEnabled    Boolean           @default(false)
   emailVerified DateTime?
+  name          String? // U11: set by the invitee on /pozvanka
+  lastLoginAt   DateTime? // U11: last successful password login
+  deactivatedAt DateTime? // U11: set by an admin; no login, sessions end
   memberships   Membership[]
   sessions      Session[]
   kyc           KycVerification?
@@ -247,6 +250,7 @@ model User {
   legalOrders     LegalOrder[]
   mfaFactor       MfaFactor?
   mfaRecoveryCodes MfaRecoveryCode[]
+  invitesSent   Invite[]          @relation("InviteSentBy")
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   deletedAt     DateTime?
@@ -370,6 +374,20 @@ model Representation {
 
   @@unique([userId, orgId])
   @@index([status])
+}
+
+// U11: an admin's single-use invitation. Only the sha256 of the token is stored; the link expires in 7 days.
+model Invite {
+  id          String    @id @default(cuid())
+  email       String
+  role        UserRole
+  tokenHash   String    @unique
+  invitedById String
+  invitedBy   User      @relation("InviteSentBy", fields: [invitedById], references: [id])
+  expiresAt   DateTime
+  usedAt      DateTime?
+  userId      String? // the account created from it
+  createdAt   DateTime  @default(now())
 }
 
 model Session {

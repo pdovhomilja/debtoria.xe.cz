@@ -26,6 +26,7 @@ const NAV = [
   ["/audit", "audit"],
   ["/config", "config"],
   ["/pripravenost", "readiness"],
+  ["/uzivatele", "users"],
   ["/gdpr", "gdpr"],
   ["/zabezpeceni", "security"],
 ] as const;

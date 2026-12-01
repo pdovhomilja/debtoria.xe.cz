@@ -220,7 +220,8 @@
     "rateLimited": "Too many failed attempts. Try again later.",
     "invalidInput": "Please check the form and try again.",
     "protectedNote": "Protected area. Access is logged.",
-    "cakNumber": "ČAK number (attorneys only)"
+    "cakNumber": "ČAK number (attorneys only)",
+    "deactivated": "This account is deactivated. Contact the administrator."
   },
   "wizard": {
     "title": "New case",
@@ -544,7 +545,40 @@
   "admin": {
     "title": "Administration",
     "queue": "Review queue",
-    "users": "Users",
+    "users": {
+      "title": "Users",
+      "intro": "Every account with its role, firm, two-factor sign-in and last login. Invite a new user, change a role or deactivate an account. You cannot demote or deactivate yourself or the last active administrator.",
+      "inviteTitle": "Invite a user",
+      "email": "E-mail",
+      "role": "Role",
+      "invite": "Send invitation",
+      "sent": "Invitation sent. The link is valid for 7 days, once.",
+      "sandboxLink": "E-mail only goes to the test outbox for now. Copy the link for the invitee:",
+      "filter": "Role",
+      "all": "All",
+      "name": "Name",
+      "org": "Firm",
+      "mfa": "Two-factor sign-in",
+      "mfaOn": "on",
+      "mfaOff": "off",
+      "lastLogin": "Last login",
+      "state": "State",
+      "active": "Active",
+      "inactive": "Deactivated",
+      "changeRole": "Change role",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
+      "result": {
+        "OK": "Saved.",
+        "SELF": "You cannot demote or deactivate yourself.",
+        "LAST_ADMIN": "This is the last active administrator; they cannot be demoted or deactivated.",
+        "FORBIDDEN": "Only an administrator with two-factor sign-in may do this.",
+        "NOT_FOUND": "User not found.",
+        "INVALID_ROLE": "Unknown role.",
+        "INVALID_EMAIL": "Enter a valid e-mail.",
+        "EMAIL_TAKEN": "An account with this e-mail already exists."
+      }
+    },
     "settings": "Settings",
     "nav": {
       "dashboard": "Queues",
@@ -567,7 +601,8 @@
       "attorneys": "Attorneys",
       "completion": "Sale completion",
       "security": "Security",
-      "readiness": "Readiness"
+      "readiness": "Readiness",
+      "users": "Users"
     },
     "dashboard": {
       "title": "Queues",
@@ -893,7 +928,12 @@
         "user.logout": "Sign-out",
         "user.signup": "Sign-up",
         "wanted.close": "Wanted profile removed",
-        "wanted.save": "Wanted profile saved"
+        "wanted.save": "Wanted profile saved",
+        "user.invited": "User invited",
+        "user.invite_accepted": "Invitation accepted",
+        "user.role_changed": "Role changed",
+        "user.deactivated": "User deactivated",
+        "user.reactivated": "User reactivated"
       },
       "attempts": {
         "case.read": "read the case",
@@ -962,7 +1002,8 @@
         "Representation": "Representation",
         "SupportAccess": "Support access",
         "User": "User",
-        "WantedProfile": "Wanted profile"
+        "WantedProfile": "Wanted profile",
+        "Invite": "Invitation"
       },
       "roles": {
         "CREDITOR": "Creditor",
@@ -2409,6 +2450,28 @@
       "presuit-issued": "Pre-suit demand (issued by the attorney)",
       "lawsuit-issued": "Lawsuit (issued by the attorney)",
       "assessment-sheet": "Assessment sheet"
+    }
+  },
+  "invite": {
+    "email": {
+      "subject": "Invitation to Debtoria",
+      "text": "Hello,\n\nyou have been invited to Debtoria with the role {role}. Create your account at this link (valid for {days} days, once):\n\n{link}\n\nIf you did not expect this invitation, ignore this e-mail."
+    },
+    "title": "Invitation",
+    "intro": "You are creating the account {email} with the role {role}. Choose your name and a password (at least 10 characters).",
+    "name": "Full name",
+    "firm": "Firm name or full name",
+    "submit": "Create account",
+    "country": {
+      "CZ": "Czechia",
+      "SK": "Slovakia"
+    },
+    "result": {
+      "NOT_FOUND": "We do not know this link. Ask the administrator for a new invitation.",
+      "USED": "This invitation has already been used. Log in, or ask for a new one.",
+      "EXPIRED": "This invitation has expired. Ask the administrator for a new one.",
+      "INVALID_INPUT": "Fill in your name, a password of at least 10 characters and the firm details.",
+      "EMAIL_TAKEN": "An account with this e-mail already exists. Log in."
     }
   }
 }

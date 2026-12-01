@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { caseCard, type CaseCard } from "@/lib/domain/case-card";
-import { buyerVisibleVersion, guard, type GuardFailure } from "@/lib/services/guard";
+import { buyerVisibleVersion, guard, purchaseHandoverAt, type GuardFailure } from "@/lib/services/guard";
+import { caseHistory } from "@/lib/services/case-history";
 
 export type CaseCardView = {
   id: string;
@@ -83,16 +84,13 @@ export async function loadCaseCard(
         select: { id: true, amount: true, currency: true, method: true, status: true, receivedAt: true, externalRef: true },
         orderBy: { createdAt: "asc" },
       },
-      events: {
-        select: { id: true, type: true, fromState: true, toState: true, createdAt: true },
-        orderBy: { createdAt: "asc" },
-      },
       claimItems: {
         select: { id: true, sourceId: true, principal: true, currency: true, issueDate: true, dueDate: true, description: true, confirmedAt: true },
         orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
       },
     },
   });
-  const visible = await buyerVisibleVersion(caseId);
-  return { ok: true, value: caseCard(visible ? { ...row, versions: row.versions.filter(visible) } : row) };
+  const [visible, boughtAt] = await Promise.all([buyerVisibleVersion(caseId), purchaseHandoverAt(caseId)]);
+  const history = await caseHistory(caseId, { from: boughtAt ?? undefined });
+  return { ok: true, value: caseCard({ ...row, history, versions: visible ? row.versions.filter(visible) : row.versions }) };
 }

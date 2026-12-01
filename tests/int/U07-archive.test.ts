@@ -47,7 +47,6 @@ beforeAll(async () => {
   const { f, caseId, channel } = w;
   await db.config.create({ data: { key: "d2", environment: "sandbox", status: "TEST", value: D2 } });
   await db.caseRight.create({ data: { caseId, orgId: f.A.org.id, kind: "OWNER" } });
-  await db.caseEvent.create({ data: { caseId, type: "note", actorId: f.A.user.id } });
   const p = await proposeTerms(f.A.user.id, f.A.org.id, channel.B, { price: "250000", packageDocVersionIds: [w.doc1] }, "sandbox");
   if (!p.ok) throw new Error(p.code);
   expect(await approveDeal(f.A.user.id, f.A.org.id, p.versionId, "sandbox")).toMatchObject({ ok: true });
@@ -77,7 +76,7 @@ describe("U07 seller archive and panel 404", () => {
     expect(html).toMatch(/data-field="salePrice"[^>]*>250 000,00 Kč</);
     expect(html).toMatch(/data-field="buyer"[^>]*>Firma B/);
     expect(html).toContain('data-field="completedAt"');
-    expect(html).toContain("Poznámka");
+    expect(html).toContain("Předání dokončeno");
     expect(html).not.toMatch(/<form|<button|<input|<select|<textarea/);
   });
 

@@ -49,7 +49,8 @@ export type CaseCardRow = {
     receivedAt: Date | null;
     externalRef: string | null;
   }[];
-  events: { id: string; type: string; fromState: CaseStatus | null; toState: CaseStatus | null; createdAt: Date }[];
+  // U09: the case's audit rows (lib/services/case-history.ts), oldest first.
+  history: { id: string; action: string; createdAt: Date }[];
   claimItems: {
     id: string;
     sourceId: string;
@@ -115,7 +116,7 @@ export type CaseCard = {
     receivedAt: Date | null;
     externalRef: string | null;
   }[];
-  history: CaseCardRow["events"];
+  history: CaseCardRow["history"];
 };
 
 // The tabs of the case card (Přehled · Položky · Dokumenty · Platby · Historie) from one case row.
@@ -170,6 +171,6 @@ export function caseCard(row: CaseCardRow): CaseCard {
       receivedAt: p.receivedAt,
       externalRef: p.externalRef,
     })),
-    history: row.events.map((e) => ({ id: e.id, type: e.type, fromState: e.fromState, toState: e.toState, createdAt: e.createdAt })),
+    history: row.history,
   };
 }

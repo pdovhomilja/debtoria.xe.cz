@@ -127,7 +127,11 @@ Dokumenty · Platby · Historie (read by `loadCaseCard`, projected by the pure `
 `lib/domain/case-card.ts`, behind the same `case.read` guard; another firm's case is a 404). Any URL
 under `/panel` that no route matches, and every refused screen, shows the panel's own not-found page
 in the visitor's language (`panel/not-found.tsx`, catch-all `panel/[...rest]`); a crash shows
-`panel/error.tsx` with a retry (U07). The
+`panel/error.tsx` with a retry (U07). Historie lists the case's audit rows oldest first, labelled
+with the audit log's Czech/English labels (U09, `caseHistory` in `lib/services/case-history.ts`):
+rows about the case, naming it in their metadata, or about its offers, channels, deals, handovers,
+purchase price records and document versions; channel messages stay in the channels and metadata is
+never shown. A bought case's history starts at the handover of its purchase. The
 owning org is `Case.ownerOrgId` (the column is still `creditorOrgId`). A case also carries `origin`
 (MANUAL, PURCHASED, LEGACY), `manageStage` (SPRAVOVAT, machine in `lib/domain/manage-stage.ts`:
 `DRAFT → ACTIVE → REMINDED → PRESUIT_DRAFTED → PRESUIT_SENT → LAWSUIT_DRAFTED → WITH_ATTORNEY`, one
@@ -400,9 +404,10 @@ for the seller's OWNER, `caseRight.grant` for the buyer's OWNER and the seller's
 entity `CaseRight`, metadata with `revokedAt`/`grantedAt`). A member of a firm holding
 `ARCHIVE_READONLY` gets `FORBIDDEN` (403) for every guarded action on the case: no balance or claim
 change, no new offer (no re-sale), no live card, balance or channel read. The seller's OWNERs read
-their history with `readArchive(userId, caseId)` (`lib/services/cases.ts`): events, payments, the
-firm's own document versions (list only) and the messages of its channels, all up to the right's
-`grantedAt`; a firm that had bought the case itself gets only its own channels, not its seller's.
+their history with `readArchive(userId, caseId)` (`lib/services/cases.ts`): the audit history (to
+the sale's `handover.done`, so the sale itself is in it; from the firm's own purchase, if it bought
+the case), payments, the firm's own document versions (list only) and the messages of its channels,
+all up to the right's `grantedAt`; a firm that had bought the case itself gets only its own channels, not its seller's.
 Nobody else gets it (`NOT_FOUND`). The archive screen is `/panel/pripady/[id]/archiv` (U07): the sale
 record (completion date, purchase price, buyer's legal name, both payment confirmations) and that
 history, with no forms. A seller opening any tab of the sold case's card is redirected there; anyone

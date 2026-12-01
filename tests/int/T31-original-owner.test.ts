@@ -41,7 +41,6 @@ beforeAll(async () => {
     db.message.create({ data: { channelId, authorOrgId: f[by].org.id, authorUserId: f[by].user.id, kind: "STRUCTURED", structuredType: type, moderation: "NOT_NEEDED" } });
   await msg(channel.C, "C", "before-sale-C");
   await msg(channel.B, "A", "before-sale-A");
-  await db.caseEvent.create({ data: { caseId, type: "before-sale-event", actorId: f.A.user.id } });
 
   const p = await proposeTerms(f.A.user.id, f.A.org.id, channel.B, { price: "250000", packageDocVersionIds: [w.doc1] }, "sandbox");
   if (!p.ok) throw new Error(p.code);
@@ -81,22 +80,22 @@ describe("T31 original owner's access after the sale (D05)", () => {
     expect(await loadCaseCard(f.Z.user.id, caseId)).toEqual({ ok: false, code: "NOT_FOUND" });
   });
 
-  it("A's archive holds A's history up to the completion; B's later messages, events and payments are not returned", async () => {
+  it("A's archive holds A's history up to the completion; B's later messages, audit rows and payments are not returned", async () => {
     const { f, caseId, channel } = w;
     const { grantedAt: completedAt } = await db.caseRight.findFirstOrThrow({ where: { caseId, orgId: f.A.org.id, kind: "ARCHIVE_READONLY" } });
-    // After the completion B works on the case: a payment, an event, a message in the winning channel.
+    // After the completion B works on the case: a payment, a message in the winning channel.
     const pay = await recordPayment(f.B.user.id, caseId, { paidOn: "2026-11-30", amount: "1000.00", externalRef: "t31-b" }, "sandbox");
     expect(pay).toMatchObject({ ok: true });
-    await db.caseEvent.create({ data: { caseId, type: "after-sale-event", actorId: f.B.user.id } });
     await db.message.create({ data: { channelId: channel.B, authorOrgId: f.B.org.id, authorUserId: f.B.user.id, kind: "STRUCTURED", structuredType: "after-sale-B", moderation: "NOT_NEEDED" } });
 
     const a = await readArchive(f.A.user.id, caseId);
     if (!a.ok) throw new Error(a.code);
     expect(a.value.until).toEqual(completedAt);
-    const events = a.value.events.map((e) => e.type);
-    expect(events).toContain("before-sale-event");
-    expect(events).not.toContain("after-sale-event");
-    expect(a.value.events.every((e) => e.createdAt <= completedAt)).toBe(true);
+    // U09: the audit history runs to the end of the sale's handover; B's payment afterwards is not in it.
+    const history = a.value.history.map((e) => e.action);
+    expect(history).toEqual(expect.arrayContaining(["deal.agree", "handover.completion.verify", "caseRight.grant", "handover.done"]));
+    expect(history.at(-1)).toBe("handover.done");
+    expect(history).not.toContain("payment.record");
     const messages = a.value.messages.map((m) => m.structuredType);
     expect(messages).toEqual(expect.arrayContaining(["before-sale-C", "before-sale-A"]));
     expect(messages).not.toContain("after-sale-B");

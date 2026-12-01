@@ -1774,7 +1774,6 @@
       },
       "history": {
         "event": "Událost",
-        "change": "Změna",
         "at": "Kdy",
         "empty": "Zatím žádné události."
       },

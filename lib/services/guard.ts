@@ -154,6 +154,18 @@ export async function buyerVisibleVersion(caseId: string): Promise<((v: { id: st
   return (v) => v.createdAt >= handover.createdAt || pkg.docVersionIds.includes(v.id);
 }
 
+// U09: a bought case's history starts when the handover of its purchase started (the same line as
+// buyerVisibleVersion): what the seller did before is the seller's. null if the case was not bought.
+export async function purchaseHandoverAt(caseId: string): Promise<Date | null> {
+  const right = await db.caseRight.findFirst({
+    where: { caseId, kind: "OWNER", revokedAt: null, sourceDealId: { not: null }, case: { origin: "PURCHASED" } },
+    select: { sourceDealId: true },
+  });
+  if (!right) return null;
+  const handover = await db.handover.findUniqueOrThrow({ where: { dealId: right.sourceDealId! }, select: { createdAt: true } });
+  return handover.createdAt;
+}
+
 // When orgId bought the case: the grant of its OWNER right from the sale (D05). null if it did not buy it.
 export async function purchasedAt(caseId: string, orgId: string): Promise<Date | null> {
   const right = await db.caseRight.findFirst({

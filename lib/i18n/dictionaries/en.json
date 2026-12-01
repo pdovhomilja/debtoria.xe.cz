@@ -1773,7 +1773,6 @@
       },
       "history": {
         "event": "Event",
-        "change": "Change",
         "at": "When",
         "empty": "No events yet."
       },

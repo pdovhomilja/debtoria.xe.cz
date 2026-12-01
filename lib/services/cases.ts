@@ -11,6 +11,7 @@ import { generateDocument } from "@/lib/services/documents";
 import { startSigning } from "@/lib/services/signing";
 import { visibleTo } from "@/lib/services/channels";
 import { buyerSeesChannel, upTo } from "@/lib/domain/visibility";
+import { caseHistory } from "@/lib/services/case-history";
 import type { MandateInputs } from "@/lib/templates/mandate";
 import type { Locale } from "@/lib/i18n/locales";
 
@@ -428,7 +429,7 @@ export async function getCaseForCreditor(caseId: string, orgId: string): Promise
 }
 
 // D05: the seller's archive of a sold case. An OWNER of the firm holding the ARCHIVE_READONLY right
-// reads the case's history up to the completion (the right's grantedAt): events, payments, its own
+// reads the case's history up to the completion (the right's grantedAt): audit history, payments, its own
 // document versions (list only) and the messages of the channels it had. Nothing after the
 // completion, nothing the buyer adds. Anyone else: NOT_FOUND.
 export async function readArchive(userId: string | null, caseId: string) {
@@ -446,7 +447,6 @@ export async function readArchive(userId: string | null, caseId: string) {
     where: { id: caseId },
     select: {
       reference: true,
-      events: { where: upTo(until), select: { id: true, type: true, fromState: true, toState: true, createdAt: true }, orderBy: { createdAt: "asc" } },
       payments: { where: upTo(until), select: { id: true, amount: true, currency: true, status: true, receivedAt: true, createdAt: true }, orderBy: { createdAt: "asc" } },
       versions: {
         where: { ...upTo(until), authorUserId: { in: members.map((m) => m.userId) } },
@@ -464,11 +464,17 @@ export async function readArchive(userId: string | null, caseId: string) {
     orderBy: { createdAt: "asc" },
   });
   const messages = rows.filter((m) => buyerSeesChannel(m.channel, right.orgId, boughtAt)).map(({ channel: _channel, ...m }) => m);
+  // The case's audit history (U09) from the firm's own purchase, if it bought the case, to the end of the
+  // sale's handover: its last rows (rights, "handover.done") are written just after the right's grantedAt.
+  const handoverOf = (dealId: string | null | undefined) => (dealId ? db.handover.findUnique({ where: { dealId }, select: { id: true, createdAt: true } }) : null);
+  const [bought, sold] = await Promise.all([handoverOf(owned?.sourceDealId), handoverOf(right.sourceDealId)]);
+  const done = sold ? await db.auditLog.findFirst({ where: { entityType: "Handover", entityId: sold.id, action: "handover.done" }, select: { createdAt: true } }) : null;
+  const history = await caseHistory(caseId, { from: bought?.createdAt, until: done?.createdAt ?? until });
   // The sale that ended the firm's ownership (U07): price, both confirmations and the buyer, whose legal
   // name both sides see from the handover on.
   const deal = right.sourceDealId ? await db.deal.findUnique({ where: { id: right.sourceDealId }, select: { counterpartyOrgId: true } }) : null;
   const record = deal ? await db.purchasePriceRecord.findUnique({ where: { dealId: right.sourceDealId! }, select: { amount: true, currency: true, sellerConfirmedAt: true, buyerConfirmedAt: true } }) : null;
   const buyer = deal ? await db.organization.findUnique({ where: { id: deal.counterpartyOrgId }, select: { legalName: true } }) : null;
   const sale = record ? { ...record, buyerName: buyer?.legalName ?? null } : null;
-  return { ok: true as const, value: { reference: kase.reference, until, sale, events: kase.events, payments: kase.payments, versions: kase.versions, messages } };
+  return { ok: true as const, value: { reference: kase.reference, until, sale, history, payments: kase.payments, versions: kase.versions, messages } };
 }

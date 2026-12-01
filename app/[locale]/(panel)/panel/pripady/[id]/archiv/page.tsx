@@ -3,7 +3,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { t } from "@/lib/i18n/t";
 import { fmtDate, fmtMoney } from "@/lib/i18n/format";
-import { documentLabel } from "@/lib/i18n/labels";
+import { auditActionLabel, documentLabel } from "@/lib/i18n/labels";
 import { requireCreditorOrg } from "@/lib/authz";
 import { readArchive } from "@/lib/services/cases";
 import { Badge, Card, Table } from "@/components/ui";
@@ -19,7 +19,6 @@ export default async function CaseArchivePage({ params }: PageProps<"/[locale]/p
   const dict = await getDictionary(locale);
   const a = result.value;
   const tr = (k: string, vars: Record<string, string | number> = {}) => t(dict, `panel.archive.${k}`, vars, locale);
-  const state = (s: string | null) => (s ? t(dict, `common.status.${s}`, {}, locale) : "—");
   const date = (d: Date | null) => (d ? fmtDate(d, locale) : "—");
   const message = (m: (typeof a.messages)[number]) =>
     m.kind === "FREE" ? (m.body ?? "") : t(dict, `panel.channel.kind.${m.structuredType}`, {}, locale);
@@ -54,16 +53,15 @@ export default async function CaseArchivePage({ params }: PageProps<"/[locale]/p
 
       <Card>
         <h2 className="mb-4 text-lg">{tr("history")}</h2>
-        {a.events.length === 0 ? (
+        {a.history.length === 0 ? (
           <p className="text-sm text-ink/70">{tr("empty")}</p>
         ) : (
           <div className="overflow-x-auto">
             <Table>
               <tbody>
-                {a.events.map((e) => (
+                {a.history.map((e) => (
                   <tr key={e.id}>
-                    <td>{t(dict, `case.event.${e.type}`, {}, locale)}</td>
-                    <td>{e.fromState || e.toState ? `${state(e.fromState)} → ${state(e.toState)}` : "—"}</td>
+                    <td>{auditActionLabel(dict, locale, e.action)}</td>
                     <td className="font-mono">{date(e.createdAt)}</td>
                   </tr>
                 ))}

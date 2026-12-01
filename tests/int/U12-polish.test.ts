@@ -134,6 +134,16 @@ describe("U12 agency with a pending proposal", () => {
     expect(other).toContain("Navrhnout podmínky");
     expect(other).not.toContain("Váš návrh čeká");
   });
+
+  it("an expired proposal no longer waits: X's card offers 'Navrhnout podmínky' again (expiry is lazy, the deal row is still open)", async () => {
+    const { f } = w;
+    const d = await collectDeal("CZ-U12-3");
+    await db.deal.update({ where: { id: d.id }, data: { expiresAt: new Date(Date.now() - 60_000) } });
+    const card = (page: string) => page.match(new RegExp(`<li[^>]*data-offer-id="${d.offerId}"[\\s\\S]*?</li>`))?.[0] ?? "";
+    const mine = text(card(await html(f.X.user.id, () => FeedPage({ params: Promise.resolve({ locale: "cs" }) } as never))));
+    expect(mine).toContain("Navrhnout podmínky");
+    expect(mine).not.toContain("Váš návrh čeká");
+  });
 });
 
 // No browser runs in the test suites: the 1280 px measurement is in the PR (Playwright, before/after).

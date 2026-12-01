@@ -29,7 +29,7 @@ export function awardContract(inputs: AwardContractInputs): { title: string; htm
   const bodyByLang: Record<TemplateLanguage, string> = {
     CS: `
 <h1>${title}</h1>
-<p>Případ: <strong>${caseReference}</strong>. Smluvní strany: provozovatel platformy Vymáhací agentury
+<p>Případ: <strong>${caseReference}</strong>. Smluvní strany: provozovatel platformy Debtoria
 (dále jen "Platforma"), vymáhací agentura <strong>${agencyName}</strong> (dále jen "Agentura")
 a věřitel <strong>${creditorName}</strong> (dále jen "Věřitel", uveden pro referenci).</p>
 
@@ -50,7 +50,7 @@ Agentuře náleží success fee ve výši <strong>${successFeePct} %</strong> z 
 </div>`,
     SK: `
 <h1>${title}</h1>
-<p>Prípad: <strong>${caseReference}</strong>. Zmluvné strany: prevádzkovateľ platformy Vymáhací agentury
+<p>Prípad: <strong>${caseReference}</strong>. Zmluvné strany: prevádzkovateľ platformy Debtoria
 (ďalej len "Platforma"), vymáhacia agentúra <strong>${agencyName}</strong> (ďalej len "Agentúra")
 a veriteľ <strong>${creditorName}</strong> (ďalej len "Veriteľ", uvedený pre referenciu).</p>
 
@@ -71,7 +71,7 @@ Agentúre patrí success fee vo výške <strong>${successFeePct} %</strong> z vy
 </div>`,
     EN: `
 <h1>${title}</h1>
-<p>Case: <strong>${caseReference}</strong>. Parties: the operator of the Vymáhací agentury platform
+<p>Case: <strong>${caseReference}</strong>. Parties: the operator of the Debtoria platform
 (the "Platform"), the collection agency <strong>${agencyName}</strong> (the "Agency"), and the
 creditor <strong>${creditorName}</strong> (the "Creditor", listed for reference).</p>
 

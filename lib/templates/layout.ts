@@ -22,6 +22,13 @@ export function formatDate(d: Date, lang: TemplateLanguage): string {
   return new Intl.DateTimeFormat(localeTag[lang], { dateStyle: "medium" }).format(d);
 }
 
+// The Debtoria brand in generated documents (U03). Colours mirror tokens.css (a test keeps them equal):
+// the documents are standalone HTML/PDF and cannot load the app's stylesheet.
+export const BRAND = {
+  name: "Debtoria",
+  colors: { ink: "#000000", accent: "#1657e8", navy: "#021e5f", rule: "#d9d9d9", warm: "#efeeeb" },
+} as const;
+
 const bannerText: Record<TemplateLanguage, string> = {
   CS: "NÁVRH DOKUMENTU — podléhá schválení právním poradcem",
   SK: "NÁVRH DOKUMENTU — podlieha schváleniu právnym poradcom",
@@ -54,7 +61,7 @@ export function templateFrame(t: {
   const draft = t.kind === "WORKING_DRAFT";
   return {
     banners: [
-      ...(draft ? ["PRACOVNÍ NÁVRH – není právním výstupem advokáta. Neodesílat, nepodávat."] : []),
+      ...(draft ? ["Pracovní návrh – vydává advokát. Tento text není právním výstupem advokáta. Neodesílat, nepodávat."] : []),
       ...(t.status === "PLACEHOLDER" ? ["ZKUŠEBNÍ VZOR"] : []),
     ],
     watermark: draft ? "PRACOVNÍ NÁVRH" : null,
@@ -80,14 +87,14 @@ export function renderLayout(title: string, bodyHtml: string, lang: TemplateLang
     max-width: 21cm;
     margin: 0 auto;
     padding: 2.5cm;
-    color: #1a1a1a;
+    color: ${BRAND.colors.ink};
     line-height: 1.5;
   }
   header.doc-header {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    border-bottom: 2px solid #1a1a1a;
+    border-bottom: 2px solid ${BRAND.colors.navy};
     padding-bottom: 0.5em;
     margin-bottom: 1em;
   }
@@ -95,6 +102,7 @@ export function renderLayout(title: string, bodyHtml: string, lang: TemplateLang
     font-weight: bold;
     font-size: 1.1em;
     letter-spacing: 0.02em;
+    color: ${BRAND.colors.accent};
   }
   .draft-banner {
     background: #fff3cd;
@@ -110,13 +118,14 @@ export function renderLayout(title: string, bodyHtml: string, lang: TemplateLang
   h1 { font-size: 1.4em; }
   h2 { font-size: 1.1em; margin-top: 1.5em; }
   table { border-collapse: collapse; width: 100%; margin: 1em 0; }
-  table th, table td { border: 1px solid #999; padding: 0.4em 0.6em; text-align: left; }
+  table th, table td { border: 1px solid ${BRAND.colors.rule}; padding: 0.4em 0.6em; text-align: left; }
+  table th { background: ${BRAND.colors.warm}; }
   .signature-block { margin-top: 2em; display: flex; gap: 2em; flex-wrap: wrap; }
-  .signature-block .signer { flex: 1; min-width: 12em; border-top: 1px solid #1a1a1a; padding-top: 0.3em; }
+  .signature-block .signer { flex: 1; min-width: 12em; border-top: 1px solid ${BRAND.colors.ink}; padding-top: 0.3em; }
   footer.doc-footer {
     margin-top: 2em;
     padding-top: 0.5em;
-    border-top: 1px solid #999;
+    border-top: 1px solid ${BRAND.colors.rule};
     font-size: 0.8em;
     color: #555;
     display: flex;
@@ -139,7 +148,7 @@ export function renderLayout(title: string, bodyHtml: string, lang: TemplateLang
 </head>
 <body>
 <header class="doc-header">
-  <span class="wordmark">Vymáhací agentury</span>
+  <span class="wordmark">${BRAND.name}</span>
 </header>
 ${frame?.watermark ? `<div class="watermark">${frame.watermark}</div>\n` : ""}${banners.map((b) => `<div class="draft-banner">${b}</div>\n`).join("")}${bodyHtml}
 <footer class="doc-footer">

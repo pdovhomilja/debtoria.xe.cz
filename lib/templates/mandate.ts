@@ -36,7 +36,7 @@ export function mandate(inputs: MandateInputs): { title: string; html: string } 
 <h1>${title}</h1>
 <p>Tato mandátní smlouva se uzavírá mezi věřitelem <strong>${creditor.name}</strong>
 (IČO/registrační číslo: ${creditor.registryId}, země: ${creditor.country}) (dále jen "Věřitel")
-a provozovatelem platformy Vymáhací agentury (dále jen "Platforma").</p>
+a provozovatelem platformy Debtoria (dále jen "Platforma").</p>
 
 <h2>Článek I — Předmět smlouvy</h2>
 <p>Věřitel pověřuje Platformu zprostředkováním vymáhání pohledávky vůči dlužníkovi
@@ -58,7 +58,7 @@ mezi vymáhacími agenturami a bude doplněna po přidělení případu (___ % z
 <h1>${title}</h1>
 <p>Táto mandátna zmluva sa uzatvára medzi veriteľom <strong>${creditor.name}</strong>
 (IČO/registračné číslo: ${creditor.registryId}, krajina: ${creditor.country}) (ďalej len "Veriteľ")
-a prevádzkovateľom platformy Vymáhací agentury (ďalej len "Platforma").</p>
+a prevádzkovateľom platformy Debtoria (ďalej len "Platforma").</p>
 
 <h2>Článok I — Predmet zmluvy</h2>
 <p>Veriteľ poveruje Platformu sprostredkovaním vymáhania pohľadávky voči dlžníkovi
@@ -80,7 +80,7 @@ medzi vymáhacími agentúrami a bude doplnená po pridelení prípadu (___ % z 
 <h1>${title}</h1>
 <p>This mandate agreement is entered into between the creditor <strong>${creditor.name}</strong>
 (registry ID: ${creditor.registryId}, country: ${creditor.country}) (the "Creditor")
-and the operator of the Vymáhací agentury platform (the "Platform").</p>
+and the operator of the Debtoria platform (the "Platform").</p>
 
 <h2>Article I — Subject matter</h2>
 <p>The Creditor engages the Platform to arrange recovery of a claim against the debtor

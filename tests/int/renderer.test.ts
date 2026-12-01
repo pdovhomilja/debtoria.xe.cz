@@ -95,7 +95,7 @@ describe.skipIf(!GOTENBERG_URL)("PDF renderer through Gotenberg (B07)", () => {
     expect(v.sha256).toBe(createHash("sha256").update(file.content).digest("hex"));
     expect(text).toContain(reference);
     // The banner is upper-cased by the layout's CSS, so the PDF text is too.
-    expect(text).toContain("PRACOVNÍ NÁVRH – není právním výstupem advokáta. Neodesílat, nepodávat.".toUpperCase());
+    expect(text).toContain("Pracovní návrh – vydává advokát. Tento text není právním výstupem advokáta. Neodesílat, nepodávat.".toUpperCase());
   });
 });
 

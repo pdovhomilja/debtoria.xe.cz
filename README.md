@@ -121,7 +121,10 @@ one before trying a binding action.
 
 Every case opens on one case card, `/panel/pripady/[id]`, with the tabs Přehled · Položky ·
 Dokumenty · Platby · Historie (read by `loadCaseCard`, projected by the pure `caseCard()` in
-`lib/domain/case-card.ts`, behind the same `case.read` guard; another firm's case is a 404). The
+`lib/domain/case-card.ts`, behind the same `case.read` guard; another firm's case is a 404). Any URL
+under `/panel` that no route matches, and every refused screen, shows the panel's own not-found page
+in the visitor's language (`panel/not-found.tsx`, catch-all `panel/[...rest]`); a crash shows
+`panel/error.tsx` with a retry (U07). The
 owning org is `Case.ownerOrgId` (the column is still `creditorOrgId`). A case also carries `origin`
 (MANUAL, PURCHASED, LEGACY), `manageStage` (SPRAVOVAT, machine in `lib/domain/manage-stage.ts`:
 `DRAFT → ACTIVE → REMINDED → PRESUIT_DRAFTED → PRESUIT_SENT → LAWSUIT_DRAFTED → WITH_ATTORNEY`, one
@@ -397,7 +400,10 @@ change, no new offer (no re-sale), no live card, balance or channel read. The se
 their history with `readArchive(userId, caseId)` (`lib/services/cases.ts`): events, payments, the
 firm's own document versions (list only) and the messages of its channels, all up to the right's
 `grantedAt`; a firm that had bought the case itself gets only its own channels, not its seller's.
-Nobody else gets it (`NOT_FOUND`). There is no archive screen yet. The completion also closes the
+Nobody else gets it (`NOT_FOUND`). The archive screen is `/panel/pripady/[id]/archiv` (U07): the sale
+record (completion date, purchase price, buyer's legal name, both payment confirmations) and that
+history, with no forms. A seller opening any tab of the sold case's card is redirected there; anyone
+else refused the card still gets a 404. The completion also closes the
 case's open listings (`Offer` → `CLOSED`), so nobody new can express interest after the sale. The buyer sees, of
 the channels opened before its purchase, only the winning one (`buyerSeesChannel` in
 `lib/domain/visibility.ts`, applied in the guard's channel path and `exportChannels`); seller

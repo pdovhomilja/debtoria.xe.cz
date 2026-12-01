@@ -13,6 +13,7 @@ vi.mock("@/lib/providers/storage", () => {
   const bucket = new Map<string, { content: Buffer; contentType: string }>();
   return { storage: { put: async (key: string, content: Buffer, contentType: string) => void bucket.set(key, { content, contentType }), get: async (key: string) => bucket.get(key)! } };
 });
+vi.mock("next/navigation", async (orig) => ({ ...(await orig<typeof import("next/navigation")>()), usePathname: () => "/cs/admin" }));
 let sessionCookie: string | undefined;
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "session" && sessionCookie ? { value: sessionCookie } : undefined) }),
@@ -25,6 +26,7 @@ const { default: AuditPage } = await import("@/app/[locale]/admin/audit/page");
 const { default: DealPage } = await import("@/app/[locale]/(panel)/panel/dohoda/[id]/page");
 const { proposeTerms } = await import("@/lib/services/deals");
 const { default: FeedPage } = await import("@/app/[locale]/agency/feed/page");
+const { default: AdminLayout } = await import("@/app/[locale]/admin/layout");
 
 let w: DealWorld;
 let r: Awaited<ReturnType<typeof runWalkthrough>>;
@@ -131,5 +133,22 @@ describe("U12 agency with a pending proposal", () => {
     const other = text(card(await html(f.Y.user.id, feed)));
     expect(other).toContain("Navrhnout podmínky");
     expect(other).not.toContain("Váš návrh čeká");
+  });
+});
+
+// No browser runs in the test suites: the 1280 px measurement is in the PR (Playwright, before/after).
+// This guards the cause it found: the links sat in a one-line scroll strip that the language switcher
+// covered, so 15 of 22 links were cut off at 1280 px. The menu must wrap instead and hide nothing.
+describe("U12 admin menu wraps instead of overflowing", () => {
+  it("the menu links sit in a wrapping row with no clipping scroll strip, each label on one line", async () => {
+    const page = renderToStaticMarkup(await AdminLayout({ children: null, params: Promise.resolve({ locale: "cs" }) } as never));
+    const nav = page.match(/<nav[\s\S]*?<\/nav>/)?.[0] ?? "";
+    const row = nav.match(/<div class="([^"]*)">\s*<a[^>]*href="\/cs\/admin"/)?.[1] ?? "";
+    expect(row.split(" ")).toContain("flex-wrap");
+    expect(nav).not.toMatch(/overflow-(x-)?(auto|hidden|scroll)/);
+    const links = [...nav.matchAll(/<a [^>]*class="([^"]*)"[^>]*href="\/cs\/admin\/[^"]*"|<a [^>]*href="\/cs\/admin\/[^"]*"[^>]*class="([^"]*)"/g)];
+    expect(links.length).toBe(21);
+    for (const m of links) expect((m[1] ?? m[2]).split(" ")).toContain("whitespace-nowrap");
+    expect(text(nav)).toContain("Auditní záznam");
   });
 });

@@ -8,6 +8,7 @@ import { computeCaseProgress } from "@/lib/domain/payments-progress";
 import { CONDITIONS, negotiable, orgPseudonym, proposalSchema, termsHash, type DealTerms } from "@/lib/domain/deal-terms";
 import { guard, guardAudited, type Acting, type GuardFailure } from "@/lib/services/guard";
 import { productionGate, type NotReady } from "@/lib/services/readiness";
+import { ACTIVE_COMMITMENT, mandateHeld } from "@/lib/services/commitments";
 
 // Deals (spec §5–§6, A15). A deal belongs to one channel (offer + counterparty firm). Its terms live in
 // immutable DealVersions; whatever changes (price, balance, parties, fee schedule, payers, package,
@@ -243,7 +244,7 @@ class RefusedProposal extends Error {
 async function dealWithChannel(dealId: string) {
   const deal = await db.deal.findFirst({
     where: { id: dealId, offer: { case: { deletedAt: null } } },
-    select: { id: true, offerId: true, counterpartyOrgId: true, offer: { select: { caseId: true } } },
+    select: { id: true, offerId: true, counterpartyOrgId: true, offer: { select: { caseId: true, type: true } } },
   });
   return deal && { ...deal, channelId: await channelIdOf(deal) };
 }
@@ -333,6 +334,7 @@ export async function confirmDeal(
   | typeof STALE_VERSION
   | typeof DEAL_CLOSED
   | typeof CASE_COMMITTED
+  | typeof ACTIVE_COMMITMENT
   | typeof FEE_SCHEDULE_CHANGED
   | TermsRefusal
   | NotReady
@@ -365,6 +367,8 @@ export async function confirmDeal(
     if (locked.agreedVersionId === dealVersionId && (await tx.approval.count({ where: { dealVersionId, side } }))) return agreedResult(tx, deal.id, dealVersionId);
     // Rejected, withdrawn or expired (closed here if its expiresAt passed): an old confirmation agrees nothing.
     if (!OPEN_DEAL.includes(locked.status) || (await expireIfDue(tx, deal.id, environment))) return DEAL_CLOSED;
+    // An agency still holds the mandate (C05): a sale waits until it is settled, nothing is written.
+    if (deal.offer.type === "SELL" && (await mandateHeld(tx, deal.offer.caseId))) return ACTIVE_COMMITMENT;
     // The case already has its one commitment (another deal won): nothing is written.
     const { activeDealId } = await tx.case.findUniqueOrThrow({ where: { id: deal.offer.caseId }, select: { activeDealId: true } });
     if (activeDealId) return activeDealId === deal.id ? DEAL_CLOSED : CASE_COMMITTED;

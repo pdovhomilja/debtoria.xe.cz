@@ -308,7 +308,7 @@
     },
     "bidForm": {
       "title": "Podat nabídku",
-      "successFeePct": "Success fee (%)",
+      "successFeePct": "Provize (%)",
       "fixedFees": "Fixní poplatky (volitelné)",
       "scope": "Rozsah",
       "scopeAmicable": "Pouze smírné vymáhání",
@@ -373,7 +373,7 @@
       "open": "Otevřít"
     },
     "workspace": {
-      "feePct": "Sjednaná success fee",
+      "feePct": "Sjednaná provize",
       "scope": "Rozsah",
       "debtorPanel": "Dlužník",
       "name": "Jméno",
@@ -562,7 +562,7 @@
       "events": "Časová osa",
       "bids": "Nabídky",
       "score": "Skóre",
-      "fee": "Success fee",
+      "fee": "Provize",
       "scope": "Rozsah",
       "estimatedDays": "Odhad dnů",
       "award": "Přidělit",
@@ -889,10 +889,7 @@
     "documents": {
       "title": "Dokumenty, které jste obdrželi",
       "empty": "Zatím žádné.",
-      "sentAt": "odesláno {date}",
-      "types": {
-        "reminder": "Upomínka"
-      }
+      "sentAt": "odesláno {date}"
     },
     "result": {
       "NOTICE_RECORDED": "Děkujeme. Věřitel dostal zprávu, že jste platbu odeslali.",
@@ -1265,7 +1262,7 @@
             "LAWSUIT_DRAFT": "Návrh žaloby"
           },
           "order": "{name}: objednat za {price}",
-          "orderNote": "Dokument není ve vašem tarifu. Kliknutím ho objednáte za uvedenou cenu bez DPH ({vatPct} %).",
+          "orderNote": "Dokument není ve vašem tarifu. Kliknutím ho objednáte za uvedenou cenu bez DPH ({vatPct}).",
           "field": {
             "case_reference": "číslo případu",
             "creditor_name": "název věřitele",
@@ -1552,7 +1549,7 @@
       },
       "terms": {
         "price": "cena {n} {currency}",
-        "commission": "provize {n} %",
+        "commission": "provize {n}",
         "priceLabel": "Cena",
         "commissionLabel": "Provize (%)",
         "currency": "Měna"
@@ -1792,7 +1789,7 @@
       "limit": "Nové případy měsíčně: {n}",
       "noLimit": "Individuální počet případů",
       "onRequest": "na dotaz",
-      "vat": "bez DPH {pct} %",
+      "vat": "bez DPH {pct}",
       "trial": "Vyzkoušet {days} dní zdarma",
       "pay": "Zaplatit (sandbox)",
       "portal": "Spravovat platby a faktury",
@@ -1818,7 +1815,7 @@
       "test": "ZKUŠEBNÍ",
       "units": "{n} SMS",
       "validDays": "platnost {days} dní od objednání",
-      "vat": "bez DPH {pct} %",
+      "vat": "bez DPH {pct}",
       "order": "Objednat (sandbox)",
       "noOffers": "Teď nelze objednat žádný balíček.",
       "balances": "Vaše balíčky",
@@ -1863,7 +1860,7 @@
       "highlight": {
         "title": "Zvýraznit",
         "intro": "Zvýrazněná nabídka se kupujícím zobrazí na začátku seznamu, dokud ji neuzavřete. Jde o samostatnou objednávku.",
-        "price": "Cena: {price} {currency} bez DPH (DPH {vat} %)",
+        "price": "Cena: {price} {currency} bez DPH (DPH {vat})",
         "button": "Objednat zvýraznění",
         "unavailable": "Zvýraznění teď nelze objednat.",
         "done": "Nabídka je zvýrazněná."
@@ -1982,6 +1979,26 @@
       "RATE_LIMITED": "Příliš mnoho chybných kódů. Zkuste to znovu za 15 minut.",
       "NOT_STARTED": "Nejdřív zapněte dvoufázové ověření.",
       "ALREADY_ENABLED": "Dvoufázové ověření už je zapnuté."
+    }
+  },
+  "documents": {
+    "invoiceNo": "Faktura č. {number}",
+    "invoiceN": "Faktura {n}",
+    "generic": "Dokument",
+    "kind": {
+      "contract": "Smlouva",
+      "delivery": "Doklad o dodání",
+      "comms": "Korespondence",
+      "iou": "Uznání dluhu",
+      "other": "Jiný doklad",
+      "claim-statement": "Výpis pohledávky",
+      "reminder": "Upomínka",
+      "presuit-draft": "Pracovní návrh předžalobní výzvy",
+      "lawsuit-draft": "Pracovní návrh žaloby",
+      "evidence-list": "Soupis důkazů",
+      "presuit-issued": "Předžalobní výzva (vydaná advokátem)",
+      "lawsuit-issued": "Žaloba (vydaná advokátem)",
+      "assessment-sheet": "Výpis pro posouzení"
     }
   }
 }

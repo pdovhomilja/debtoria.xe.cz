@@ -32,3 +32,9 @@ export function fmtDateTime(d: Date, locale: Locale): string {
     timeZone: "Europe/Prague",
   }).format(d);
 }
+
+// Percentages as people read them (U02): "20 %", "20,5 %" in Czech, "20.5%" in English. Takes the
+// percentage itself (20, "20.50"), not a fraction.
+export function fmtPct(value: string | number | { toString(): string }, locale: Locale): string {
+  return new Intl.NumberFormat(localeTags[locale], { style: "percent", maximumFractionDigits: 2 }).format(Number(value.toString()) / 100);
+}

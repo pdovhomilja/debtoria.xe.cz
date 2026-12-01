@@ -1013,17 +1013,17 @@
       "manage": {
         "title": "MANAGE",
         "body": "Your claims, invoices and documents in one place.",
-        "workEmpty": "Nothing to work on here yet. Tools for managing claims are on their way."
+        "workEmpty": "You have no cases yet. Create the first one."
       },
       "collect": {
         "title": "COLLECT",
         "body": "Hand a case to a collection agency.",
-        "workEmpty": "Nothing to work on here yet. Tools for collection are on their way."
+        "workEmpty": "You have no cases to hand to an agency yet."
       },
       "sell": {
         "title": "SELL",
         "body": "Offer a claim for sale or buy one.",
-        "workEmpty": "Nothing to work on here yet. Tools for selling and buying claims are on their way."
+        "workEmpty": "You have no cases to sell yet."
       }
     },
     "sellView": {
@@ -1031,8 +1031,37 @@
       "buy": "I'm buying"
     },
     "cases": {
-      "title": "My cases",
-      "empty": "No cases yet."
+      "title": "My cases"
+    },
+    "work": {
+      "stage": "Stage",
+      "nextStep": "Next step",
+      "collect": {
+        "notStarted": "Not with an agency",
+        "published": "Looking for an agency"
+      },
+      "sell": {
+        "notOffered": "Not on offer",
+        "published": "On offer",
+        "purchased": "Bought"
+      },
+      "next": {
+        "DRAFT": "Fill in and confirm the items, then activate the case",
+        "ACTIVE": "Prepare and send a reminder",
+        "REMINDED": "Prepare the pre-suit letter draft",
+        "PRESUIT_DRAFTED": "Have an attorney issue the letter, then send it",
+        "PRESUIT_SENT": "Prepare the lawsuit draft",
+        "LAWSUIT_DRAFTED": "Lawsuit draft: continue with the attorney",
+        "WITH_ATTORNEY": "Follow the attorney's progress",
+        "dispute": "Resolve the dispute with the debtor",
+        "searchAgency": "Find an agency",
+        "compareProposals": "Compare the agencies' proposals",
+        "agreeTerms": "Negotiate and approve the deal",
+        "handover": "Finish the handover",
+        "followAgency": "Follow the agency's progress",
+        "offerForSale": "Offer for sale",
+        "reviewBids": "Review the buyers' offers"
+      }
     },
     "identity": {
       "title": "Identity verification",

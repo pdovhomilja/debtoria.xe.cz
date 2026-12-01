@@ -57,24 +57,23 @@ export default async function PanelSectionPage({
           ) : null}
 
           <Card>
-            <p className="text-sm text-ink/70">{t(dict, `panel.sections.${current.module}.workEmpty`, {}, locale)}</p>
             {current.module === "manage" ? (
-              <Link href={`/${locale}/panel/spravovat/novy`} className="mt-3 inline-block text-[13px] underline hover:text-accent">
+              <Link href={`/${locale}/panel/spravovat/novy`} className="inline-block text-[13px] underline hover:text-accent">
                 {t(dict, "panel.intake.newCase", {}, locale)}
               </Link>
             ) : null}
             {current.module !== "manage" ? (
-              <Link href={`/${locale}/panel/${current.slug}/nabidky`} className="mt-3 inline-block text-[13px] underline hover:text-accent">
+              <Link href={`/${locale}/panel/${current.slug}/nabidky`} className="inline-block text-[13px] underline hover:text-accent">
                 {t(dict, "panel.offers.title", {}, locale)}
               </Link>
             ) : null}
             {view?.slug === "kupuji" ? (
-              <Link href={`/${locale}/panel/prodat/kupuji`} className="ml-4 mt-3 inline-block text-[13px] underline hover:text-accent">
+              <Link href={`/${locale}/panel/prodat/kupuji`} className="ml-4 inline-block text-[13px] underline hover:text-accent">
                 {t(dict, "panel.buy.title", {}, locale)}
               </Link>
             ) : null}
             {view?.slug === "nabizim" ? (
-              <Link href={`/${locale}/panel/prodat/nabizim`} className="ml-4 mt-3 inline-block text-[13px] underline hover:text-accent">
+              <Link href={`/${locale}/panel/prodat/nabizim`} className="ml-4 inline-block text-[13px] underline hover:text-accent">
                 {t(dict, "panel.ownOffers.title", {}, locale)}
               </Link>
             ) : null}
@@ -86,7 +85,7 @@ export default async function PanelSectionPage({
               <span aria-hidden>({cases.length})</span>
             </div>
             {cases.length === 0 ? (
-              <p className="py-3 text-sm text-ink/70">{t(dict, "panel.cases.empty", {}, locale)}</p>
+              <p className="py-3 text-sm text-ink/70">{t(dict, `panel.sections.${current.module}.workEmpty`, {}, locale)}</p>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
@@ -96,6 +95,8 @@ export default async function PanelSectionPage({
                       <th>{t(dict, "case.debtor", {}, locale)}</th>
                       <th>{t(dict, "case.amount", {}, locale)}</th>
                       <th>{t(dict, "case.createdAt", {}, locale)}</th>
+                      <th>{t(dict, "panel.work.stage", {}, locale)}</th>
+                      <th>{t(dict, "panel.work.nextStep", {}, locale)}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -109,6 +110,16 @@ export default async function PanelSectionPage({
                         <td>{c.debtorName}</td>
                         <td className="font-mono">{fmtMoney(c.amount, c.currency, locale)}</td>
                         <td className="font-mono">{fmtDate(c.createdAt, locale)}</td>
+                        <td>{t(dict, c.stage, {}, locale)}</td>
+                        <td>
+                          {c.next ? (
+                            <Link data-next href={`/${locale}/panel/pripady/${c.id}`} className="underline hover:text-accent">
+                              {t(dict, c.next, {}, locale)}
+                            </Link>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

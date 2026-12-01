@@ -43,64 +43,6 @@
     },
     "caseCount": "{count, plural, one{# prípad} few{# prípady} many{# prípadu} other{# prípadov}}"
   },
-  "landing": {
-    "title": "Trhovisko pre vymáhanie pohľadávok",
-    "subtitle": "Prepájame veriteľov s licencovanými vymáhacími agentúrami a pomáhame im rýchlejšie získať späť to, čo im dlžia.",
-    "ctaCreditor": "Zadať prípad",
-    "ctaAgency": "Pripojiť sa ako agentúra",
-    "nav": {
-      "pricing": "Cenník",
-      "trust": "Dôvera"
-    },
-    "hero": {
-      "lifecycle": "Priebeh prípadu"
-    },
-    "howItWorks": {
-      "title": "Ako to funguje",
-      "creditorTitle": "Pre veriteľov",
-      "agencyTitle": "Pre agentúry",
-      "creditor": {
-        "step1": "Zadajte prípad a podpíšte online",
-        "step2": "Licencované agentúry si o Váš prípad konkurujú",
-        "step3": "Platíte len pri úspešnom vymožení"
-      },
-      "agency": {
-        "step1": "Prejdite overením a registráciou",
-        "step2": "Podávajte ponuky na otvorené prípady",
-        "step3": "Vymáhajte pohľadávku a reportujte priebeh"
-      }
-    },
-    "fee": {
-      "title": "Jednoduché ceny podľa úspechu",
-      "subtitle": "Bez vymoženia žiadny poplatok — veriteľ platí poplatok platforme len z toho, čo bolo skutočne vymožené.",
-      "noCurePay": "No-cure, no-pay: ak agentúra nič nevymôže, neplatíte nič.",
-      "band1": "Menšie pohľadávky majú vyššie percento poplatku platforme, aby sa agentúram oplatilo ich riešiť.",
-      "band2": "Stredne veľké pohľadávky majú miernejšie percento poplatku, zodpovedajúce očakávanej miere vymoženia.",
-      "band3": "Veľké pohľadávky majú najnižšie percento poplatku platforme vďaka úsporám z rozsahu.",
-      "disclaimer": "Presné pásma a sadzby sa líšia podľa krajiny a môžu sa meniť; konkrétnu sadzbu nájdete pri svojom prípade.",
-      "band1Label": "Menšie pohľadávky",
-      "band2Label": "Stredne veľké pohľadávky",
-      "band3Label": "Veľké pohľadávky"
-    },
-    "trust": {
-      "title": "Postavené na dôvere a súlade s predpismi",
-      "qesTitle": "Kvalifikovaný elektronický podpis",
-      "qesBody": "Mandáty a zmluvy o pridelení sa podpisujú kvalifikovaným elektronickým podpisom (QES) podľa eIDAS, ktorý má rovnakú právnu váhu ako vlastnoručný podpis.",
-      "gdprTitle": "GDPR už od návrhu",
-      "gdprBody": "Osobné údaje spracúvame na základe zdokumentovaných právnych titulov, uchovávame len po nevyhnutne potrebnú dobu a rešpektujeme všetky práva dotknutých osôb.",
-      "vettedTitle": "Preverené a licencované agentúry",
-      "vettedBody": "Každá agentúra je pred podávaním ponúk overená z hľadiska licencií na vymáhanie a pokrytia jurisdikcií.",
-      "redactionTitle": "Anonymizácia pred pridelením",
-      "redactionBody": "Identifikačné údaje dlžníka sú v ponukových konaniach anonymizované až do pridelenia prípadu, takže agentúry ponúkajú na základe faktov, nie osoby."
-    },
-    "footer": {
-      "privacy": "Zásady ochrany osobných údajov",
-      "sandboxDisclaimer": "Toto je sandboxové prostredie. Podpisy, platby aj overenie totožnosti využívajú simulovaných poskytovateľov — nespracúvajú sa skutočné peniaze ani právne dokumenty."
-    },
-    "finalCta": {
-      "title": "Zadanie prípadu trvá pár minút."
-    }
-  },
   "auth": {
     "email": "E-mail",
     "password": "Heslo",

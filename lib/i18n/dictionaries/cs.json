@@ -49,61 +49,157 @@
     "caseCount": "{count, plural, one{# případ} few{# případy} many{# případu} other{# případů}}"
   },
   "landing": {
-    "title": "Tržiště pro vymáhání pohledávek",
-    "subtitle": "Propojujeme věřitele s licencovanými vymáhacími agenturami a pomáháme jim rychleji získat zpět to, co jim dluží.",
-    "ctaCreditor": "Zadat případ",
-    "ctaAgency": "Připojit se jako agentura",
+    "title": "Pohledávky na jedné kartě",
+    "subtitle": "Aplikace pro firmy, kterým zákazníci neplatí faktury. Z faktur založíte případ, spočítáte úrok z prodlení a připravíte upomínky i pracovní návrh žaloby. Když to nestačí, předáte případ licencované agentuře nebo pohledávku prodáte.",
     "nav": {
+      "how": "Jak to funguje",
       "pricing": "Ceník",
-      "trust": "Důvěra"
+      "trust": "Důvěra",
+      "signup": "Založit účet"
     },
     "hero": {
-      "lifecycle": "Průběh případu"
+      "line1": "Jeden případ,",
+      "line2": "tři cesty.",
+      "lede": "Debtoria je aplikace pro firmy, kterým zákazníci neplatí faktury. Z faktur založíte případ, aplikace spočítá úrok z prodlení a připraví upomínky i pracovní návrh žaloby. Když to nestačí, předáte případ licencované agentuře nebo pohledávku prodáte.",
+      "cta": "Založit účet zdarma"
     },
-    "howItWorks": {
-      "title": "Jak to funguje",
-      "creditorTitle": "Pro věřitele",
-      "agencyTitle": "Pro agentury",
-      "creditor": {
-        "step1": "Zadejte případ a podepište online",
-        "step2": "Licencované agentury si o Váš případ konkurují",
-        "step3": "Platíte pouze při úspěšném vymožení"
+    "sections": {
+      "heading": "Jeden účet, jeden panel, tři sekce",
+      "manage": {
+        "name": "Spravovat",
+        "body": "Kapesní vymahač v předplatném. Z faktur vznikne případ, aplikace dopočítá zákonný úrok z prodlení a připraví upomínky, předžalobní výzvu a pracovní návrh žaloby. Advokáta si objednáte a zaplatíte přímo v účtu. Dokumenty zkontroluje a vydá on."
       },
-      "agency": {
-        "step1": "Projděte ověřením a registrací",
-        "step2": "Podávejte nabídky na otevřené případy",
-        "step3": "Vymáhejte pohledávku a reportujte průběh"
+      "collect": {
+        "name": "Vymáhat",
+        "body": "Uzavřený kanál k prověřeným licencovaným agenturám. Případ dostane jen agentura, kterou vyberete, a jen když obě strany schválí stejné podmínky. Za sjednanou dohodu platíte jeden poplatek."
+      },
+      "sell": {
+        "name": "Prodat",
+        "body": "Tržiště pohledávek se dvěma pohledy, Nabízím a Kupuji. Protistrany mají ověřenou totožnost. Data se odkrývají postupně: nejdřív souhrn, pak výpis pro posouzení, dokumenty až po dohodě."
       }
     },
-    "fee": {
-      "title": "Jednoduché ceny podle úspěchu",
-      "subtitle": "Bez vymožení žádný poplatek — věřitel platí poplatek platformě jen z toho, co bylo skutečně vymoženo.",
-      "noCurePay": "No-cure, no-pay: pokud agentura nic nevymůže, neplatíte nic.",
-      "band1": "Menší pohledávky mají vyšší procento poplatku platformě, aby se agenturám vyplatilo je řešit.",
-      "band2": "Středně velké pohledávky mají mírnější procento poplatku, odpovídající očekávané míře vymožení.",
-      "band3": "Velké pohledávky mají nejnižší procento poplatku platformě díky úsporám z rozsahu.",
-      "disclaimer": "Přesná pásma a sazby se liší podle země a mohou se měnit; konkrétní sazbu najdete u svého případu.",
-      "band1Label": "Menší pohledávky",
-      "band2Label": "Středně velké pohledávky",
-      "band3Label": "Velké pohledávky"
+    "flow": {
+      "heading": "Jak to funguje na jednom případu",
+      "slider": "Fáze případu",
+      "hint": "Posuňte jezdec nebo použijte šipky.",
+      "stages": {
+        "manage": {
+          "name": "Faktury",
+          "clause": "Nejdřív faktury, z nich případ",
+          "body": "Čtyři nezaplacené faktury od jednoho odběratele tvoří jeden případ. Úrok z prodlení běží u každé faktury od její splatnosti."
+        },
+        "attorney": {
+          "name": "Advokát",
+          "clause": "Potom dokumenty, které vydá advokát",
+          "body": "Aplikace připraví upomínku, předžalobní výzvu a pracovní návrh žaloby. Advokáta objednáte v účtu a platíte mu napřímo. Pracovní návrh aplikace sama nikdy neodešle ani nepodá."
+        },
+        "collect": {
+          "name": "Vymáhat",
+          "clause": "Pak agentura, když je potřeba",
+          "body": "Případ nabídnete agentuře, kterou si vyberete. Dohoda platí, až obě strany schválí stejnou verzi podmínek. Dlužník pak platí přímo vám nebo agentuře."
+        },
+        "sell": {
+          "name": "Prodat",
+          "clause": "Nebo prodej, karta jde dál",
+          "body": "Pohledávku nabídnete kupujícím s ověřenou totožností. Po dokončeném předání ji nový vlastník převezme i s celou historií karty."
+        }
+      },
+      "card": {
+        "sample": "Ukázkový případ",
+        "debtor": "Dlužník",
+        "debtorName": "Odběratel s.r.o. (ukázka)",
+        "invoice": "Faktura {n}",
+        "due": "splatná {date}",
+        "principal": "Jistina celkem",
+        "interest": "Úrok z prodlení",
+        "interestValue": "počítá se denně od splatnosti",
+        "step": "Další krok",
+        "stepValue": "upomínka odeslána",
+        "docStatement": "Výpis pohledávky",
+        "docReminder": "Upomínka",
+        "docPresuit": "Předžalobní výzva",
+        "docLawsuit": "Pracovní návrh žaloby",
+        "stGenerated": "vygenerováno",
+        "stSent": "odesláno",
+        "stIssued": "vydal advokát",
+        "stWithAttorney": "u advokáta",
+        "order": "Zakázka advokáta",
+        "orderValue": "objednal a platí klient",
+        "channel": "Kanál",
+        "channelValue": "licencovaná agentura, prověřená",
+        "deal": "Dohoda",
+        "dealValue": "verze 2",
+        "approvedYou": "Schválili jste",
+        "approvedThem": "Schválila agentura",
+        "yes": "ano",
+        "state": "Stav",
+        "agreed": "sjednáno",
+        "payee": "Dlužník platí",
+        "payeeValue": "přímo věřiteli nebo agentuře",
+        "offer": "Nabídka",
+        "offerValue": "Nabízím",
+        "buyer": "Kupující",
+        "buyerValue": "ověřená totožnost",
+        "accessSummary": "Souhrn",
+        "accessSummaryValue": "vidí každý ověřený",
+        "accessSheet": "Výpis pro posouzení",
+        "accessSheetValue": "na omezenou dobu, po schválení",
+        "accessDocs": "Dokumenty",
+        "accessDocsValue": "až po dohodě",
+        "owner": "Vlastník",
+        "ownerValue": "změní se po dokončení prodeje"
+      }
+    },
+    "pricing": {
+      "heading": "Platíte za nové případy",
+      "lede": "Předplatné sekce Spravovat. Tarif určuje, kolik nových případů měsíčně založíte. Případy z dřívějška běží dál.",
+      "ticket": "Předplatné Spravovat",
+      "plan": "Tarif",
+      "cases": "Nové případy / měsíc",
+      "monthly": "Měsíčně",
+      "yearly": "Ročně",
+      "lawsuit": "Návrh žaloby",
+      "included": "ano",
+      "notIncluded": "ne",
+      "noLimit": "individuálně",
+      "onRequest": "na dotaz",
+      "test": "ZKUŠEBNÍ",
+      "testNote": "ZKUŠEBNÍ: ceník ještě není schválený a může se změnit.",
+      "vat": "Ceny jsou bez DPH ({pct} %).",
+      "annual": "Roční tarif stojí jako {months} měsíců.",
+      "trial": "Placené tarify můžete {days} dní zkoušet zdarma.",
+      "stubLabel": "Tarif {plan}",
+      "stubCta": "Založit účet",
+      "fees": "Vymáhat a Prodat nemají předplatné. Za každou sjednanou dohodu se platí jeden poplatek podle ceníku v aplikaci. Z vymožených peněz si nic nebereme.",
+      "unavailable": "Ceník se teď nepodařilo načíst. Najdete ho v aplikaci po přihlášení."
     },
     "trust": {
-      "title": "Postaveno na důvěře a souladu s předpisy",
-      "qesTitle": "Kvalifikovaný elektronický podpis",
-      "qesBody": "Mandáty a smlouvy o přidělení se podepisují kvalifikovaným elektronickým podpisem (QES) podle eIDAS, který má stejnou právní váhu jako vlastnoruční podpis.",
-      "gdprTitle": "GDPR již od návrhu",
-      "gdprBody": "Osobní údaje zpracováváme na základě zdokumentovaných právních titulů, uchováváme jen po nezbytně nutnou dobu a respektujeme veškerá práva subjektů údajů.",
-      "vettedTitle": "Prověřené a licencované agentury",
-      "vettedBody": "Každá agentura je před podáváním nabídek ověřena z hlediska licencí k vymáhání a pokrytí jurisdikcí.",
-      "redactionTitle": "Anonymizace před přidělením",
-      "redactionBody": "Identifikační údaje dlužníka jsou v nabídkových řízeních anonymizovány až do přidělení případu, takže agentury nabízejí na základě faktů, ne osoby."
+      "heading": "Co hlídáme",
+      "money": {
+        "title": "Peníze jdou mimo nás",
+        "body": "Dlužník platí přímo věřiteli nebo agentuře. Debtoria cizí peníze nepřijímá ani nedrží."
+      },
+      "audit": {
+        "title": "Každý krok má záznam",
+        "body": "Auditní stopa se zapisuje spolu se změnou a zpětně ji nejde upravit ani smazat."
+      },
+      "identity": {
+        "title": "Víte, s kým jednáte",
+        "body": "Dohodu schválí a zakázku objedná jen člověk s ověřenou totožností (Bank iD) a oprávněním jednat za firmu."
+      },
+      "attorney": {
+        "title": "Právní dokument vydává advokát",
+        "body": "Aplikace připravuje označené pracovní návrhy. Právním výstupem je jen verze, kterou vydá advokát."
+      }
+    },
+    "finalCta": {
+      "title": "Pošlete první fakturu do případu.",
+      "signup": "Založit účet",
+      "login": "Mám účet, přihlásit se"
     },
     "footer": {
       "privacy": "Zásady ochrany osobních údajů",
-      "sandboxDisclaimer": "Toto je sandboxové prostředí. Podpisy, platby i ověření totožnosti využívají simulované poskytovatele — nezpracovávají se skutečné peníze ani právní dokumenty."
-    },
-    "finalCta": {
-      "title": "Zadání případu trvá pár minut."
+      "sandboxDisclaimer": "Toto je sandboxové prostředí. Podpisy, platby i ověření totožnosti využívají simulované poskytovatele. Nezpracovávají se skutečné peníze ani právní dokumenty."
     }
   },
   "auth": {

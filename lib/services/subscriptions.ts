@@ -49,12 +49,17 @@ export async function billingState(
   return { ok: true, value: { plan, subscription, status, period, used, limit: plan.monthlyCaseLimit } };
 }
 
-// The plan picker: every plan of the environment (cheapest first, "na dotaz" last) and the firm's state.
+// Every plan of the environment, cheapest first, "na dotaz" last (plan picker and the public landing price list).
+export async function listPlans(environment: AppEnvironment): Promise<Plan[]> {
+  const plans = await db.plan.findMany({ where: { environment } });
+  return plans.sort((a, b) => (a.priceMonthly === null ? 1 : 0) - (b.priceMonthly === null ? 1 : 0) || Number(a.priceMonthly) - Number(b.priceMonthly));
+}
+
+// The plan picker: every plan of the environment and the firm's state.
 // The caller passes the firm of the signed-in user (requireCreditorOrg).
 export async function readTariff(orgId: string, environment: AppEnvironment): Promise<{ plans: Plan[]; state: BillingState | null }> {
   const grace = await graceDays(environment);
-  const plans = await db.plan.findMany({ where: { environment } });
-  plans.sort((a, b) => (a.priceMonthly === null ? 1 : 0) - (b.priceMonthly === null ? 1 : 0) || Number(a.priceMonthly) - Number(b.priceMonthly));
+  const plans = await listPlans(environment);
   const state = await billingState(db, orgId, environment, grace);
   return { plans, state: state.ok ? state.value : null };
 }

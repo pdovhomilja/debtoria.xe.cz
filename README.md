@@ -669,6 +669,8 @@ and checks that no `CommissionLedger` row is written.
 | `pnpm db:seed` | Run `prisma/seed.ts` (idempotent — safe to re-run) |
 | `scripts/backup.sh` / `scripts/restore.sh <folder>` | Postgres + MinIO backup and restore, env-driven (`docs/15-backup-restore.md`) |
 | `npx tsx --conditions=react-server scripts/e2e-full-loop.ts` | Full M1→M3 service-layer walkthrough with pass/fail checkpoints |
+| `npx tsx --conditions=react-server scripts/acceptance-walkthrough.ts` | BMW walkthrough (E05): F1 through SPRAVOVAT to the attorney order on two clones, clone 1 → agency, clone 2 → sale → buyer continues. Empties its database first, so `DATABASE_URL` must name a throwaway database containing `test`; needs MinIO (`MINIO_*`). Exit 0 = done (`docs/acceptance/README.md`) |
+| `npx tsx scripts/acceptance-protocol.ts` | Acceptance protocol (E05): runs `pnpm test:int`, maps every `describe("T<nn> …")` to PASS/FAIL and writes `docs/acceptance/<date>-protocol.md` (git SHA, environment, date, tester from `ACCEPTANCE_TESTER` or git `user.name`). Exits 1 if any of T01–T36 is missing, failing or skipped |
 
 Several scripts under `scripts/` import `lib/services/collection.ts`, which pulls in
 `lib/i18n/dictionaries.ts` → `server-only`. Plain `tsx` fails on that import outside a

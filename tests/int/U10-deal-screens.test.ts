@@ -115,6 +115,12 @@ describe("U10 agency dashboard and feed", () => {
     expect(dashboard.match(/data-stat="openBids"[^>]*>(\d+)</)?.[1]).toBe(String(listed));
   });
 
+  it("a pending agency's dashboard renders, with 0 open offers (feed is approval-only)", async () => {
+    const { f } = w;
+    const dashboard = await html(f.X0.user.id, () => DashboardPage({ params: Promise.resolve({ locale: "cs" }) } as never));
+    expect(dashboard.match(/data-stat="openBids"[^>]*>(\d+)</)?.[1]).toBe("0");
+  });
+
   it("the feed has no empty legacy 'Dostupná nabídková řízení (0)' block", async () => {
     const { f } = w;
     const feed = await html(f.Y.user.id, () => FeedPage({ params: Promise.resolve({ locale: "cs" }) } as never));

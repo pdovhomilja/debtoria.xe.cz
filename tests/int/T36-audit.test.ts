@@ -75,7 +75,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
-  for (const s of SENTINELS) expect(console_.join("\n")).not.toContain(s);
+  for (const s of [...SENTINELS, ...WALKTHROUGH_SENTINELS]) expect(console_.join("\n")).not.toContain(s);
   console_ = [];
 });
 

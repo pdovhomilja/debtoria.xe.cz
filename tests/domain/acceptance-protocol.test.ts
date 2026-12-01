@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { buildProtocol, type VitestReport } from "@/scripts/acceptance-protocol";
 
 // The protocol (E05) maps every describe("T<nn> …") of a vitest JSON report to PASS/FAIL.
-const meta = { sha: "abc1234", environment: "sandbox · Postgres localhost:5432/debtoria_test", date: "2026-12-01", tester: "Chopper", root: "/repo" };
+const meta = { sha: "abc1234", environment: "sandbox · Postgres localhost:5432/debtoria_test", date: "2026-12-01", tester: "Chopper", root: "/repo", vitestExit: 0 };
 const t = (nn: number, status = "passed", title = "it works", describeTitle = `T${String(nn).padStart(2, "0")} something`) => ({ ancestorTitles: [describeTitle], title, status });
 const report = (assertions: ReturnType<typeof t>[], file = "/repo/tests/int/T01-x.test.ts", fileStatus = "passed"): VitestReport => ({
+  success: fileStatus === "passed",
   testResults: [{ name: file, status: fileStatus, message: "", assertionResults: assertions }],
 });
 const all = (over: Partial<Record<number, string>> = {}) => Array.from({ length: 36 }, (_, i) => t(i + 1, over[i + 1] ?? "passed"));
@@ -48,6 +49,7 @@ describe("acceptance protocol", () => {
 
   it("several describes of one T in several files fold into one row; non-T describes are ignored", () => {
     const r: VitestReport = {
+      success: true,
       testResults: [
         { name: "/repo/tests/int/T03-a.test.ts", status: "passed", message: "", assertionResults: [...all(), t(3, "passed", "export", "T03 export separation")] },
         { name: "/repo/tests/int/T24-sms.test.ts", status: "passed", message: "", assertionResults: [t(3, "failed", "worker", "T03 worker limits"), t(0, "passed", "x", "Balíčky page")] },
@@ -64,6 +66,27 @@ describe("acceptance protocol", () => {
     r.testResults.push({ name: "/repo/tests/int/broken.test.ts", status: "failed", message: "Cannot find module", assertionResults: [] });
     const p = buildProtocol(r, meta);
     expect(p.ok).toBe(false);
-    expect(p.problems).toEqual(["tests/int/broken.test.ts did not run: Cannot find module"]);
+    expect(p.problems).toEqual(["tests/int/broken.test.ts failed: Cannot find module"]);
+  });
+
+  it("a failed file with all T cases passing (a failing hook) fails the protocol and names the file", () => {
+    const r = report(all(), "/repo/tests/int/T05-x.test.ts", "failed");
+    r.testResults[0].message = "afterAll hook failed";
+    const p = buildProtocol(r, meta);
+    expect(p.ok).toBe(false);
+    expect(p.problems).toEqual(["test:int reported success: false", "tests/int/T05-x.test.ts failed: afterAll hook failed"]);
+  });
+
+  it("vitest reporting success false (an unhandled error) fails the protocol", () => {
+    const p = buildProtocol({ ...report(all()), success: false }, meta);
+    expect(p.ok).toBe(false);
+    expect(p.problems).toEqual(["test:int reported success: false"]);
+  });
+
+  it("a non-zero test:int exit code fails the protocol even if the report looks green", () => {
+    const p = buildProtocol(report(all()), { ...meta, vitestExit: 1 });
+    expect(p.ok).toBe(false);
+    expect(p.problems).toEqual(["test:int exited with 1"]);
+    expect(p.markdown).toMatch(/FAIL: test:int exited with 1/);
   });
 });

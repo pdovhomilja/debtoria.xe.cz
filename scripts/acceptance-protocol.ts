@@ -10,9 +10,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 export type VitestReport = {
+  success: boolean;
   testResults: { name: string; status: string; message: string; assertionResults: { ancestorTitles: string[]; title: string; status: string }[] }[];
 };
-type Meta = { sha: string; environment: string; date: string; tester: string; root: string };
+type Meta = { sha: string; environment: string; date: string; tester: string; root: string; vitestExit: number | null };
 type Verdict = "PASS" | "FAIL" | "SKIPPED" | "MISSING";
 
 const T_COUNT = 36;
@@ -22,8 +23,10 @@ export function buildProtocol(report: VitestReport, meta: Meta): { ok: boolean; 
   const rel = (file: string) => path.relative(meta.root, file);
   const blocks = new Map<string, { files: Set<string>; cases: string[]; statuses: string[] }>();
   const problems: string[] = [];
+  if (meta.vitestExit !== 0) problems.push(`test:int exited with ${meta.vitestExit}`);
+  if (!report.success) problems.push("test:int reported success: false");
   for (const file of report.testResults) {
-    if (file.status === "failed" && file.assertionResults.length === 0) problems.push(`${rel(file.name)} did not run: ${file.message}`);
+    if (file.status === "failed") problems.push(`${rel(file.name)} failed: ${file.message}`);
     for (const a of file.assertionResults) {
       const nn = T_BLOCK.exec(a.ancestorTitles[0] ?? "")?.[1];
       if (!nn) continue;
@@ -74,7 +77,7 @@ export function buildProtocol(report: VitestReport, meta: Meta): { ok: boolean; 
       const b = blocks.get(nn);
       return [`### T${nn} – ${verdict}`, "", ...(b ? [...b.files].map((f) => `Soubor: \`${f}\``) : ["Žádný test."]), "", ...(b?.cases.map((c) => `- ${c}`) ?? []), ""];
     }),
-    ...(problems.length ? ["## Soubory, které neproběhly", "", ...problems.map((p) => `- ${p}`), ""] : []),
+    ...(problems.length ? ["## Chyby běhu test:int", "", ...problems.map((p) => `- ${p}`), ""] : []),
   ].join("\n");
   return { ok, problems: all, markdown: md };
 }
@@ -84,7 +87,7 @@ function main() {
   const url = process.env.DATABASE_URL;
   if (!url || !new URL(url).pathname.includes("test")) throw new Error("the protocol runs test:int: DATABASE_URL must name a throwaway database containing 'test'");
   const out = path.join(mkdtempSync(path.join(tmpdir(), "acceptance-")), "report.json");
-  spawnSync("pnpm", ["test:int", "--reporter=default", "--reporter=json", `--outputFile=${out}`], { cwd: root, stdio: "inherit" });
+  const run = spawnSync("pnpm", ["test:int", "--reporter=default", "--reporter=json", `--outputFile=${out}`], { cwd: root, stdio: "inherit" });
   const report = JSON.parse(readFileSync(out, "utf8")) as VitestReport;
 
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
@@ -97,6 +100,7 @@ function main() {
     date,
     tester: process.env.ACCEPTANCE_TESTER || git("config", "user.name"),
     root,
+    vitestExit: run.status,
   };
   const p = buildProtocol(report, meta);
   mkdirSync(path.join(root, "docs/acceptance"), { recursive: true });

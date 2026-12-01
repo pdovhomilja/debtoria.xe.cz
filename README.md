@@ -52,6 +52,10 @@ The creditor home is `/[locale]/panel` with the sections SPRAVOVAT, VYMÁHAT and
 section on or off; an off section shows "Připravujeme" and its actions (`withModule`) return
 `FEATURE_DISABLED`. A missing or unapproved row counts as off. The migration seeds sandbox with
 all three on and production with PRODAT off (spec O16).
+An on section is a work screen (U04): it lists all the firm's cases (the same IDs in every section,
+T01), each with its stage in that section and the next step as a link to the case card
+(`sectionWork()` in `lib/domain/section-work.ts`, read by `panelSection`); the empty state shows only
+when the firm has no cases.
 
 Production readiness (E04): `/admin/pripravenost` (admin) lists per module everything that is
 missing or `TEST` in production: the module switch, `Config` D1–D7 rows the module needs (D5 and D6 for every module), the D1

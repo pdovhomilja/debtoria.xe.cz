@@ -8,7 +8,7 @@ Acceptance of v1 = T01–T36 of the functional specification (v1.0, 2026-10-20) 
 DATABASE_URL=postgresql://…/debtoria_test ACCEPTANCE_TESTER="Name" npx tsx scripts/acceptance-protocol.ts
 ```
 
-Runs `pnpm test:int` against the throwaway database (its name must contain `test`; every table is emptied). Each integration test `describe("T<nn> …")` is one piece of evidence; a T can have several describes in several files. The script writes `docs/acceptance/<date>-protocol.md` with the git SHA, environment, date, tester and, per T, the files and case names. It exits 1 if any of T01–T36 is missing, has a failing case or a skipped case. Commit the protocol of the version you hand over.
+Runs `pnpm test:int` against the throwaway database (its name must contain `test`; every table is emptied). Each integration test `describe("T<nn> …")` is one piece of evidence; a T can have several describes in several files. The script writes `docs/acceptance/<date>-protocol.md` with the git SHA, environment, date, tester and, per T, the files and case names. It exits 1 if any of T01–T36 is missing, has a failing case or a skipped case, or if `test:int` itself fails (non-zero exit, a failing hook, an unhandled error, a file that did not run). Commit the protocol of the version you hand over.
 
 ## BMW walkthrough
 
